@@ -1,0 +1,9 @@
+openapi: 3.0.3
+info: {title: Blank Desk API, version: 0.1.0, description: 'Partial contract. The full list of registered routes is in docs/architecture/06-hermes-api.md.'}
+paths:
+  /wp-json/blank-desk/v1/stories:
+    get: {summary: Scoped cursor search, parameters: [{name: edition, in: query, schema: {type: string}}, {name: language, in: query, schema: {type: string}}, {name: primary_section, in: query, schema: {type: string}}, {name: keywords, in: query, schema: {type: string}}, {name: cursor, in: query, schema: {type: string}}, {name: limit, in: query, schema: {type: integer}}], responses: {'200': {description: items + next_cursor}}}
+    post: {summary: Create draft (Idempotency-Key header required), responses: {'201': {description: id, revision, url}, '403': {description: denied}, '409': {description: idempotency conflict}}}
+  /wp-json/blank-desk/v1/commands/plan: {post: {summary: Bulk preview plan}}
+  /wp-json/blank-desk/v1/commands/execute: {post: {summary: Execute plan, revision-checked}}
+  /wp-json/blank-desk/v1/webhooks/{provider}: {post: {summary: Signed webhook, HMAC x-signature}}

@@ -1,0 +1,21 @@
+{
+  "id": "evt_fixture_sub_older",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": 1700000200,
+  "livemode": false,
+  "type": "customer.subscription.updated",
+  "data": {
+    "object": {
+      "id": "sub_fixture_1",
+      "object": "subscription",
+      "customer": "cus_fixture_1",
+      "status": "active",
+      "cancel_at_period_end": false,
+      "canceled_at": null,
+      "metadata": {
+        "bd_plan": "digital"
+      }
+    }
+  }
+}

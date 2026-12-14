@@ -1,0 +1,32 @@
+{
+  "name": "WordPress Plain Backend",
+  "suite_version": "0.1.0",
+  "schema_target": 4,
+  "php": "8.2",
+  "wordpress": "6.5",
+  "plugins": [
+    {"dir": "blank-desk-core", "test": "tests/live-acceptance.php, tests/live-integration.php, tests/live-upgrade.php, tests/live-stats.php, tests/live-newspaper.php, tests/verify.php"},
+    {"dir": "blank-desk-editorial", "test": "tests/live-admin.php"},
+    {"dir": "blank-desk-automation", "test": "tests/live-cron.php, tests/live-ai.php, tests/live-cowboy.php"},
+    {"dir": "blank-desk-seo", "test": "tests/live-seo.php"},
+    {"dir": "blank-desk-readers", "test": "tests/live-readers.php, tests/live-membership.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-recon.php, tests/live-checkout.php"},
+    {"dir": "blank-desk-ads", "test": "tests/live-ads.php"},
+    {"dir": "blank-desk-distribution", "test": "tests/live-distribution.php"},
+    {"dir": "blank-desk-media", "test": "tests/live-media.php"},
+    {"dir": "blank-desk-guard", "test": "tests/live-guard.php"},
+    {"dir": "blank-desk-compat", "test": "tests/live-compat.php"},
+    {"dir": "blank-desk-activity", "test": "tests/live-activity-plugin.php"},
+    {"dir": "blank-desk-users", "test": "tests/live-user-log.php"},
+    {"dir": "blank-desk-newsletter", "test": "tests/live-newsletter.php"}
+  ],
+  "tables": ["bd_jobs", "bd_newsletter", "bd_idempotency", "bd_story_meta", "bd_audit", "bd_stats", "bd_activity", "bd_login_log", "bd_nl_campaign"],
+  "special_commands": [
+    "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",
+    "sh scripts/check-all.sh --wp /var/www/html",
+    "wp eval-file wp-content/plugins/blank-desk-core/install/selfcheck.php --allow-root",
+    "sh scripts/version.sh --check",
+    "sh scripts/version.sh --bump patch",
+    "sh scripts/build-zips.sh",
+    "sh scripts/install-package.sh"
+  ]
+}

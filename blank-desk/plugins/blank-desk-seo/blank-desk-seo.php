@@ -1,0 +1,59 @@
+<?php
+/**
+ * Plugin Name: Blank Desk SEO
+ * Description: Canonical, hreflang, sitemaps, NewsArticle schema. One producer.
+ * Version: 0.2.0
+ * Requires at least: 6.5
+ * Requires PHP: 8.2
+ * Author: Eclectic Edition
+ * Text Domain: blank-desk-seo
+ */
+declare(strict_types=1);
+defined('ABSPATH')||exit;
+
+require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+use EclecticEdition\BlankDesk\Sitemaps;
+
+// One producer: remove core canonical/description so we do not emit duplicates.
+remove_action('wp_head','rel_canonical');
+add_action('wp_head',function(){
+    if(!is_singular('bd_story')) return;
+    $id=get_queried_object_id(); $url=bd_story_url($id);
+    echo '<link rel="canonical" href="'.esc_url($url).'">'."\n";
+    echo '<meta property="og:url" content="'.esc_url($url).'">'."\n";
+    echo '<meta property="og:title" content="'.esc_attr(get_the_title($id)).'">'."\n";
+    $lead=(string)get_post_meta($id,'bd_lead',true); if($lead!=='') echo '<meta name="description" content="'.esc_attr($lead).'">'."\n";
+    // Reciprocal hreflang among published variants of the same story group.
+    $group=(string)get_post_meta($id,'bd_story_group',true);
+    if($group!==''){
+        $alt=get_posts(['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>20,'meta_query'=>[['key'=>'bd_story_group','value'=>$group]]]);
+        foreach($alt as $p){ $lang=(string)get_post_meta($p->ID,'bd_language',true); if($lang==='') continue; echo '<link rel="alternate" hreflang="'.esc_attr($lang).'" href="'.esc_url(bd_story_url($p->ID)).'">'."\n"; }
+        echo '<link rel="alternate" hreflang="x-default" href="'.esc_url($url).'">'."\n";
+    }
+    $schema=['@context'=>'https://schema.org','@type'=>'NewsArticle','headline'=>get_the_title($id),'url'=>$url,
+        'datePublished'=>gmdate('c',strtotime(get_post_field('post_date_gmt',$id))?:time()),
+        'dateModified'=>gmdate('c',strtotime(get_post_field('post_modified_gmt',$id))?:time()),
+        'inLanguage'=>(string)get_post_meta($id,'bd_language',true),
+        'articleSection'=>(string)get_post_meta($id,'bd_primary_section',true)];
+    echo '<script type="application/ld+json">'.wp_json_encode($schema).'</script>'."\n";
+},1);
+add_filter('wp_robots',function($r){ if(is_singular('bd_story')&&get_post_status(get_queried_object_id())!=='publish'){ $r['noindex']=true; $r['nofollow']=true; } return $r; });
+
+// Sitemaps: owned here. Drafts, redirects and noindex stay out.
+add_filter('wp_sitemaps_post_types',function($t){ unset($t['post'],$t['page']); return $t; });
+add_filter('wp_sitemaps_posts_query_args',function($a,$post_type){ if($post_type==='bd_story'){ $a['post_status']='publish'; $a['meta_query']=[['key'=>'bd_noindex','compare'=>'NOT EXISTS']]; } return $a; },10,2);
+add_filter('wp_sitemaps_taxonomies',function($t){ return []; });
+
+// News sitemap: 2 day window, max 1000 per file (Search Central rules, tested in tests/run.php).
+add_action('init',function(){ add_rewrite_rule('^bd-news-sitemap\.xml$','index.php?bd_news_sitemap=1','top'); add_filter('query_vars',function($v){ $v[]='bd_news_sitemap'; return $v; }); });
+add_action('template_redirect',function(){
+    if(!get_query_var('bd_news_sitemap')) return;
+    $cut=time()-Sitemaps::NEWS_WINDOW_DAYS*86400;
+    $items=get_posts(['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>Sitemaps::NEWS_MAX_PER_FILE,'date_query'=>[['after'=>gmdate('c',$cut),'inclusive'=>true]]]);
+    header('Content-Type: application/xml; charset=UTF-8'); header('Cache-Control: public, max-age=300'); status_header(200);
+    echo '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">';
+    foreach($items as $p){ if(!Sitemaps::eligible(['status'=>$p->post_status==='publish'?'published':'draft','noindex'=>get_post_meta($p->ID,'bd_noindex',true)])) continue;
+        echo '<url><loc>'.esc_url(bd_story_url($p->ID)).'</loc><news:news><news:publication><news:name>'.esc_html(get_bloginfo('name')).'</news:name><news:language>'.esc_html((string)get_post_meta($p->ID,'bd_language',true)).'</news:language></news:publication><news:publication_date>'.esc_html(gmdate('c',strtotime($p->post_date_gmt)?:time())).'</news:publication_date><news:title>'.esc_html(get_the_title($p->ID)).'</news:title></news:news></url>';
+    }
+    echo '</urlset>'; exit;
+});

@@ -1,0 +1,133 @@
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: blankdesk
+      MARIADB_USER: bd
+      MARIADB_PASSWORD: "${BD_DB_PASSWORD:-local_only}"
+      MARIADB_ROOT_PASSWORD: "${BD_DB_ROOT:-local_only}"
+    ports: ["127.0.0.1:${BD_DB_PORT:-3307}:3306"]
+    healthcheck: {test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"], interval: 5s, retries: 40}
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:${BD_MAIL_UI_PORT:-8025}:8025"]
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  wp:
+    image: wordpress:php8.3-apache
+    depends_on:
+      db: {condition: service_healthy}
+      mail: {condition: service_started}
+    healthcheck: {test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',80)?0:1);"], interval: 5s, retries: 30}
+    ports: ["127.0.0.1:${BD_WP_PORT:-8181}:80"]
+    environment:
+      WORDPRESS_DB_HOST: "db:3306"
+      WORDPRESS_DB_NAME: blankdesk
+      WORDPRESS_DB_USER: bd
+      WORDPRESS_DB_PASSWORD: "${BD_DB_PASSWORD:-local_only}"
+      WORDPRESS_CONFIG_EXTRA: "define('WP_DEBUG', false); define('DISALLOW_FILE_EDIT', true);"
+      BD_MAIL_HOST: "${BD_MAIL_HOST:-mail}"
+      BD_MAIL_PORT: "${BD_MAIL_PORT:-1025}"
+      BD_MAIL_ENCRYPTION: "${BD_MAIL_ENCRYPTION:-none}"
+      BD_MAIL_USER: "${BD_MAIL_USER:-}"
+      BD_MAIL_PASS: "${BD_MAIL_PASS:-}"
+      BD_MAIL_FROM: "${BD_MAIL_FROM:-newsroom@example.invalid}"
+      BD_MAIL_FROM_NAME: "${BD_MAIL_FROM_NAME:-Eclectic Edition}"
+      BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
+      BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
+      BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+    volumes:
+      - wp_core:/var/www/html
+      - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
+      - ./plugins/blank-desk-editorial:/var/www/html/wp-content/plugins/blank-desk-editorial
+      - ./plugins/blank-desk-automation:/var/www/html/wp-content/plugins/blank-desk-automation
+      - ./plugins/blank-desk-seo:/var/www/html/wp-content/plugins/blank-desk-seo
+      - ./plugins/blank-desk-readers:/var/www/html/wp-content/plugins/blank-desk-readers
+      - ./docs:/bd-docs:ro
+      - ./plugins/blank-desk-ads:/var/www/html/wp-content/plugins/blank-desk-ads
+      - ./plugins/blank-desk-distribution:/var/www/html/wp-content/plugins/blank-desk-distribution
+      - ./plugins/blank-desk-media:/var/www/html/wp-content/plugins/blank-desk-media
+      - ./plugins/blank-desk-guard:/var/www/html/wp-content/plugins/blank-desk-guard
+      - ./plugins/blank-desk-compat:/var/www/html/wp-content/plugins/blank-desk-compat
+      - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
+      - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
+      - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+
+  cli:
+    image: wordpress:cli-php8.3
+    profiles: ["cli"]
+    depends_on: [wp]
+    environment:
+      WORDPRESS_DB_HOST: "db:3306"
+      WORDPRESS_DB_NAME: blankdesk
+      WORDPRESS_DB_USER: bd
+      WORDPRESS_DB_PASSWORD: "${BD_DB_PASSWORD:-local_only}"
+      BD_MAIL_HOST: "${BD_MAIL_HOST:-mail}"
+      BD_MAIL_PORT: "${BD_MAIL_PORT:-1025}"
+      BD_MAIL_ENCRYPTION: "${BD_MAIL_ENCRYPTION:-none}"
+      BD_MAIL_FROM: "${BD_MAIL_FROM:-newsroom@example.invalid}"
+      BD_MAIL_FROM_NAME: "${BD_MAIL_FROM_NAME:-Eclectic Edition}"
+      BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
+      BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
+      BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+    volumes:
+      - wp_core:/var/www/html
+      - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
+      - ./plugins/blank-desk-editorial:/var/www/html/wp-content/plugins/blank-desk-editorial
+      - ./plugins/blank-desk-automation:/var/www/html/wp-content/plugins/blank-desk-automation
+      - ./plugins/blank-desk-seo:/var/www/html/wp-content/plugins/blank-desk-seo
+      - ./plugins/blank-desk-readers:/var/www/html/wp-content/plugins/blank-desk-readers
+      - ./docs:/bd-docs:ro
+      - ./plugins/blank-desk-ads:/var/www/html/wp-content/plugins/blank-desk-ads
+      - ./plugins/blank-desk-distribution:/var/www/html/wp-content/plugins/blank-desk-distribution
+      - ./plugins/blank-desk-media:/var/www/html/wp-content/plugins/blank-desk-media
+      - ./plugins/blank-desk-guard:/var/www/html/wp-content/plugins/blank-desk-guard
+      - ./plugins/blank-desk-compat:/var/www/html/wp-content/plugins/blank-desk-compat
+      - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
+      - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
+      - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+      - ./scripts:/bd-scripts:ro
+      - ./tests:/bd-tests:ro
+    working_dir: /var/www/html
+  cron:
+    image: wordpress:cli-php8.3
+    profiles: ["cron"]
+    depends_on: [wp]
+    entrypoint: ["sh", "-c", "while true; do wp cron event run --due-now --allow-root >/dev/null 2>&1; wp eval-file wp-content/plugins/blank-desk-automation/cron-run.php --allow-root; sleep 60; done"]
+    environment:
+      WORDPRESS_DB_HOST: "db:3306"
+      WORDPRESS_DB_NAME: blankdesk
+      WORDPRESS_DB_USER: bd
+      WORDPRESS_DB_PASSWORD: "${BD_DB_PASSWORD:-local_only}"
+      BD_MAIL_HOST: "${BD_MAIL_HOST:-mail}"
+      BD_MAIL_PORT: "${BD_MAIL_PORT:-1025}"
+      BD_MAIL_ENCRYPTION: "${BD_MAIL_ENCRYPTION:-none}"
+      BD_MAIL_FROM: "${BD_MAIL_FROM:-newsroom@example.invalid}"
+      BD_MAIL_FROM_NAME: "${BD_MAIL_FROM_NAME:-Eclectic Edition}"
+      BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
+      BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
+      BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+    volumes:
+      - wp_core:/var/www/html
+      - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
+      - ./plugins/blank-desk-editorial:/var/www/html/wp-content/plugins/blank-desk-editorial
+      - ./plugins/blank-desk-automation:/var/www/html/wp-content/plugins/blank-desk-automation
+      - ./plugins/blank-desk-seo:/var/www/html/wp-content/plugins/blank-desk-seo
+      - ./plugins/blank-desk-readers:/var/www/html/wp-content/plugins/blank-desk-readers
+      - ./docs:/bd-docs:ro
+      - ./plugins/blank-desk-ads:/var/www/html/wp-content/plugins/blank-desk-ads
+      - ./plugins/blank-desk-distribution:/var/www/html/wp-content/plugins/blank-desk-distribution
+      - ./plugins/blank-desk-media:/var/www/html/wp-content/plugins/blank-desk-media
+      - ./plugins/blank-desk-guard:/var/www/html/wp-content/plugins/blank-desk-guard
+      - ./plugins/blank-desk-compat:/var/www/html/wp-content/plugins/blank-desk-compat
+      - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
+      - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
+      - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+    working_dir: /var/www/html
+
+volumes:
+  wp_core:

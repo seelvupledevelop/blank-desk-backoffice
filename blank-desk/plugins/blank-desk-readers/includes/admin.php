@@ -1,0 +1,219 @@
+<?php
+/**
+ * Admin screens: Readers, Newsletter, Retention.
+ * Each screen reads the same functions the REST layer and the front end use.
+ */
+declare(strict_types=1);
+defined('ABSPATH')||exit;
+
+add_action('admin_menu',function(){
+    add_submenu_page('bd','Readers','Readers','manage_options','bd-readers','bd_admin_readers');
+    add_submenu_page('bd','Newsletter','Newsletter','manage_options','bd-newsletter','bd_admin_newsletter');
+    add_submenu_page('bd','Retention','Retention','manage_options','bd-retention','bd_admin_retention');
+});
+
+function bd_admin_readers(): void {
+    if(!current_user_can('manage_options')) return;
+    $search=isset($_GET['s'])?sanitize_text_field((string)$_GET['s']):'';
+    $args=['role'=>'subscriber','number'=>100,'orderby'=>'registered','order'=>'DESC'];
+    if($search!=='') $args['search']='*'.$search.'*';
+    $users=get_users($args);
+    $counts=['paid'=>0,'free'=>0,'expired'=>0];
+    echo '<div class="wrap"><h1>Readers</h1>';
+    echo '<p>Base totals: ';
+    foreach($users as $u){ $a=bd_reader_access((int)$u->ID); $counts[$a['access']]=($counts[$a['access']]??0)+1; }
+    echo esc_html('paid '.$counts['paid'].' · free '.$counts['free'].' · expired '.$counts['expired']).'</p>';
+    echo '<form method="get"><input type="hidden" name="page" value="bd-readers"><input type="search" name="s" value="'.esc_attr($search).'" placeholder="Email or name"><button class="button">Search</button></form>';
+    echo '<table class="widefat striped"><thead><tr><th>Reader</th><th>Email</th><th>Access</th><th>Plan</th><th>Newsletter</th><th>Last login</th></tr></thead><tbody>';
+    foreach($users as $u){
+        $a=bd_reader_access((int)$u->ID); $row=bd_newsletter_row($u->user_email);
+        echo '<tr><td>'.esc_html($u->display_name).'</td><td>'.esc_html($u->user_email).'</td><td><span data-bd-access="'.esc_attr($a['access']).'">'.esc_html($a['access']).'</span></td><td>'.esc_html((string)$a['plan']).'</td><td>'.esc_html($row['status']??'none').'</td><td>'.esc_html((string)get_user_meta($u->ID,'bd_last_login',true)).'</td></tr>';
+    }
+    echo '</tbody></table><p class="description">Paid is set by the billing adapter when a subscription is active. Free readers see the teaser. Retention runs daily; see the Retention screen.</p>';
+    bd_admin_config_states();
+    bd_admin_readers_stripe();
+    bd_admin_readers_mail();
+    echo '</div>';
+}
+
+/** Failed reader mail, so a broken mail setting is visible without the database. */
+function bd_admin_readers_mail(): void {
+    global $wpdb;
+    $kinds="('password_reset','newsletter_confirm','newsletter')";
+    $total=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs WHERE status='failed' AND kind IN $kinds");
+    // The reason a send failed is bd_jobs.last_error. The payload holds the mail body, not the error.
+    $rows=$wpdb->get_results("SELECT id,kind,target,created_at,last_error,payload FROM {$wpdb->prefix}bd_jobs WHERE status='failed' AND kind IN $kinds ORDER BY id DESC LIMIT 20",ARRAY_A)?:[];
+    echo '<h2>Failed mail</h2>';
+    if($total<1){ echo '<p class="description">No failed reader mail on record.</p>'; return; }
+    echo '<p class="notice notice-warning"><b>'.esc_html((string)$total).'</b> failed mail record(s). If these grow, the mail settings are broken; check SMTP before blaming readers.</p>';
+    echo '<table class="widefat striped"><thead><tr><th>ID</th><th>Kind</th><th>To</th><th>Reason</th><th>When (UTC)</th></tr></thead><tbody>';
+    foreach($rows as $r){
+        $pl=json_decode((string)($r['payload']??''),true)?:[];
+        $why=(string)($r['last_error']??''); if($why==='') $why=(string)($pl['error']??'no reason recorded');
+        echo '<tr><td>'.(int)$r['id'].'</td><td>'.esc_html((string)$r['kind']).'</td><td>'.esc_html((string)$r['target']).'</td><td>'.esc_html($why).'</td><td>'.esc_html((string)$r['created_at']).'</td></tr>';
+    }
+    echo '</tbody></table><p class="description">A failed row is written for every send the mail layer could not make. Sent mail is not listed here.</p>';
+}
+
+/** One reader's Stripe state for the screen below. */
+function bd_stripe_reader_state(int $uid): array {
+    $last=get_user_meta($uid,'bd_stripe_last_event',true);
+    return [
+        'plan'=>(string)get_user_meta($uid,'bd_plan',true),
+        'status'=>(string)get_user_meta($uid,'bd_subscription_status',true),
+        'customer'=>(string)get_user_meta($uid,'bd_customer',true),
+        'last_event'=>is_array($last)?$last:[],
+        'linked'=>in_array($uid,bd_stripe_customers(),true),
+    ];
+}
+
+function bd_admin_readers_stripe(): void {
+    $uid=isset($_GET['uid'])?absint($_GET['uid']):0;
+    echo '<h2>Stripe: reader state</h2><p class="description">Plan, subscription, Stripe customer and the last event seen for one reader. Admins only.</p>';
+    echo '<form method="get"><input type="hidden" name="page" value="bd-readers"><label>User ID <input type="number" name="uid" min="1" value="'.($uid>0?(int)$uid:'').'"></label> <button class="button">Look up</button></form>';
+    if($uid>0&&($st_user=get_userdata($uid))){
+        $st=bd_stripe_reader_state($uid); $le=$st['last_event'];
+        $lastTxt=!empty($le)?((string)($le['id']??'')).' · '.((string)($le['type']??'')).' · '.((string)($le['kind']??'')).' · '.gmdate('Y-m-d H:i:s',(int)($le['occurred_at']??0)):'—';
+        echo '<table class="widefat striped"><tbody>';
+        echo '<tr><th>Reader</th><td>'.esc_html($st_user->display_name.' ('.$st_user->user_email.')').'</td></tr>';
+        echo '<tr><th>Plan (bd_plan)</th><td>'.esc_html($st['plan']?:'—').'</td></tr>';
+        echo '<tr><th>Subscription status (bd_subscription_status)</th><td>'.esc_html($st['status']?:'—').'</td></tr>';
+        echo '<tr><th>Stripe customer (bd_customer)</th><td>'.esc_html($st['customer']?:'—').'</td></tr>';
+        echo '<tr><th>Linked in customer map</th><td>'.($st['linked']?'yes':'no').'</td></tr>';
+        echo '<tr><th>Last event (bd_stripe_last_event)</th><td>'.esc_html($lastTxt).'</td></tr>';
+        echo '</tbody></table>';
+    } elseif($uid>0){
+        echo '<p class="description">No reader has that user ID.</p>';
+    }
+    echo '<h2>Recent Stripe events</h2><p class="description">Newest first, from the outcome log: applied, replay, stale, unlinked, ignored, bad signature.</p>';
+    $evs=bd_stripe_outcomes(20);
+    if($evs){
+        echo '<table class="widefat striped"><thead><tr><th>Event</th><th>Outcome</th><th>Type</th><th>Detail</th><th>When (UTC)</th></tr></thead><tbody>';
+        foreach($evs as $e){
+            $detail=(string)($e['customer']??($e['plan']??''));
+            if(isset($e['user_id'])) $detail.=($detail!==''?' · ':'').'user '.(int)$e['user_id'];
+            echo '<tr><td>'.esc_html((string)($e['id']?:'—')).'</td><td><span data-bd-stripe-outcome="'.esc_attr((string)$e['outcome']).'">'.esc_html((string)$e['outcome']).'</span></td><td>'.esc_html((string)($e['type']??'—')).'</td><td>'.esc_html($detail).'</td><td>'.esc_html(gmdate('Y-m-d H:i:s',(int)($e['at']??0))).'</td></tr>';
+        }
+        echo '</tbody></table>';
+    } else {
+        echo '<p class="description">No Stripe events recorded yet.</p>';
+    }
+}
+
+function bd_admin_newsletter(): void {
+    if(!current_user_can('manage_options')) return;
+    global $wpdb;
+    $rows=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}bd_newsletter ORDER BY created_at DESC LIMIT 200",ARRAY_A)?:[];
+    $t=bd_newsletter_totals();
+    echo '<div class="wrap"><h1>Newsletter</h1>';
+    echo '<p>'.esc_html('Confirmed '.$t['confirmed'].' · Pending '.$t['pending'].' · Unsubscribed '.$t['unsubscribed']).'</p>';
+    echo '<table class="widefat striped"><thead><tr><th>Email</th><th>Status</th><th>Edition</th><th>Language</th><th>Created</th><th>Confirmed</th></tr></thead><tbody>';
+    foreach($rows as $r){ echo '<tr><td>'.esc_html($r['email']).'</td><td>'.esc_html($r['status']).'</td><td>'.esc_html($r['edition']).'</td><td>'.esc_html($r['language']).'</td><td>'.esc_html($r['created_at']).'</td><td>'.esc_html((string)$r['confirmed_at']).'</td></tr>'; }
+    echo '</tbody></table><p class="description">Double opt-in. The confirmation link is queued as a job; no email is sent by this plugin.</p>';
+    // Campaign: queue a send and test send.
+    $camps=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}bd_jobs WHERE kind='newsletter' ORDER BY id DESC LIMIT 10",ARRAY_A)?:[];
+    echo '<h2>Campaigns</h2><table class="widefat striped"><thead><tr><th>Target</th><th>Status</th><th>Sent</th><th>Failed</th><th>Attempts</th><th>Finished</th><th>Error</th></tr></thead><tbody>';
+    foreach($camps as $c){
+        $pl=json_decode((string)($c['payload']??''),true)?:[];
+        echo '<tr><td>'.esc_html((string)$c['target']).'</td><td>'.esc_html((string)$c['status']).'</td><td>'.esc_html((string)($pl['sent']??($c['external_id']??''))).'</td><td>'.esc_html((string)($pl['failed']??0)).'</td><td>'.esc_html((string)($c['attempts']??0)).'</td><td>'.esc_html((string)($c['finished_at']??'')).'</td><td>'.esc_html((string)($c['last_error']??'')).'</td></tr>';
+    }
+    echo '</tbody></table>';
+    bd_admin_newsletter_failed();
+    $storyOpts='';
+    foreach(get_posts(['post_type'=>'post','post_status'=>'publish','posts_per_page'=>50,'orderby'=>'date','order'=>'DESC']) as $post){
+        $storyOpts.='<option value="'.(int)$post->ID.'">#'.(int)$post->ID.' '.esc_html(get_the_title($post)).'</option>';
+    }
+    echo '<h2>Queue a campaign</h2><p class="description">Sent in batches by the cron runner. Progress stays on the job.</p>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_newsletter_queue">'.wp_nonce_field('bd_newsletter_queue');
+    echo '<input type="text" size="18" name="edition" placeholder="edition (e.g. rome)"><input type="text" size="10" name="language" placeholder="language (it)">';
+    echo '<select name="stories[]" multiple size="6" style="min-width:280px">'.$storyOpts.'</select>';
+    echo '<p><button class="button button-primary">Queue send</button></p></form>';
+    echo '<h2>Test send</h2><p class="description">Sends one mail with [TEST] in the subject. The List-Unsubscribe header is included.</p>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_newsletter_test">'.wp_nonce_field('bd_newsletter_test');
+    echo '<input type="email" size="30" name="to" placeholder="you@example.com" required><input type="text" size="18" name="edition" placeholder="edition"><input type="text" size="10" name="language" placeholder="language">';
+    echo '<select name="stories[]" multiple size="4" style="min-width:280px">'.$storyOpts.'</select>';
+    echo '<p><button class="button">Send test</button></p></form></div>';
+}
+
+/**
+ * Failed campaign sends, per address. The campaign counters only show
+ * "N failed"; this shows who and why.
+ */
+function bd_admin_newsletter_failed(): void {
+    $all=(array)get_option('bd_campaign_failures',[]);
+    $total=count($all);
+    echo '<h2>Failed campaign sends</h2>';
+    if($total<1){ echo '<p class="description">No failed campaign sends on record.</p>'; return; }
+    echo '<p class="notice notice-warning"><b>'.esc_html((string)$total).'</b> failed campaign send(s) on record. If these grow, the mail settings are broken.</p>';
+    echo '<table class="widefat striped"><thead><tr><th>Email</th><th>Reason</th><th>Campaign</th><th>When (UTC)</th></tr></thead><tbody>';
+    foreach(bd_campaign_failures(20) as $f){
+        echo '<tr><td>'.esc_html((string)($f['email']??'—')).'</td><td>'.esc_html((string)($f['reason']??'no reason recorded')).'</td><td>'.esc_html((string)($f['campaign']??'—')).'</td><td>'.esc_html(gmdate('Y-m-d H:i:s',(int)($f['at']??0))).'</td></tr>';
+    }
+    echo '</tbody></table><p class="description">The newest 500 failures are kept (bd_campaign_failures). Sent mail is not listed here.</p>';
+}
+
+/** SMTP and Stripe configuration states. A state is always shown: not configured, configured test, or configured live. */
+function bd_admin_config_states(): void {
+    echo '<h2>Configuration</h2>';
+    echo '<table class="widefat striped"><tbody>';
+    $mail=bd_mail_config();
+    echo '<tr><th>SMTP</th><td>';
+    if($mail['host']==='') echo 'not configured. Set BD_SMTP_HOST (and port, encryption, user, password) in wp-config.php or as BD_MAIL_HOST / BD_MAIL_PORT environment variables. Until then WordPress falls back to mail().';
+    else {
+        echo 'configured: host '.esc_html($mail['host']).' · port '.esc_html((string)$mail['port']).' · encryption '.esc_html($mail['encryption']).' · from '.esc_html($mail['from']).'. The password is never shown.';
+        if(bd_mail_test_allowed()){
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline"><input type="hidden" name="action" value="bd_mail_test">';
+            wp_nonce_field('bd_mail_test');
+            echo ' <button class="button">Send test to catcher</button></form> (catcher only — never the real internet).';
+        }
+    }
+    echo '</td></tr>';
+    $st=bd_stripe_config();
+    $outcomes=bd_stripe_outcomes(1);
+    $last=$outcomes[0]??null;
+    echo '<tr><th>Stripe</th><td>';
+    if(!bd_stripe_configured()) echo 'not configured. Set BD_STRIPE_SECRET_KEY and BD_STRIPE_WEBHOOK_SECRET (wp-config.php or env BD_STRIPE_SECRET_KEY / BD_STRIPE_WEBHOOK_SECRET) and BD_STRIPE_MODE test|live. Until then the webhook route answers 503 and the fake adapter serves tests only.';
+    else echo 'configured ('.esc_html((string)($st['mode']??'test')).' mode). Webhook: <code>'.esc_html(rest_url('blank-desk/v1/webhooks/stripe')).'</code>. Keys are never shown. Prices: '.esc_html((string)count($st['prices']??[])).'.';
+    if($last) echo ' Last event: '.esc_html((string)($last['outcome']??'')).' ('.esc_html(gmdate('Y-m-d H:i:s',(int)($last['at']??0))).' UTC).';
+    echo '</td></tr></tbody></table><p class="description">Credentials live in wp-config.php or the environment, never in this screen and never in the repository. See the runbook.</p>';
+}
+
+add_action('admin_post_bd_mail_test',function(){
+    check_admin_referer('bd_mail_test');
+    $r=bd_mail_test_send();
+    $msg=!empty($r['ok'])?'sent':'refused';
+    wp_safe_redirect(add_query_arg(['page'=>'bd-readers','bd_msg'=>$msg],admin_url('admin.php'))); exit;
+});
+
+add_action('admin_post_bd_newsletter_queue',function(){
+    check_admin_referer('bd_newsletter_queue');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
+    $stories=array_filter(array_map('intval',(array)($_POST['stories']??[])));
+    $id=bd_campaign_queue(sanitize_key((string)($_POST['edition']??'')),sanitize_key((string)($_POST['language']??'')),$stories);
+    bd_audit(0,'campaign:'.$id,'queue','ok');
+    wp_safe_redirect(admin_url('admin.php?page=bd-newsletter&bd=queued_'.$id)); exit;
+});
+add_action('admin_post_bd_newsletter_test',function(){
+    check_admin_referer('bd_newsletter_test');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
+    $r=bd_newsletter_test_send(['to'=>(string)($_POST['to']??''),'edition'=>sanitize_key((string)($_POST['edition']??'')), 'language'=>sanitize_key((string)($_POST['language']??'')), 'stories'=>array_filter(array_map('intval',(array)($_POST['stories']??[])))]);
+    wp_safe_redirect(admin_url('admin.php?page=bd-newsletter&bd='.($r['ok']?'test_sent':'test_failed'))); exit;
+});
+
+function bd_admin_retention(): void {
+    if(!current_user_can('manage_options')) return;
+    $p=bd_retention_policy(); $last=get_option('bd_retention_last_run',[]);
+    if(isset($_GET['bd'])) echo '<div class="notice notice-success"><p>'.esc_html(sanitize_key((string)$_GET['bd'])==='ran'?'Retention ran.':'Policy saved.').'</p></div>';
+    echo '<div class="wrap"><h1>Data retention</h1><p>One daily job deletes what the policy says. 0 means keep for ever.</p>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_retention_save">';
+    wp_nonce_field('bd_retention_save');
+    $fields=['audit_days'=>'Audit log (days)','jobs_days'=>'Finished jobs (days)','newsletter_unconfirmed_days'=>'Unconfirmed newsletter (days)','privacy_requests_days'=>'Verified privacy request records (days)','inactive_anonymize_days'=>'Anonymise inactive free readers (days, 0 = off)'];
+    echo '<table class="form-table">';
+    foreach($fields as $k=>$label){ echo '<tr><th>'.esc_html($label).'</th><td><input type="number" min="0" name="bd_retention['.esc_attr($k).']" value="'.esc_attr((string)$p[$k]).'"></td></tr>'; }
+    echo '</table><p><button class="button button-primary">Save policy</button></p></form>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_retention_now">';
+    wp_nonce_field('bd_retention_now');
+    echo '<p><button class="button">Run retention now</button></p></form>';
+    if($last) echo '<p>Last run: '.esc_html((string)($last['at']??'')).' — '.esc_html(wp_json_encode($last['counts']??[])).'</p>';
+    echo '<p class="description">Reader data is also covered by the WordPress privacy exporter and eraser. Email alone is never enough to delete an account: a verified request is required.</p></div>';
+}

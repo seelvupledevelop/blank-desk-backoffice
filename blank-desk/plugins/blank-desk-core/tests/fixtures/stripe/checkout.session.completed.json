@@ -1,0 +1,22 @@
+{
+  "id": "evt_fixture_checkout_1",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": 1700000100,
+  "livemode": false,
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_test_fixture_1",
+      "object": "checkout.session",
+      "customer": "cus_fixture_1",
+      "payment_status": "paid",
+      "status": "complete",
+      "client_reference_id": "",
+      "metadata": {
+        "bd_plan": "digital",
+        "bd_user_id": "0"
+      }
+    }
+  }
+}

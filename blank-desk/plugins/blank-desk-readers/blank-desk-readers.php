@@ -1,0 +1,89 @@
+<?php
+/**
+ * Plugin Name: Blank Desk Readers
+ * Description: Reader accounts, login, dashboard, cookie preferences, newsletter, paid/free status, paywall, privacy and automatic retention.
+ * Version: 0.14.0
+ * Requires at least: 6.5
+ * Requires PHP: 8.2
+ * Author: Eclectic Edition
+ * Text Domain: blank-desk-readers
+ */
+declare(strict_types=1);
+defined('ABSPATH')||exit;
+
+require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+use EclecticEdition\BlankDesk\{Paywall,Plans,StripeSignature,StripeEvent};
+
+require_once __DIR__.'/includes/mailer.php';
+require_once __DIR__.'/includes/billing.php';
+require_once __DIR__.'/includes/prefs.php';
+require_once __DIR__.'/includes/newsletter.php';
+require_once __DIR__.'/includes/campaign.php';
+require_once __DIR__.'/includes/retention.php';
+require_once __DIR__.'/includes/account.php';
+require_once __DIR__.'/includes/admin.php';
+// Activity and login logs moved to blank-desk-activity and blank-desk-users (BD-701, BD-702):
+// one table, one owner. Login hooks and bd_activity_log() now live there.
+require_once __DIR__.'/includes/wall.php';
+
+// --- Access level: staff | paid | free | expired | anonymous ---
+function bd_reader_access(int $uid=0): array {
+    if($uid && current_user_can('edit_posts')) return ['access'=>'staff','plan'=>'staff'];
+    if(!$uid) return ['access'=>'anonymous','plan'=>'free'];
+    $plan=(string)get_user_meta($uid,'bd_plan',true) ?: 'free';
+    $status=(string)get_user_meta($uid,'bd_subscription_status',true) ?: 'none';
+    return ['access'=>Plans::label($plan,$status),'plan'=>$plan];
+}
+function bd_is_paid(int $uid=0): bool { return bd_reader_access($uid)['access']==='paid'; }
+function bd_plan_label(int $uid=0): string { $a=bd_reader_access($uid); return $a['access']==='paid'?ucfirst((string)$a['plan']).' member':ucfirst($a['access']).' reader'; }
+
+// Single render path: article body, excerpt, feed and REST all come through here.
+function bd_story_body(int $id,array $access): string {
+    $blocks=get_post_meta($id,'bd_blocks',true); if(!is_array($blocks)||!$blocks) $blocks=[['type'=>'paragraph','text'=>wp_strip_all_tags((string)get_post_field('post_content',$id))]];
+    $kept=Paywall::stripFor($blocks,(string)$access['access'],(string)$access['plan']);
+    $html='<div class="bd-story">'.bd_render_blocks($kept).'</div>';
+    $wall=$access['access']==='anonymous'?get_option('bd_wall_copy','Subscribe to read the full story.'):get_option('bd_wall_copy_free','Subscribe to read the full story.');
+    if(count($kept)<count($blocks)) $html.='<p class="bd-wall" data-bd-wall="1">'.esc_html((string)$wall).'</p>';
+    return $html;
+}
+add_filter('the_content',function($c){ if(!is_singular('bd_story')) return $c; return bd_story_body(get_queried_object_id(),bd_reader_access(get_current_user_id())); },20);
+add_filter('get_the_excerpt',function($e){ if(get_post_type()!=='bd_story') return $e; $blocks=get_post_meta(get_queried_object_id(),'bd_blocks',true)?:[]; $t=Paywall::teaser(is_array($blocks)?$blocks:[]); $lead=(string)get_post_meta(get_queried_object_id(),'bd_lead',true); return $lead!==''?$lead:wp_trim_words(wp_strip_all_tags(implode(' ',array_column($t,'text'))),30); },20);
+add_filter('the_content_feed',function($c){ if(get_post_type()!=='bd_story') return $c; $blocks=get_post_meta(get_queried_object_id(),'bd_blocks',true)?:[]; return '<div class="bd-story">'.bd_render_blocks(Paywall::teaser(is_array($blocks)?$blocks:[])).'</div>'; });
+add_filter('the_excerpt_rss',function($e){ if(get_post_type()!=='bd_story') return $e; return (string)get_post_meta(get_queried_object_id(),'bd_lead',true); });
+
+// --- Entitlement write path (used by tests, CLI and the future Stripe adapter) ---
+function bd_apply_entitlement(int $uid,string $plan,string $status,string $customer=''): void {
+    update_user_meta($uid,'bd_plan',$plan); update_user_meta($uid,'bd_subscription_status',$status); if($customer!=='') update_user_meta($uid,'bd_customer',$customer);
+    bd_audit($uid,"reader:$uid",'entitlement:'.$status,'ok');
+}
+
+// --- Privacy: verified deletion only. Email alone is not enough. ---
+add_filter('wp_privacy_personal_data_exporters',function($e){ $e['bd-readers']=['exporter_friendly_name'=>'Blank Desk Reader','callback'=>'bd_export_reader']; return $e; });
+function bd_export_reader($email,$page=1){
+    $u=get_user_by('email',$email); $rows=[];
+    if($u){
+        $rows=[
+            ['name'=>'Plan','value'=>(string)get_user_meta($u->ID,'bd_plan',true)],
+            ['name'=>'Subscription','value'=>(string)get_user_meta($u->ID,'bd_subscription_status',true)],
+            ['name'=>'Preferences','value'=>wp_json_encode(bd_prefs_for_user($u->ID))],
+        ];
+    }
+    $prefs=bd_prefs_get();
+    return ['data'=>[['group_id'=>'bd-readers','group_label'=>'Reader','item_id'=>1,'data'=>$rows?:[['name'=>'Preferences','value'=>wp_json_encode($prefs)]]]],'done'=>true];
+}
+add_filter('wp_privacy_personal_data_erasers',function($e){ $e['bd-readers']=['eraser_friendly_name'=>'Blank Desk Reader','callback'=>'bd_erase_reader']; return $e; });
+function bd_erase_reader($email,$page=1){
+    global $wpdb;
+    $u=get_user_by('email',$email);
+    // Email alone is never authorization: a verified privacy request must exist.
+    if(!$u || !bd_privacy_request_verified($email)) return ['items_removed'=>false,'items_retained'=>true,'messages'=>['Deletion requires a verified request.'],'done'=>true];
+    foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login'] as $k) delete_user_meta($u->ID,$k);
+    $anon='deleted+'.$u->ID.'@example.invalid'; $plain=strtolower($u->user_email);
+    $wpdb->update("{$wpdb->prefix}bd_newsletter",['email'=>$anon,'status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['email'=>$plain]);
+    $wpdb->update("{$wpdb->prefix}bd_consent",['email'=>$anon],['email'=>$plain]);
+    wp_update_user(['ID'=>$u->ID,'user_email'=>$anon,'display_name'=>'Deleted reader']);
+    bd_audit(0,"reader:$u->ID",'erase','ok');
+    return ['items_removed'=>true,'items_retained'=>false,'messages'=>[],'done'=>true];
+}
+function bd_privacy_request_verified(string $email): bool { $r=get_option('bd_privacy_requests',[]); return is_array($r)&&!empty($r[strtolower($email)]['verified']); }
+function bd_privacy_request_verify(string $email,string $token): bool { $r=get_option('bd_privacy_requests',[])?:[]; $r[strtolower($email)]=['verified'=>true,'at'=>time(),'token_hash'=>hash('sha256',$token)]; update_option('bd_privacy_requests',$r,false); return true; }

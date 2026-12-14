@@ -1,0 +1,118 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/../plugins/blank-desk-core/src/BlankDesk.php';
+use EclecticEdition\BlankDesk\{Editions,Sections,Routes,Slug,Workflow,Access,Idempotency,BulkPlan,Paywall,BillingFake,Podcast,Ads,Blocks,Search,Privacy,SocialJobs,VideoConsent,Sitemaps,Canonical,Redirects,ExportVerify,Plans,Prefs,Retention,BillingAdapter,StripeSignature,StripeEvent,StripeBilling};
+$fail=0;$ok=0;
+function check(string $n,bool $c){global $fail,$ok;echo($c?"PASS":"FAIL")." $n\n";$c?$ok++:$fail++;}
+$eds=Editions::seed();$secs=Sections::seed();$r=new Routes($eds,$secs);
+check('rome-it-economy-url',$r->url('rome','it','economy','Test Article')==='https://www.eclecticedition.com/Rome/Italian/Economy/test-article');
+check('brussels-4-langs',count(Editions::find($eds,'brussels')['languages'])===4);
+check('resolve-article',$r->resolve('/Rome/Italian/Economy/name-of-the-article')['type']==='article');
+check('resolve-404-unknown-lang',$r->resolve('/Rome/German/')['type']==='404');
+check('resolve-404-unknown-edition',$r->resolve('/Nowhere/')['type']==='404');
+check('case-variant-redirect',$r->resolve('/rome/')['type']==='redirect');
+check('slug-nonlatin-keep',Slug::normalize('Economy')==='economy');
+check('workflow-valid',Workflow::canTransition('draft','pending_review')&&!Workflow::canTransition('draft','published'));
+check('approval-stale-rejected',!Workflow::approvalValid(['revision_id'=>1,'content_hash'=>'a','approved_by'=>2],'b',1));
+$acl=new Access([7=>['rome'=>['role'=>'chief_editor','languages'=>['it'],'sections'=>['economy']]],8=>['brussels'=>['role'=>'chief_editor','languages'=>['fr'],'sections'=>[]]]]);
+check('acl-brussels-deny-rome',!$acl->can(8,'rome','read_private','it','economy'));
+check('acl-rome-allow',$acl->can(7,'rome','approve','it','economy'));
+$idem=new Idempotency();$calls=0;$fn=function()use(&$calls){return ++$calls;};
+$a=$idem->execute('hermes:brief-1042:rome:it:v1','d1',$fn);$b=$idem->execute('hermes:brief-1042:rome:it:v1','d1',$fn);$c=$idem->execute('hermes:brief-1042:rome:it:v1','d2',$fn);
+check('idempotent-draft-once',$a['status']==='created'&&$b['status']==='reused'&&$calls===1);
+check('idempotent-conflict-rejected',$c['status']==='conflict');
+$plan=BulkPlan::build([['id'=>1,'revision'=>5],['id'=>2,'revision'=>3]],7,fn($it)=>$it['id']===1);
+$res=BulkPlan::execute($plan,[1=>['id'=>1,'revision'=>5],2=>['id'=>2,'revision'=>9]],fn($it)=>$it['id']===1,function($it){});
+check('bulk-mixed-results',$res[0]['status']==='ok'&&$res[1]['status']==='stale');
+$blocks=[['type'=>'paragraph','text'=>'P1'],['type'=>'paragraph','text'=>'P2'],['type'=>'paragraph','text'=>'Secret']];
+check('paywall-anon-teaser',count(Paywall::stripFor($blocks,'anonymous','free'))===2);
+check('paywall-paid-full',count(Paywall::stripFor($blocks,'paid','digital'))===3);
+$bf=new BillingFake();$bf->apply(['id'=>'e1','customer'=>'c1','occurred_at'=>100,'plan'=>'digital','status'=>'active']);$bf->apply(['id'=>'e1','customer'=>'c1','occurred_at'=>100,'plan'=>'digital','status'=>'active']);$bf->apply(['id'=>'e0','customer'=>'c1','occurred_at'=>50,'plan'=>'free','status'=>'cancelled']);
+check('billing-duplicate-stale-converge',$bf->access('c1')==='paid');
+$rss=Podcast::rss([['title'=>'Ep1','guid'=>'g1','audio_url'=>'https://example.org/e1.mp3','bytes'=>123,'mime'=>'audio/mpeg','duration'=>60]],'Show','https://example.org/feed');
+check('podcast-rss-enclosure',str_contains($rss,'<enclosure')&&str_contains($rss,'g1'));
+check('ads-no-consent-none',Ads::select([['edition'=>'rome','active'=>1]],['edition'=>'rome'],false)===null);
+check('ads-match-locale',Ads::select([['edition'=>'rome','language'=>'it','active'=>1]],['edition'=>'rome','language'=>'it'],true)!==null);
+$hb=Blocks::fromHermes([['type'=>'paragraph','text'=>'<b>x</b>','html'=>'<script>1</script>']]);
+check('blocks-no-html-injection',count($hb)===0);
+$q=Search::filter([['title'=>'A','edition'=>'rome','language'=>'it','updated_at'=>10],['title'=>'B','edition'=>'brussels','language'=>'fr','updated_at'=>20]],['edition'=>'rome']);
+check('search-scoped',count($q['items'])===1&&$q['items'][0]['title']==='A');
+check('privacy-email-only-cannot-erase',!Privacy::canErase(['verified'=>false,'method'=>'email_only']));
+check('privacy-verified-can-erase',Privacy::canErase(['verified'=>true,'token_valid'=>true,'method'=>'account']));
+check('unsubscribe-keeps-account',Privacy::unsubscribeDeletesAccount()===false);
+$sj=SocialJobs::makeJob(['edition'=>'rome','language'=>'it'],'x','https://example.org/a');
+check('social-job-canonical-no-live',$sj['target']==='https://example.org/a'&&$sj['live_send']===false);
+check('video-needs-consent',VideoConsent::canEmbed(true,'abc')&&!VideoConsent::canEmbed(false,'abc'));
+check('news-sitemap-window',Sitemaps::NEWS_WINDOW_DAYS===2&&Sitemaps::NEWS_MAX_PER_FILE===1000);
+check('sitemap-eligible-only-published',Sitemaps::eligible(['status'=>'published'])&&!Sitemaps::eligible(['status'=>'draft']));
+check('canonical-conflict-same-route',Canonical::conflict([['id'=>2,'status'=>'published','edition'=>'rome','language'=>'it','primary_section'=>'economy','slug'=>'a']],'rome','it','economy','a',1));
+check('canonical-same-slug-other-route-ok',!Canonical::conflict([['id'=>2,'status'=>'published','edition'=>'brussels','language'=>'fr','primary_section'=>'economy','slug'=>'a']],'rome','it','economy','a',1));
+check('redirect-301',Redirects::make('/old','/new')['code']===301);
+check('export-counts-verify',ExportVerify::sameCounts(['a'=>[1,2]],['a'=>[3,4]])&&!ExportVerify::sameCounts(['a'=>[1]],['a'=>[1,2]]));
+check('brussels-all-langs-resolve',($r->resolve('/Brussels/Dutch/')['type']==='edition-language')&&($r->resolve('/Brussels/French/')['type']==='edition-language')&&($r->resolve('/Brussels/German/')['type']==='edition-language')&&($r->resolve('/Brussels/English/')['type']==='edition-language'));
+check('global-route',$r->resolve('/Global/')['type']==='edition');
+check('paywall-expired-teaser',count(Paywall::stripFor($blocks,'expired','digital'))===2);
+check('blocks-allowlist',count(Blocks::fromHermes([['type'=>'paragraph','text'=>'ok']]))===1);
+// Reader module rules
+check('plans-paid-only-active', Plans::isPaid('digital','active') && !Plans::isPaid('digital','expired') && !Plans::isPaid('free','active'));
+check('plans-label', Plans::label('annual','active')==='paid' && Plans::label('digital','expired')==='expired' && Plans::label('free','none')==='free');
+check('prefs-three-themes', count(Prefs::THEMES)===3 && Prefs::themeName('3')==='dark');
+check('prefs-sanitize-fallbacks', Prefs::sanitize(['theme'=>'9','language'=>'ZZ','edition'=>'Rome!'])===['theme'=>'1','language'=>'zz','edition'=>'']);
+check('prefs-drops-bad-language', Prefs::sanitize(['language'=>'deutsch'])['language']==='');
+check('prefs-roundtrip', Prefs::decode(Prefs::encode(['theme'=>'2','language'=>'it','edition'=>'rome']))===['theme'=>'2','language'=>'it','edition'=>'rome']);
+check('prefs-decode-percent-encoded-legacy', Prefs::decode(rawurlencode('{"theme":"3"}'))['theme']==='3');
+check('prefs-empty-cookie-default', Prefs::decode(null)===Prefs::DEFAULT);
+check('retention-defaults', Retention::policy([])['audit_days']===180 && Retention::policy([])['inactive_anonymize_days']===0);
+check('retention-expiry', Retention::expired(time()-8*86400,7,time()) && !Retention::expired(time()-6*86400,7,time()));
+check('retention-zero-days-never-expires', !Retention::expired(0,0,time()));
+check('retention-anonymise-email', Retention::anonymizeEmail(7)==='deleted+7@example.invalid');
+
+// Stripe test-mode adapter (same contract as BillingFake, fixtures are real-shaped events)
+function stripe_fixture(string $name): array { return json_decode((string)file_get_contents(__DIR__.'/../plugins/blank-desk-core/tests/fixtures/stripe/'.$name.'.json'),true) ?: []; }
+$secret='whsec_fixture_secret'; $ts=1700000100;
+$payload=(string)file_get_contents(__DIR__.'/../plugins/blank-desk-core/tests/fixtures/stripe/checkout.session.completed.json');
+$sig=StripeSignature::compute($payload,$secret,$ts);
+check('stripe-signature-valid', StripeSignature::verify($payload,"t=$ts,v1=$sig",$secret,$ts+5));
+check('stripe-signature-multiple-v1', StripeSignature::verify($payload,"t=$ts,v1=deadbeef,v1=$sig",$secret,$ts));
+check('stripe-signature-tampered-body', !StripeSignature::verify($payload.' ', "t=$ts,v1=$sig",$secret,$ts+5));
+check('stripe-signature-wrong-secret', !StripeSignature::verify($payload,"t=$ts,v1=".StripeSignature::compute($payload,'whsec_other',$ts),$secret,$ts+5));
+check('stripe-signature-expired-timestamp', !StripeSignature::verify($payload,"t=$ts,v1=$sig",$secret,$ts+301));
+check('stripe-signature-missing-header', !StripeSignature::verify($payload,'',$secret,$ts));
+check('stripe-adapters-share-interface', (new BillingFake()) instanceof BillingAdapter && (new StripeBilling()) instanceof BillingAdapter);
+$n=StripeEvent::normalize(stripe_fixture('checkout.session.completed'));
+check('stripe-normalize-checkout', ($n['kind']??'')==='checkout.completed' && ($n['plan']??'')==='digital' && ($n['status']??'')==='active' && ($n['customer']??'')==='cus_fixture_1');
+$dn=StripeEvent::normalize(stripe_fixture('subscription.deleted'));
+check('stripe-normalize-deleted-expires', ($dn['status']??'')==='expired');
+check('stripe-normalize-unknown-null', StripeEvent::normalize(stripe_fixture('customer.created.unknown'))===null);
+$older=StripeEvent::normalize(stripe_fixture('subscription.updated.older'));
+$newer=StripeEvent::normalize(stripe_fixture('subscription.updated.newer'));
+$dup=new StripeBilling(); $dup->apply($newer); $again=$dup->apply($newer);
+check('stripe-duplicate-event-keeps-state', ($again['duplicate']??false)===true && ($again['plan']??'')==='annual');
+$ooo=new StripeBilling(); $ooo->apply($newer); $late=$ooo->apply($older);
+check('stripe-out-of-order-older-ignored', ($late['stale']??false)===true && ($late['plan']??'')==='annual' && $ooo->access('cus_fixture_1')==='paid');
+$cancel=new StripeBilling(); $cancel->apply($newer); $cancel->apply($dn);
+check('stripe-deleted-removes-access', $cancel->access('cus_fixture_1')==='expired');
+$failAdapter=new StripeBilling(); $failAdapter->apply($newer); $failAdapter->apply(StripeEvent::normalize(stripe_fixture('invoice.payment_failed')));
+check('stripe-payment-failed-removes-access', $failAdapter->access('cus_fixture_1')==='expired');
+
+// Checkout and Portal sessions behind the same adapter.
+$fakeS=new BillingFake();
+$fc=$fakeS->checkout('cus_x','digital'); $fp=$fakeS->portal('cus_x');
+check('fake-checkout-url', str_starts_with($fc['url']??'','https://checkout.fake.test/') && ($fc['plan']??'')==='digital');
+check('fake-portal-url', str_starts_with($fp['url']??'','https://portal.fake.test/'));
+$cp=StripeBilling::checkoutParams('cus_x','annual',15000,'USD',['success'=>'https://site/account/','cancel'=>'https://site/account/'],['bd_user_id'=>42]);
+check('stripe-checkout-params', ($cp['mode']??'')==='payment' && ($cp['customer']??'')==='cus_x'
+    && ($cp['line_items'][0]['price_data']['unit_amount']??0)===15000
+    && ($cp['line_items'][0]['price_data']['currency']??'')==='usd'
+    && ($cp['metadata']['bd_plan']??'')==='annual' && ($cp['metadata']['bd_user_id']??0)===42
+    && ($cp['success_url']??'')==='https://site/account/');
+check('stripe-portal-params', StripeBilling::portalParams('cus_x')===['customer'=>'cus_x']);
+$live=new StripeBilling('sk_test_x',function($m,$path,$params){
+    return ['id'=>'cs_123','url'=>'https://checkout.stripe.com/pay/cs_123'];
+});
+$ls=$live->checkout('cus_x','digital',['amount'=>999]);
+check('stripe-checkout-via-transport', ($ls['url']??'')==='https://checkout.stripe.com/pay/cs_123' && ($ls['id']??'')==='cs_123');
+check('stripe-checkout-no-price', (new StripeBilling('sk_test_x',fn()=>null))->checkout('cus_x','digital')===['error'=>'no_price']);
+check('stripe-portal-no-transport', (new StripeBilling('sk_test_x'))->portal('cus_x')===['error'=>'api_failed']);
+check('stripe-portal-no-customer', $live->portal('')===['error'=>'no_customer']);
+echo "\n$ok passed, $fail failed\n";exit($fail?1:0);

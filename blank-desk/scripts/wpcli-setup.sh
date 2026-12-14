@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Run inside cli container: wp plugin activate blank-desk-core blank-desk-editorial blank-desk-automation blank-desk-seo blank-desk-readers blank-desk-ads blank-desk-distribution blank-desk-media blank-desk-guard blank-desk-compat blank-desk-activity blank-desk-users blank-desk-newsletter
+# wp option update bd_editions from editions-manifest.json via a small PHP loader; flush rewrites once.
+# Fresh install: do NOT import ../blank.sql.gz. Migration: use docs/operator-runbook.md dry-run first.
+ echo 'See docs/operator-runbook.md'

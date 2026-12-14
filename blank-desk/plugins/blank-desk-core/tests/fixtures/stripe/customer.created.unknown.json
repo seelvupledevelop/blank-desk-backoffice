@@ -1,0 +1,15 @@
+{
+  "id": "evt_fixture_customer_created",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": 1700000600,
+  "livemode": false,
+  "type": "customer.created",
+  "data": {
+    "object": {
+      "id": "cus_fixture_2",
+      "object": "customer",
+      "email": "unlinked@example.invalid"
+    }
+  }
+}
