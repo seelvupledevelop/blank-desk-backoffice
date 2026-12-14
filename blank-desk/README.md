@@ -82,12 +82,12 @@ sh scripts/install-package.sh --selfcheck <name>   # self-check on a running cle
 
 | Area | What is proved |
 |---|---|
-| package, versions and settings | 16 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 4 of 4, the 13 `bd_*` tables, 7 desks, 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
+| package, versions and settings | 16 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 4 of 4, the 20 `bd_*` tables, 7 desks, 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
 | plugin inventory | one line per `blank-desk-*` plugin, active or not, with its version; the count must equal `suite.json` |
 | doctor (both stacks) | the full doctor on the stack under test, and with `--both` on the plain stack too |
 | Hermes AI setup | the 6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an anonymous caller, and the model endpoint: none is configured, by design, because the commands run in-process (`BD_AI_ENDPOINT` makes the run fetch an endpoint and FAIL if it does not answer) |
 | unit suite | `tests/run.php`, 71 checks |
-| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 33 suites, 818 checks on staging, 819 on the plain stack. The old root copy `tests/live-acceptance.php` is skipped whenever the plugin copy is there, so those checks are not counted twice |
+| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 33 suites, 819 checks on both stacks. The old root copy `tests/live-acceptance.php` was deleted, so the acceptance checks are counted once, from the core plugin |
 | zip build and checksums | 16 zips, 16 checksums OK, 16 declared |
 | clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=29 fail=0` |
 
@@ -152,7 +152,7 @@ printed this and exited 1:
 ```
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 13 blank-desk plugins, each listed above
+WORKING  plugin inventory — 16 blank-desk plugins, each listed above
 WORKING  doctor (staging) — 56 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
