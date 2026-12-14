@@ -1,0 +1,627 @@
+/* The desk of the paper in WordPress: tables, stages and checks. It is a
+   quiet grey sheet on purpose: the desk is for work, not for looking. */
+
+.change-desk {
+  max-width: 1180px;
+}
+
+.change-table {
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.change-table th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.change-table td,
+.change-table th {
+  vertical-align: top;
+  padding: 10px 12px;
+}
+
+.change-table tr + tr td {
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.change-muted {
+  color: #7a7a7a;
+}
+
+.change-ok {
+  color: #1a7f37;
+  font-weight: 700;
+}
+
+.change-bad {
+  color: #b3261e;
+  font-weight: 700;
+}
+
+.change-warn {
+  color: #8a6100;
+  font-weight: 700;
+}
+
+/* The stage of a story, as a small mark. */
+.change-stage {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #eceff3;
+  color: #33404d;
+}
+
+.change-stage--draft {
+  background: #eceff3;
+  color: #33404d;
+}
+
+.change-stage--editing {
+  background: #e6f0fb;
+  color: #1f4e79;
+}
+
+.change-stage--review {
+  background: #fff4d6;
+  color: #7a5200;
+}
+
+.change-stage--approved {
+  background: #e3f6e8;
+  color: #17612f;
+}
+
+.change-stage--returned {
+  background: #fde8e6;
+  color: #8c2b23;
+}
+
+.change-stage--scheduled {
+  background: #ece7fb;
+  color: #4a3391;
+}
+
+.change-stage--published {
+  background: #dfeee6;
+  color: #17543c;
+}
+
+/* The box on the story screen. */
+#change-stage .change-checks {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+#change-stage .change-checks li {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+#change-stage .change-checks .is-ok span {
+  color: #1a7f37;
+}
+
+#change-stage .change-checks .is-hard span {
+  color: #b3261e;
+}
+
+#change-stage .change-checks .is-soft span {
+  color: #8a6100;
+}
+
+#change-stage .change-return-note {
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid #b3261e;
+  background: #fdf1f0;
+  font-size: 12px;
+}
+
+#change-stage .change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+
+/* The team rows. */
+.change-team-row {
+  margin: 14px 0;
+}
+
+.change-team-row .change-table td {
+  padding: 12px;
+  border-top: 0;
+}
+
+.change-episode-preview {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.change-episode-preview .pod-cast__row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+}
+
+.change-episode-preview .pod-cast__play {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #1d2327;
+  border-radius: 50%;
+}
+
+.change-episode-preview .pod-cast__play i {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-left: 7px solid #1d2327;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.change-episode-preview .pod-cast__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.change-episode-preview .pod-cast__text b {
+  font-size: 13px;
+}
+
+.change-episode-preview .pod-cast__text em {
+  font-style: normal;
+  font-size: 11px;
+  color: #646970;
+}
+
+.change-episode-preview .pod-cast__time {
+  font-size: 11px;
+  color: #646970;
+  white-space: nowrap;
+}
+
+.change-episode-preview .pod-audio {
+  grid-column: 2 / -1;
+  width: 100%;
+  max-width: 100%;
+  height: 32px;
+  margin-top: 2px;
+}
+
+.change-episode-preview .pod-frame:empty {
+  display: none;
+}
+
+/* ---------- The desk on a tablet and on a phone ---------- */
+
+/* The team row: the editor and the sections under the name, not beside it. */
+@media (max-width: 900px) {
+  .change-team-row .change-table,
+  .change-team-row .change-table tbody,
+  .change-team-row .change-table tr,
+  .change-team-row .change-table td {
+    display: block;
+    width: auto !important;
+  }
+
+  .change-team-row .change-table tr {
+    padding: 12px;
+  }
+
+  .change-team-row .change-table td {
+    padding: 6px 0;
+  }
+
+  .change-team-row .change-team__role {
+    padding-top: 0;
+    font-size: 12px;
+    color: #646970;
+  }
+
+  .change-team-row label,
+  .change-team-row select,
+  .change-team-row input[type="text"] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .change-team-row .change-table td:last-child .button {
+    width: 100%;
+  }
+}
+
+/* The plan and the log: one story, one small card, with its labels. */
+@media (max-width: 782px) {
+  #change-plan-table thead,
+  #change-log-table thead,
+  #change-subs-table thead {
+    display: none;
+  }
+
+  #change-plan-table,
+  #change-log-table,
+  #change-subs-table,
+  #change-plan-table tbody,
+  #change-log-table tbody,
+  #change-subs-table tbody {
+    display: block;
+    width: 100%;
+    border: 0;
+  }
+
+  #change-plan-table tr,
+  #change-log-table tr,
+  #change-subs-table tr {
+    display: block;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    background: #fff;
+  }
+
+  #change-plan-table td,
+  #change-log-table td,
+  #change-subs-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    width: auto;
+    padding: 5px 0;
+    border-top: 0;
+    word-break: break-word;
+  }
+
+  #change-plan-table td::before,
+  #change-log-table td::before,
+  #change-subs-table td::before {
+    content: attr(data-label);
+    flex: 0 0 40%;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #646970;
+  }
+
+  #change-plan-table td:first-child,
+  #change-subs-table td:first-child {
+    display: block;
+    padding-bottom: 8px;
+    font-weight: 600;
+  }
+
+  #change-plan-table td:first-child::before,
+  #change-subs-table td:first-child::before {
+    display: none;
+  }
+
+  /* The access link takes the whole line under its label. */
+  #change-subs-table td:last-child {
+    display: block;
+  }
+
+  #change-subs-table td:last-child::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  #change-subs-table td input.regular-text {
+    width: 100%;
+  }
+
+  /* The tick stands above the card, not beside the address. */
+  #change-subs-table th.check-column {
+    display: block;
+    width: auto;
+    padding: 0 0 6px;
+  }
+
+  #change-subs-table td select {
+    max-width: 100%;
+  }
+
+  .change-desk .change-table {
+    word-break: break-word;
+  }
+}
+
+/* The bulk action of a list: one select, one button, one line. */
+.change-bulk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+/* The desk preview of an episode on a phone: the length goes, the player fills the line. */
+@media (max-width: 600px) {
+  .change-episode-preview .pod-cast__row {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .change-episode-preview .pod-cast__time {
+    display: none;
+  }
+}
+
+/* A narrow phone: less room around the cells, so the queue fits. */
+@media (max-width: 480px) {
+  .change-table td,
+  .change-table th {
+    padding: 8px;
+  }
+
+  .change-desk .change-table {
+    font-size: 12px;
+  }
+
+  .change-table .button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}
+
+/* The review queue on a phone: checks and the two buttons under the title. */
+@media (max-width: 600px) {
+  #change-queue-table thead {
+    display: none;
+  }
+
+  #change-queue-table,
+  #change-queue-table tbody {
+    display: block;
+    width: 100%;
+    border: 0;
+  }
+
+  #change-queue-table tr {
+    display: block;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    background: #fff;
+  }
+
+  #change-queue-table td {
+    display: block;
+    width: auto;
+    padding: 4px 0;
+    border-top: 0;
+    word-break: break-word;
+  }
+
+  #change-queue-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #646970;
+  }
+
+  #change-queue-table td:first-child::before,
+  #change-queue-table .change-queue__actions::before {
+    display: none;
+  }
+
+  #change-queue-table .change-queue__actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  #change-queue-table .change-queue__actions .button {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}
+
+/* The filters of the story list stay on a phone: one under the other. */
+@media (max-width: 782px) {
+  #posts-filter .tablenav.top .actions:not(.bulkactions) {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    height: auto;
+    padding: 6px 0;
+  }
+
+  #posts-filter .tablenav.top .actions:not(.bulkactions) select,
+  #posts-filter .tablenav.top .actions:not(.bulkactions) .button {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+  }
+}
+
+/* The views of a story: a word and a number, one under the other. */
+.post-type-post .wp-list-table .column-change_views {
+  width: 90px;
+  white-space: nowrap;
+}
+
+/* A tablet keeps the columns an editor reads, not the whole sheet. */
+@media (max-width: 1100px) {
+  .post-type-post .wp-list-table .column-change_editor,
+  .post-type-post .wp-list-table .column-change_lead,
+  .post-type-post .wp-list-table .column-change_checks,
+  .post-type-post .wp-list-table .column-change_szemle {
+    display: none;
+  }
+
+  .post-type-post .wp-list-table .column-title {
+    width: 34%;
+  }
+
+  .post-type-post .wp-list-table .column-change_photo {
+    width: 76px;
+  }
+
+  .post-type-post .wp-list-table .column-change_stage {
+    width: 112px;
+  }
+
+  .post-type-post .wp-list-table .column-coauthors {
+    width: 96px;
+  }
+}
+
+@media (max-width: 900px) {
+  .post-type-post .wp-list-table .column-title {
+    width: 30%;
+  }
+
+  .post-type-post .wp-list-table .column-change_section {
+    width: 96px;
+  }
+}
+
+@media (max-width: 900px) {
+  .post-type-post .wp-list-table .column-title {
+    width: 28%;
+  }
+
+  .post-type-post .wp-list-table .column-date {
+    width: 112px;
+  }
+}
+
+/* The tablet list lets the title take the room it needs. */
+@media (max-width: 1100px) {
+  .post-type-post .wp-list-table {
+    table-layout: auto;
+  }
+
+  .post-type-post .wp-list-table .column-title {
+    width: auto;
+    min-width: 200px;
+  }
+}
+
+/* A wide desk: the title takes the room, the small columns stay small. */
+@media (min-width: 1101px) {
+  .post-type-post .wp-list-table .column-title {
+    width: 24%;
+  }
+
+  .post-type-post .wp-list-table .column-change_section,
+  .post-type-post .wp-list-table .column-change_editor,
+  .post-type-post .wp-list-table .column-change_stage {
+    width: 8%;
+  }
+
+  .post-type-post .wp-list-table .column-change_photo {
+    width: 64px;
+  }
+
+  .post-type-post .wp-list-table .column-change_lead {
+    width: 12%;
+  }
+
+  .post-type-post .wp-list-table .column-change_checks {
+    width: 96px;
+  }
+
+  .post-type-post .wp-list-table .column-coauthors {
+    width: 8%;
+  }
+
+  .post-type-post .wp-list-table .column-change_szemle {
+    width: 62px;
+  }
+}
+
+/* The SEO fields of a story. */
+.change-seo-grid {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+}
+
+.change-seo-field {
+  margin: 0;
+}
+
+.change-seo-field label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.change-seo-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.change-seo-score {
+  margin-top: 18px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding-top: 12px;
+}
+
+.change-seo-score__line {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.change-seo-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 4px 20px;
+  margin: 0;
+}
+
+.change-seo-checks li {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.change-seo-checks .is-bad {
+  color: #555;
+}
+
+/* The sitemap screen: switches side by side and the two small forms. */
+
+.change-check,
+.change-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 6px 0;
+}
+
+.change-inline-form {
+  margin: 6px 0 18px;
+}
+
+.change-desk .change-table code {
+  font-size: 12px;
+}

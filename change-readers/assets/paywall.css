@@ -1,0 +1,95 @@
+/* =========================================================
+   the paywall under a story
+   the text of the story stops at a paragraph end, and this box
+   stands in its place. it takes the colours and the type of
+   the paper around it.
+   ========================================================= */
+
+.paywall {
+  max-width: var(--post-measure, 68ch);
+  margin: 6px 0 34px;
+  padding: 28px 30px 26px;
+  border-top: 3px solid var(--rule-dark, var(--ink, #111));
+  border-bottom: 1px solid var(--post-rule, var(--rule, #ddd));
+  background: transparent;
+}
+
+.paywall__tag {
+  margin: 0 0 12px;
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint, #67655f);
+}
+
+.paywall__title {
+  margin: 0 0 10px;
+  font-family: var(--display, Georgia, serif);
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 500;
+  color: var(--ink, #0b0b0b);
+}
+
+.paywall__lead {
+  margin: 0 0 18px;
+  font-family: var(--body, Georgia, serif);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--dim, var(--ink, #383838));
+}
+
+.paywall__go {
+  margin: 0 0 12px;
+}
+
+.paywall__button {
+  display: inline-block;
+  padding: 12px 22px;
+  border: 1px solid var(--rule-dark, var(--ink, #111));
+  background: var(--rule-dark, var(--ink, #111));
+  color: var(--paper, #fff);
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.paywall__button:hover,
+.paywall__button:focus {
+  background: transparent;
+  color: var(--rule-dark, var(--ink, #111));
+}
+
+.paywall__signin {
+  margin: 0;
+  font-family: var(--sans, system-ui, sans-serif);
+  font-size: 12px;
+  color: var(--faint, #67655f);
+}
+
+.paywall__signin a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .paywall {
+    padding: 22px 18px 20px;
+    margin-bottom: 26px;
+  }
+
+  .paywall__title {
+    font-size: 21px;
+  }
+
+  .paywall__button {
+    display: block;
+    text-align: center;
+  }
+}

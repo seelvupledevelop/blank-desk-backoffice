@@ -1,0 +1,13 @@
+site: blank
+url: http://127.0.0.1:8260 (saved); install.sh moves it to the host and port you give
+saved: 2026-12-13 13:42 (blank-wp-content.tar.gz and blank.sql.gz, local time)
+admin: deskadmin / change-local-desk
+database: blank.sql.gz, 258,112 bytes, 1,353,234 bytes unpacked, 25 tables
+files: blank-wp-content.tar.gz, 21,059,597 bytes, 22 plugin folders, 4 themes
+theme: ipsum 1.0, twentytwentythree 1.8, twentytwentyfour 1.7, twentytwentyfive 1.6. ipsum is the active theme.
+no paper theme: the package holds no paper theme and no magazine theme. themes/index.php is the folder's default file, not a theme.
+plugins in the tar (22): akismet 5.7.2, change-ads 0.4.0, change-blocks 0.7.0, change-editorial 0.4.5, change-episodes 0.2.2, change-market 0.4.0, change-newspaper 0.3.0, change-readers 0.2.2, change-seo 0.3.0, change-series 0.1.0, change-shield 0.1.0, change-video 0.1.5, change-wire 0.1.0, classic-editor 1.7.0, cowboy-mcp 1.7.10, enable-media-replace 5.0.0, health-check 1.7.1, query-monitor 4.2.0, regenerate-thumbnails 3.1.6, safe-svg 2.5.2, simple-history 5.38.0, wordpress-importer 0.9.7
+change-* count: 12 sit in the tar (ads, blocks, editorial, episodes, market, newspaper, readers, seo, series, shield, video, wire). change-bulk 0.1.0 is not in the tar: the stack mounts it from change-bulk/ beside this file. The desk turns on 13 change-* plugins, all of them.
+change-blocks: 0.7.0 is in the package and on. It prints the front page parts as blocks, shortcodes or plain calls, in three looks. It uses no theme file, so any theme keeps its own design.
+data: 1 published post, 10 published pages, 1 draft page, 36 editions, 2 articles
+note: change-seo 0.3.0 writes the sitemaps (index, post types, sections, news, films, pictures, feed, IndexNow) and the paid-story mark of the schema; change-editorial 0.4.5 prints the front page plan with change_front_plan(); the desk holds no IndexNow key and no market key.

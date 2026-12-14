@@ -1,0 +1,78 @@
+# A blank WordPress, for one test: does the theme work on a site we did not
+# prepare? Nothing is set. No custom post types, no paper, no demo content.
+#
+#   ./install.sh desk 8181
+#
+#   site   http://127.0.0.1:8181
+#   admin  http://127.0.0.1:8181/wp-admin   (deskadmin / change-local-desk)
+#   rest   http://127.0.0.1:8181/wp-json
+#
+# It shares nothing with the three paper stacks: its own database (blank), its
+# own wp-content, its own port. install.sh is the only helper. The desk is
+# saved in the two files beside it, blank.sql.gz and blank-wp-content.tar.gz;
+# save.sh writes the tar from a running desk when the saved files change, and
+# a fresh dump of the database is made by hand. change-bulk arrives by the
+# read-only mount below; the other change-* plugins (editorial, readers, seo,
+# ads, episodes and wire) sit inside the saved files, and install.sh turns on
+# every one of them.
+
+name: change-blank
+
+services:
+  db-blank:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: blank
+      MARIADB_USER: blank
+      MARIADB_PASSWORD: blank_local_only
+      MARIADB_ROOT_PASSWORD: root_local_only
+    volumes:
+      - db_blank:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  wordpress-blank:
+    image: wordpress:php8.3-apache
+    restart: unless-stopped
+    depends_on:
+      db-blank:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${BLANK_PORT:-8101}:80"
+    environment:
+      WORDPRESS_DB_HOST: db-blank:3306
+      WORDPRESS_DB_NAME: blank
+      WORDPRESS_DB_USER: blank
+      WORDPRESS_DB_PASSWORD: blank_local_only
+      WORDPRESS_DEBUG: "0"
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ENVIRONMENT_TYPE', 'local');
+        define('CHANGE_APP_PASSWORDS_OVER_HTTP', true);
+    volumes:
+      - wp_blank:/var/www/html
+      - ./php.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+      - ./change-bulk:/var/www/html/wp-content/plugins/change-bulk:ro
+
+  cli-blank:
+    image: wordpress:cli-php8.3
+    depends_on:
+      - wordpress-blank
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db-blank:3306
+      WORDPRESS_DB_NAME: blank
+      WORDPRESS_DB_USER: blank
+      WORDPRESS_DB_PASSWORD: blank_local_only
+    volumes:
+      - wp_blank:/var/www/html
+      - ./change-bulk:/var/www/html/wp-content/plugins/change-bulk:ro
+    entrypoint: ["wp"]
+    profiles: ["cli"]
+
+volumes:
+  db_blank:
+  wp_blank:

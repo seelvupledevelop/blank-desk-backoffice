@@ -1,0 +1,84 @@
+/*
+ * The screen under Articles: the look cards, the block table and the code to
+ * copy. The colours come from looks.css, so a card shows the real look.
+ */
+
+.cb-screen__lede {
+	max-width: 46rem;
+	color: #50575e;
+}
+
+.cb-screen .cb-look {
+	display: inline-block;
+	width: 18rem;
+	max-width: 100%;
+	margin: 0 1rem 1rem 0;
+	padding: .8rem;
+	vertical-align: top;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.cb-screen .cb-look input {
+	margin-right: .35rem;
+}
+
+.cb-screen .cb-look__name {
+	font-weight: 600;
+}
+
+.cb-screen .cb-sample {
+	margin-top: .6rem;
+	overflow: hidden;
+	font-size: .82rem;
+}
+
+.cb-screen .cb-sample .ex-row {
+	grid-auto-flow: row;
+	grid-auto-columns: auto;
+	overflow-x: visible;
+	padding: .3rem 0;
+}
+
+.cb-screen .cb-sample .headline-ticker {
+	margin-top: .5rem;
+}
+
+.cb-screen .cb-sample .sec__head {
+	margin-top: .6rem;
+	margin-bottom: 0;
+}
+
+.cb-screen .cb-sample .sec__head h2 {
+	font-size: 1.1rem;
+}
+
+.cb-screen .cb-table {
+	margin: 1rem 0;
+}
+
+.cb-screen .cb-table td {
+	vertical-align: middle;
+}
+
+.cb-screen .cb-code {
+	width: 100%;
+	max-width: 32rem;
+	font-family: Menlo, Consolas, monospace;
+	font-size: 12px;
+}
+
+.cb-screen .cb-muted {
+	color: #646970;
+}
+
+.cb-screen .cb-copy.is-done {
+	border-color: #00a32a;
+	color: #00a32a;
+}
+
+.cb-screen .cb-facts {
+	color: #50575e;
+}

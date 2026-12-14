@@ -1,0 +1,96 @@
+/* The episodes of the paper: a list that sits in any theme. */
+
+.change-episodes {
+	display: block;
+	margin: 2rem 0;
+}
+
+.change-episodes__title {
+	margin: 0 0 1rem;
+	font-size: 1.15rem;
+	letter-spacing: 0.02em;
+}
+
+.change-episodes__list {
+	display: grid;
+	gap: 1rem;
+}
+
+.change-episode {
+	display: grid;
+	grid-template-columns: 96px 1fr;
+	gap: 1rem;
+	align-items: start;
+	padding: 1rem;
+	border: 1px solid rgba(128, 128, 128, 0.28);
+	border-radius: 10px;
+}
+
+.change-episode:not(:has(.change-episode__cover)) {
+	grid-template-columns: 1fr;
+}
+
+.change-episode__cover img {
+	display: block;
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+	border-radius: 8px;
+}
+
+.change-episode__body {
+	min-width: 0;
+}
+
+.change-episode__name {
+	margin: 0 0 0.3rem;
+	font-size: 1.02rem;
+	line-height: 1.3;
+}
+
+.change-episode__name a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.change-episode__name a:hover,
+.change-episode__name a:focus {
+	text-decoration: underline;
+}
+
+.change-episode__meta {
+	margin: 0 0 0.4rem;
+	font-size: 0.76rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	opacity: 0.62;
+}
+
+.change-episode__lead {
+	margin: 0 0 0.6rem;
+	font-size: 0.92rem;
+	line-height: 1.45;
+	opacity: 0.85;
+}
+
+.change-episode__audio {
+	display: block;
+	width: 100%;
+	max-width: 420px;
+}
+
+.change-episode__watch a {
+	font-weight: 600;
+}
+
+@media (max-width: 520px) {
+	.change-episode {
+		grid-template-columns: 64px 1fr;
+		padding: 0.8rem;
+	}
+
+	.change-episode__cover img {
+		width: 64px;
+		height: 64px;
+	}
+}
