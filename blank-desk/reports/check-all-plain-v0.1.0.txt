@@ -1,15 +1,15 @@
-Blank Desk check — 2026-12-14T22:37:42Z
+Blank Desk check — 2026-12-14T22:49:40Z
 mode: wp (/var/www/html)
 plugins: wp-content/plugins
 report: reports/check-all-plain-v0.1.0.txt
 
 == 1. Package, versions and settings ==
-PASS  package declared — 15 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent
-PASS  package complete — 15 on disk, 15 declared
-PASS  every plugin present — 15/15
+PASS  package declared — 16 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk
+PASS  package complete — 16 on disk, 16 declared
+PASS  every plugin present — 16/16
 PASS  every plugin active — all active
 PASS  suite version — 0.1.0 stamped 0.1.0
-PASS  plugin versions stamped — 15 recorded
+PASS  plugin versions stamped — 16 recorded
 PASS  schema at target — schema 4 of 4
 PASS  table bd_jobs
 PASS  table bd_newsletter
@@ -47,13 +47,12 @@ PASS  plugin blank-desk-media — active, 0.3.0
 PASS  plugin blank-desk-newsletter — active, 1.0.0
 PASS  plugin blank-desk-readers — active, 0.14.0
 PASS  plugin blank-desk-seo — active, 0.2.0
+PASS  plugin blank-desk-statdesk — active, 1.0.0
 PASS  plugin blank-desk-users — active, 1.0.0
-PASS  plugin count — 15 reported, 15 declared
+PASS  plugin count — 16 reported, 16 declared
 
 == 3. Doctor ==
-PASS  doctor (wp) — 61 PASS, 2 WARN, 0 FAIL
-      WARN no default admin password (change it for: deskadmin (local site: WARN))
-      WARN test data clean (343 test row(s): users 142, jobs 149, stories 0, newsletter 52, options 0 (run clean-test-data.php))
+PASS  doctor (wp) — 63 PASS, 2 WARN, 0 FAIL
 
 == 4. Hermes AI setup ==
 PASS  hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, plan-front-page
@@ -70,7 +69,7 @@ PASS  unit tests — 71 passed, 0 failed
 PASS  blank-desk-activity/live-activity-plugin.php — 17 passed, 0 failed
 PASS  blank-desk-ads/live-ads.php — 44 passed, 0 failed
 PASS  blank-desk-automation/live-ai.php — 20 passed, 0 failed
-PASS  blank-desk-automation/live-cowboy.php — 3 passed, 0 failed
+PASS  blank-desk-automation/live-cowboy.php — 4 passed, 0 failed
 PASS  blank-desk-automation/live-cron.php — 45 passed, 0 failed
 PASS  blank-desk-compat/live-compat.php — 14 passed, 0 failed
 PASS  blank-desk-consent/live-consent.php — 24 passed, 0 failed
@@ -85,6 +84,7 @@ PASS  blank-desk-editorial/live-admin.php — 77 passed, 0 failed
 PASS  blank-desk-guard/live-guard.php — 38 passed, 0 failed
 PASS  blank-desk-mail/live-mail.php — 22 passed, 0 failed
 PASS  blank-desk-media/live-media.php — 20 passed, 0 failed
+PASS  blank-desk-media/live-youtube-upload.php — 18 passed, 0 failed
 PASS  blank-desk-newsletter/live-newsletter.php — 26 passed, 0 failed
 PASS  blank-desk-readers/live-campaign.php — 19 passed, 0 failed
 PASS  blank-desk-readers/live-checkout.php — 15 passed, 0 failed
@@ -93,16 +93,17 @@ PASS  blank-desk-readers/live-readers.php — 58 passed, 0 failed
 PASS  blank-desk-readers/live-recon.php — 20 passed, 0 failed
 PASS  blank-desk-readers/live-stripe.php — 23 passed, 0 failed
 PASS  blank-desk-seo/live-seo.php — 19 passed, 0 failed
+PASS  blank-desk-statdesk/live-statdesk.php — 30 passed, 0 failed
 PASS  blank-desk-users/live-user-log.php — 16 passed, 0 failed
 PASS  tests/live-activity.php — 11 passed, 0 failed
 PASS  tests/live-frontpage.php — 7 passed, 0 failed
 PASS  tests/live-perf.php — 13 passed, 0 failed
 PASS  tests/live-wall.php — 14 passed, 0 failed
-PASS  suite totals — 31 suites, 770 passed, 0 failed
+PASS  suite totals — 33 suites, 819 passed, 0 failed
 
 == 5. Release zips ==
-PASS  zips and checksums — 15 zips, 15 OK
-PASS  a zip for every plugin — 15 in suite.json, 15 in dist
+PASS  zips and checksums — 16 zips, 16 OK
+PASS  a zip for every plugin — 16 in suite.json, 16 in dist
 
 == 6. Clean-room install ==
 SKIP  clean-room install — needs docker and dist/; a wp-cli VPS cannot run it
@@ -110,23 +111,23 @@ SKIP  clean-room install — needs docker and dist/; a wp-cli VPS cannot run it
 == Summary ==
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 15 blank-desk plugins, each listed above
-WORKING  doctor (wp) — 61 PASS, 2 WARN, 0 FAIL
+WORKING  plugin inventory — 16 blank-desk plugins, each listed above
+WORKING  doctor (wp) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 31 suites, 770 passed, 0 failed
-WORKING  zip build and checksums — 15 zips, 15 checksum OK, 15 declared
+WORKING  live suites — 33 suites, 819 passed, 0 failed
+WORKING  zip build and checksums — 16 zips, 16 checksum OK, 16 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 84, failed 0, skipped 1
+passed 87, failed 0, skipped 1
 
 WHAT WORKS
-  - package declared — 15 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent
-  - package complete — 15 on disk, 15 declared
-  - every plugin present — 15/15
+  - package declared — 16 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk
+  - package complete — 16 on disk, 16 declared
+  - every plugin present — 16/16
   - every plugin active — all active
   - suite version — 0.1.0 stamped 0.1.0
-  - plugin versions stamped — 15 recorded
+  - plugin versions stamped — 16 recorded
   - schema at target — schema 4 of 4
   - table bd_jobs
   - table bd_newsletter
@@ -161,9 +162,10 @@ WHAT WORKS
   - plugin blank-desk-newsletter — active, 1.0.0
   - plugin blank-desk-readers — active, 0.14.0
   - plugin blank-desk-seo — active, 0.2.0
+  - plugin blank-desk-statdesk — active, 1.0.0
   - plugin blank-desk-users — active, 1.0.0
-  - plugin count — 15 reported, 15 declared
-  - doctor (wp) — 61 PASS, 2 WARN, 0 FAIL
+  - plugin count — 16 reported, 16 declared
+  - doctor (wp) — 63 PASS, 2 WARN, 0 FAIL
   - hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, plan-front-page
   - hermes ai route — /blank-desk/v1/ai/(?P<command>[a-z-]+)
   - hermes service identity — user 481 with the hermes role
@@ -174,7 +176,7 @@ WHAT WORKS
   - blank-desk-activity/live-activity-plugin.php — 17 passed, 0 failed
   - blank-desk-ads/live-ads.php — 44 passed, 0 failed
   - blank-desk-automation/live-ai.php — 20 passed, 0 failed
-  - blank-desk-automation/live-cowboy.php — 3 passed, 0 failed
+  - blank-desk-automation/live-cowboy.php — 4 passed, 0 failed
   - blank-desk-automation/live-cron.php — 45 passed, 0 failed
   - blank-desk-compat/live-compat.php — 14 passed, 0 failed
   - blank-desk-consent/live-consent.php — 24 passed, 0 failed
@@ -189,6 +191,7 @@ WHAT WORKS
   - blank-desk-guard/live-guard.php — 38 passed, 0 failed
   - blank-desk-mail/live-mail.php — 22 passed, 0 failed
   - blank-desk-media/live-media.php — 20 passed, 0 failed
+  - blank-desk-media/live-youtube-upload.php — 18 passed, 0 failed
   - blank-desk-newsletter/live-newsletter.php — 26 passed, 0 failed
   - blank-desk-readers/live-campaign.php — 19 passed, 0 failed
   - blank-desk-readers/live-checkout.php — 15 passed, 0 failed
@@ -197,14 +200,15 @@ WHAT WORKS
   - blank-desk-readers/live-recon.php — 20 passed, 0 failed
   - blank-desk-readers/live-stripe.php — 23 passed, 0 failed
   - blank-desk-seo/live-seo.php — 19 passed, 0 failed
+  - blank-desk-statdesk/live-statdesk.php — 30 passed, 0 failed
   - blank-desk-users/live-user-log.php — 16 passed, 0 failed
   - tests/live-activity.php — 11 passed, 0 failed
   - tests/live-frontpage.php — 7 passed, 0 failed
   - tests/live-perf.php — 13 passed, 0 failed
   - tests/live-wall.php — 14 passed, 0 failed
-  - suite totals — 31 suites, 770 passed, 0 failed
-  - zips and checksums — 15 zips, 15 OK
-  - a zip for every plugin — 15 in suite.json, 15 in dist
+  - suite totals — 33 suites, 819 passed, 0 failed
+  - zips and checksums — 16 zips, 16 OK
+  - a zip for every plugin — 16 in suite.json, 16 in dist
 
 NOT CHECKED HERE
   - clean-room install — needs docker and dist/; a wp-cli VPS cannot run it

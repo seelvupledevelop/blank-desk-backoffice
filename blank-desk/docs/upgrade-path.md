@@ -56,7 +56,7 @@ Existing values always win. The step returns counts so the log shows its work.
 
 1. Take a dump: `sh scripts/restore-package.sh` dumps the source desk and proves a
    restore from the package first (see below).
-2. Replace the 13 plugin folders in `wp-content/plugins` with the new release.
+2. Replace the 16 plugin folders in `wp-content/plugins` with the new release.
 3. Load the site once, or wait for one cron tick. `bd_migrate_run()` applies the
    pending steps.
 4. `sh scripts/install-package.sh --doctor NAME`. The desk is ready when
@@ -99,7 +99,7 @@ The suite has one version for the whole package, not one per plugin. It lives in
 | `suite.json` | `"suite_version"` |
 | `blank-desk-core.php` | `BD_SUITE_VERSION` |
 
-The **baseline is 0.1.0**: the first release of the whole package of 15 plugins. `sh scripts/version.sh --check`
+The **baseline is 0.1.0**: the first release of the whole package of 16 plugins. `sh scripts/version.sh --check`
 fails when the three copies disagree; it prints `VERSION_OK 0.1.0` on a clean tree.
 `sh scripts/version.sh --bump patch` moves all three, then `sh scripts/build-zips.sh` rebuilds the release and
 `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install` proves the new number end to end.

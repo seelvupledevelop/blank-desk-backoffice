@@ -158,8 +158,8 @@ docker compose -f docker-compose.yml --profile cli run --rm cli \
 | Newsletter plugin built (BD-707) | `wp eval-file wp-content/plugins/blank-desk-newsletter/tests/live-newsletter.php` | `PASS` — 26 passed, 0 failed. Three lists `rome-it, rome-en, global`; a subscribe writes one `pending` row in the readers table with `edition=rome, language=it` and no `bd_nl_subscriber` table exists; bad list and bad address refused; a campaign saves as a draft with tags stripped and no `<script>`; a story publish makes no campaign (auto post-to-email is off); Morning mail is off by default (no job) and on queues one `newsletter` job with 4 stories and marks the campaign `queued`; screen renders and escapes; REST 401 anonymous and 200 admin. `bd_queue_job(kind,target,payload)` was found and fixed. |
 | Membership wall by access level (BD-705) | `wp eval-file wp-content/plugins/blank-desk-readers/tests/live-membership.php` | `PASS` — 20 passed, 0 failed. Anonymous and expired readers see the wall and the first two paragraphs only (189 bytes); a `digital` + `active` reader sees all four paragraphs and no wall (269 bytes); a canceled reader drops to `free`; staff see everything; the feed carries the teaser only; two levels asked in a row give two different answers; state is user meta only and no plan table exists. The comparison with Paid Memberships Pro and the decision that the custom plugin stays the one authority are in `docs/membership-wall.md`. |
 | One record and GDPR (BD-706) | `wp eval-file wp-content/plugins/blank-desk-core/tests/live-integration.php` | `PASS` — 16 passed, 0 failed. One user record (no second user table); the newsletter row, the login row and the plan meta all point at one user id; no log has a password column; the login name is a 64-character hash with no `@`; exporters `wordpress-user, wordpress-comments, wordpress-media, bd-readers, bd-users` and erasers `wordpress-comments, bd-readers`; a reader export and a login export return data; a reset key is made, the lost-password URL is right, the reset writes one `reset` row. Settings: 9 checked, one shared (`bd_editions`, written by core migrate v3 and the editorial admin) — a recorded finding. |
-| Plugin count 10 to 13, the package tells the truth (BD-701, BD-702, BD-707) | doctor `plugin package complete` and `plugin versions stamped`; `scripts/build-zips.sh`; `scripts/install-package.sh` in a clean room | `PASS` — the package is declared once in `bd_plugin_dirs()`; the doctor checks every declared plugin is on disk and active and that no `blank-desk-*` folder is untracked: `13 on disk, 13 in the package`, `13/13 recorded`. `dist/` holds 13 zips and `sha256sum -c checksums.txt` is 13/13 OK. Clean-room install on port 8288 with only `install-package.sh` and `dist/`: the installer takes the count from `checksums.txt`, compares it with what the activated package declares, then `INSTALL_OK` + `DOCTOR_OK`, exit 0. No fixed ten is left in the installer, the doctor, the version stamp or the tests. |
-| One-command check suite (BD-709) | `bash scripts/check-all.sh --compose docker-compose.staging.yml` and the same with `--compose ../../wordpress-plain/docker-compose.yml --plugins ../../wordpress-plain/wordpress/wp-content/plugins` | `PASS` — the script runs the self-check, the doctor, the unit suite, every test file that prints a passed/failed count (`plugins/*/tests/*.php` plus `tests/*.php`, the same 30 suites the closing gate measured, with a `suite totals` line), and the zip and checksum count, writes `reports/check-all-<stack>-v<version>.txt`, prints WHAT WORKS and exits 0 only when nothing failed. A VPS uses `--wp /var/www/html` with wp-cli and no docker. Two real bugs were found by its first run: `rel()` stripped a leading slash when no `--wp` path was given, and the schema target in `suite.json` still said 3 while the code said 4. |
+| Plugin count 10 to 13, the package tells the truth (BD-701, BD-702, BD-707) | doctor `plugin package complete` and `plugin versions stamped`; `scripts/build-zips.sh`; `scripts/install-package.sh` in a clean room | `PASS` — the package is declared once in `bd_plugin_dirs()`; the doctor checks every declared plugin is on disk and active and that no `blank-desk-*` folder is untracked: `13 on disk, 13 in the package`, `13/13 recorded`. `dist/` holds 13 zips and `sha256sum -c checksums.txt` is 13/13 OK. Clean-room install on port 8288 with only `install-package.sh` and `dist/`: the installer takes the count from `checksums.txt`, compares it with what the activated package declares, then `INSTALL_OK` + `DOCTOR_OK`, exit 0. No fixed ten is left in the installer, the doctor, the version stamp or the tests. (Superseded: the package now declares 16 plugins.) |
+| One-command check suite (BD-709) | `bash scripts/check-all.sh --compose docker-compose.staging.yml` and the same with `--compose ../../wordpress-plain/docker-compose.yml --plugins ../../wordpress-plain/wordpress/wp-content/plugins` | `PASS` — the script runs the self-check, the doctor, the unit suite, every test file that prints a passed/failed count (`plugins/*/tests/*.php` plus `tests/*.php`, the same 33 suites the closing gate measured, with a `suite totals` line), and the zip and checksum count, writes `reports/check-all-<stack>-v<version>.txt`, prints WHAT WORKS and exits 0 only when nothing failed. A VPS uses `--wp /var/www/html` with wp-cli and no docker. Two real bugs were found by its first run: `rel()` stripped a leading slash when no `--wp` path was given, and the schema target in `suite.json` still said 3 while the code said 4. |
 | Install-time self-check (BD-709) | `wp eval-file wp-content/plugins/blank-desk-core/install/selfcheck.php --allow-root` | `PASS` — 29 passed, 0 failed on staging. One line per check: package declared, 13 on disk and 13 declared, every plugin present and active, suite version 0.1.0 stamped 0.1.0, 13 plugin versions stamped, schema at target, nine tables, the six Hermes AI commands, the `/ai/` route, the `hermes.service` identity with the hermes role, the health payload, the AI route refusing an anonymous caller with 401, seven editions, nine sections, three newsletter lists, permalinks, cron mode, no `bd_` WP-Cron event, mail transport and log retention. It ships inside `blank-desk-core.zip`, so an installed desk proves itself with one command. |
 | Suite version and the upgrade path (BD-709) | `sh scripts/version.sh --check`, `--bump patch`, doctor `suite version`, `/wp-json/blank-desk/v1/health` | `PASS` — suite version 0.1.0 lives in `VERSION`, `suite.json` and `BD_SUITE_VERSION`; `--check` prints `VERSION_OK 0.1.0` and fails when the three disagree. A rehearsal bumped to 0.1.1 and back: the doctor showed `suite version 0.1.1 (stamped 0.1.1)` after one load, the health payload carried `suite`, and `--set 0.1.0` returned the tree to the release number. The upgrade steps are in `docs/upgrade-path.md`. |
 | Doctor catches the new security state (BD-401) | `blank-desk-core/install/doctor.php` on staging 8181 and plain 8199, `BD_SITE_PROBE=http://wp/`; then a site copy with no `wp-content/bd-keys.php` and read-only `wp-content` | `PASS` — both stacks print `audit write ok (probe row written)` and `WARN no default admin password (change it for: deskadmin (local site: WARN))`; salts pass (plain: `source file`, staging: `INFO source unknown`); all other lines PASS or INFO; both print `DOCTOR_OK`, exit 0. The forced derived run prints `FAIL WordPress salts per install (derived fallback: ...)`, `DOCTOR_FAIL`, exit 1. Production branch: a throwaway desk (8581, removed after the run) with `home` and `siteurl` set to `https://desk.example.com`, environment type `production` and the admin password `local_test_only` prints `FAIL no default admin password (change it for: deskadmin)` as its only FAIL, then `DOCTOR_FAIL`, exit 1 |
@@ -174,8 +174,8 @@ docker compose -f docker-compose.yml --profile cli run --rm cli \
 
 ## Counts
 - Pure: `71 passed, 0 failed` (reader rules plus Stripe signature and fixture convergence)
-- Live, staging (`http://127.0.0.1:8181`): all 29 suites found by discovery, `724 passed, 0 failed` (table below)
-- Live, plain WordPress (`http://127.0.0.1:8199`): the same 29 suites, `724 passed, 0 failed`
+- Live, staging (`http://127.0.0.1:8181`): all 33 suites found by discovery, `818 passed, 0 failed` (table below)
+- Live, plain WordPress (`http://127.0.0.1:8199`): the same 33 suites, `819 passed, 0 failed` (one extra check in `live-cowboy.php`)
 - Reader module logic, both stacks: `58 passed, 0 failed`
 - Reader Stripe panel: `bd_stripe_reader_state`, outcome log capped at 200, screen shows reader state and recent outcomes — `47 passed, 0 failed`
 - Reader flow over real HTTP, both stacks: `17 passed, 0 failed`
@@ -193,21 +193,21 @@ docker compose -f docker-compose.yml --profile cli run --rm cli \
 
 ### Final two-stack run, 2026-12-14, by discovery (staging 8181 and plain 8199)
 
-Re-measured in the closing integrity gate of 2026-12-14: every number below was printed in that
-run, not copied from an earlier one. All 29 suites the repo can run were run on each stack, found by content discovery (every test file that prints a passed/failed count), from
-the tree the stack bind-mounts (`wp-content/plugins/<plugin>/tests/`), and the four root suites
-from `/bd-tests/`. Both stacks printed the same counts. The stale root copy `tests/live-acceptance.php`
-is gone: its 63 checks were an older subset of `plugins/blank-desk-core/tests/live-acceptance.php`
-(78 checks), so counting it measured the acceptance checks twice.
+Re-measured with `scripts/check-all.sh`: every number below was printed in that run, not copied from an earlier
+one. Both stacks ran the same 33 suites, found by content discovery (every test file that prints a passed/failed
+count), from the tree the stack bind-mounts (`wp-content/plugins/<plugin>/tests/`) and the four root suites from
+`/bd-tests/`. The stale root copy `tests/live-acceptance.php` is skipped by the runner whenever the plugin copy is
+there, and it is gone from the tree, so the acceptance checks are counted once.
 
 | Suite | Staging 8181 | Plain 8199 |
 |---|---|---|
 | `plugins/blank-desk-activity/tests/live-activity-plugin.php` | 17 passed, 0 failed | 17 passed, 0 failed |
 | `plugins/blank-desk-ads/tests/live-ads.php` | 44 passed, 0 failed | 44 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-ai.php` | 20 passed, 0 failed | 20 passed, 0 failed |
-| `plugins/blank-desk-automation/tests/live-cowboy.php` | 3 passed, 0 failed | 3 passed, 0 failed |
+| `plugins/blank-desk-automation/tests/live-cowboy.php` | 3 passed, 0 failed | 4 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-cron.php` | 45 passed, 0 failed | 45 passed, 0 failed |
 | `plugins/blank-desk-compat/tests/live-compat.php` | 14 passed, 0 failed | 14 passed, 0 failed |
+| `plugins/blank-desk-consent/tests/live-consent.php` | 24 passed, 0 failed | 24 passed, 0 failed |
 | `plugins/blank-desk-core/tests/live-acceptance.php` | 78 passed, 0 failed | 78 passed, 0 failed |
 | `plugins/blank-desk-core/tests/live-integration.php` | 16 passed, 0 failed | 16 passed, 0 failed |
 | `plugins/blank-desk-core/tests/live-newspaper.php` | 19 passed, 0 failed | 19 passed, 0 failed |
@@ -217,7 +217,9 @@ is gone: its 63 checks were an older subset of `plugins/blank-desk-core/tests/li
 | `plugins/blank-desk-distribution/tests/live-distribution.php` | 17 passed, 0 failed | 17 passed, 0 failed |
 | `plugins/blank-desk-editorial/tests/live-admin.php` | 77 passed, 0 failed | 77 passed, 0 failed |
 | `plugins/blank-desk-guard/tests/live-guard.php` | 38 passed, 0 failed | 38 passed, 0 failed |
+| `plugins/blank-desk-mail/tests/live-mail.php` | 22 passed, 0 failed | 22 passed, 0 failed |
 | `plugins/blank-desk-media/tests/live-media.php` | 20 passed, 0 failed | 20 passed, 0 failed |
+| `plugins/blank-desk-media/tests/live-youtube-upload.php` | 18 passed, 0 failed | 18 passed, 0 failed |
 | `plugins/blank-desk-newsletter/tests/live-newsletter.php` | 26 passed, 0 failed | 26 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-campaign.php` | 19 passed, 0 failed | 19 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-checkout.php` | 15 passed, 0 failed | 15 passed, 0 failed |
@@ -226,17 +228,26 @@ is gone: its 63 checks were an older subset of `plugins/blank-desk-core/tests/li
 | `plugins/blank-desk-readers/tests/live-recon.php` | 20 passed, 0 failed | 20 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-stripe.php` | 23 passed, 0 failed | 23 passed, 0 failed |
 | `plugins/blank-desk-seo/tests/live-seo.php` | 19 passed, 0 failed | 19 passed, 0 failed |
+| `plugins/blank-desk-statdesk/tests/live-statdesk.php` | 30 passed, 0 failed | 30 passed, 0 failed |
 | `plugins/blank-desk-users/tests/live-user-log.php` | 16 passed, 0 failed | 16 passed, 0 failed |
 | `tests/live-activity.php` | 11 passed, 0 failed | 11 passed, 0 failed |
 | `tests/live-frontpage.php` | 7 passed, 0 failed | 7 passed, 0 failed |
 | `tests/live-perf.php` | 13 passed, 0 failed | 13 passed, 0 failed |
 | `tests/live-wall.php` | 14 passed, 0 failed | 14 passed, 0 failed |
-| **Total (29 suites)** | **724 passed, 0 failed** | **724 passed, 0 failed** |
+| **Total (33 suites)** | **818 passed, 0 failed** | **819 passed, 0 failed** |
+
+The plain stack has one extra check in `live-cowboy.php` (4 against 3), so its total is 819.
+Reports: `reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`.
 
 Notes on this run:
+- Three plugins landed after the first closing-gate run and are counted here: `blank-desk-mail`
+  (22 checks, transactional and newsletter streams kept apart, delivery log, 90-day retention),
+  `blank-desk-consent` (24 checks, cookie choice, policy version, 365-day retention) and
+  `blank-desk-statdesk` (30 checks, geo and heat counters behind the consent gate). Each one is
+  active on both stacks, has a zip with a checksum, and its table is in `03-data-model.md`.
 - `tests/live-acceptance.php` was an older copy of the core suite. Its 63 checks all exist in the
   core 78, so the file was deleted, not skipped. The acceptance checks now run once, from
-  `plugins/blank-desk-core/tests/live-acceptance.php`. The earlier 787 total counted 63 of them twice.
+  `plugins/blank-desk-core/tests/live-acceptance.php`. An earlier total counted those 63 checks a second time.
 - The desk-language route checks pass on both stacks. The behaviour is in `blank-desk-core`
   (`Routes::resolve()`, `alternates()`, `canonicalPath()`); the plain copies were already in step,
   so no plugin code changed for it. `live-acceptance.php` is 78/0 on 8181 and 78/0 on 8199 now.
@@ -258,7 +269,7 @@ Notes on this run:
   rows are now in `03-data-model.md`.
 
 ## Plugin readiness
-Each plugin needs five records. All 13 plugins have all five.
+Each plugin needs five records. All 16 plugins have all five.
 
 | Plugin | Active on a clean install | In the ZIP with a checksum | In the package layout doc | Acceptance row with real output | Own test file with a recorded count |
 |---|---|---|---|---|---|
@@ -275,10 +286,13 @@ Each plugin needs five records. All 13 plugins have all five.
 | blank-desk-activity | yes (both setup scripts) | yes | yes | yes | `live-activity-plugin.php` — 17 |
 | blank-desk-users | yes (both setup scripts) | yes | yes | yes | `live-user-log.php` — 16 |
 | blank-desk-newsletter | yes (both setup scripts) | yes | yes | yes | `live-newsletter.php` — 26 |
+| blank-desk-mail | yes (both setup scripts) | yes | yes | yes | `live-mail.php` — 22 |
+| blank-desk-consent | yes (both setup scripts) | yes | yes | yes | `live-consent.php` — 24 |
+| blank-desk-statdesk | yes (both setup scripts) | yes | yes | yes | `live-statdesk.php` — 30 |
 
-Thirteen of thirteen plugins are ready on all five records. The three that arrived during this pass
-(activity, users, newsletter) are in both setup scripts, in the zips, in the package layout doc and
-have a count from this pass. The counts are the ones the final two-stack run printed (table above),
+Sixteen of sixteen plugins are ready on all five records. The six that arrived during this pass
+(activity, users, newsletter, mail, consent, statdesk) are in both setup scripts, in the zips, in the
+package layout doc and have a count from this pass. The counts are the ones the final two-stack run printed (table above),
 not estimates. The four root suites (`tests/live-activity.php` 11,
 `tests/live-frontpage.php` 7, `tests/live-perf.php` 13, `tests/live-wall.php` 14) cover the
 site-wide behaviour all ten share and pass on both stacks.

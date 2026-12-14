@@ -25,7 +25,7 @@ cd blank-desk-backoffice/blank-desk
 docker compose -f docker-compose.staging.yml up -d --wait
 docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint sh cli /bd-scripts/setup-fresh.sh
 ```
-Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, activates all 15 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice.
+Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, activates all 16 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice.
 
 The `cli` service sits behind the `cli` profile, so `up` starts only `db` and `wp`. Both have health checks; `--wait` returns when the site answers.
 
@@ -245,7 +245,7 @@ plugin inventory, one line per plugin; the doctor, and with `--both` the doctor 
 Hermes AI setup (6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
 anonymous caller, and the model endpoint — none is configured, by design, because the commands run in-process;
 set `BD_AI_ENDPOINT` to make the run fetch one and FAIL when it does not answer); the unit suite; every test file
-that prints its own count (31 suites, 770 checks); the release zips with their checksums; and with `--install`
+that prints its own count (33 suites, 818 checks on staging, 819 on the plain stack); the release zips with their checksums; and with `--install`
 the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=29 fail=0`).
 
 The report ends with one line per area — `WORKING`, `FAILED` or `SKIPPED` with the reason — then `WHAT WORKS`,
@@ -253,17 +253,18 @@ then `CHECK OK` or `CHECK FAILED`:
 
 ```
 PER-AREA SUMMARY
+PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 13 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 56 PASS, 2 WARN, 0 FAIL
-WORKING  doctor (plain) — 57 PASS, 2 WARN, 0 FAIL
+WORKING  plugin inventory — 16 blank-desk plugins, each listed above
+WORKING  doctor (staging) — 62 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (plain) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 31 suites, 770 passed, 0 failed
-WORKING  zip build and checksums — 15 zips, 15 checksum OK, 15 declared
+WORKING  live suites — 33 suites, 818 passed, 0 failed
+WORKING  zip build and checksums — 16 zips, 16 checksum OK, 16 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 82, failed 0, skipped 0
+CHECK OK — nothing failed. 0 item(s) skipped.
 CHECK OK
 ```
 
