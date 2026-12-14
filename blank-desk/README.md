@@ -87,7 +87,7 @@ sh scripts/install-package.sh --selfcheck <name>   # self-check on a running cle
 | doctor (both stacks) | the full doctor on the stack under test, and with `--both` on the plain stack too |
 | Hermes AI setup | the 6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an anonymous caller, and the model endpoint: none is configured, by design, because the commands run in-process (`BD_AI_ENDPOINT` makes the run fetch an endpoint and FAIL if it does not answer) |
 | unit suite | `tests/run.php`, 71 checks |
-| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 29 suites, 724 checks |
+| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 30 suites, 787 checks |
 | zip build and checksums | 13 zips, 13 checksums OK, 13 declared |
 | clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=29 fail=0` |
 

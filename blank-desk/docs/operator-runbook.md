@@ -245,7 +245,7 @@ plugin inventory, one line per plugin; the doctor, and with `--both` the doctor 
 Hermes AI setup (6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
 anonymous caller, and the model endpoint — none is configured, by design, because the commands run in-process;
 set `BD_AI_ENDPOINT` to make the run fetch one and FAIL when it does not answer); the unit suite; every test file
-that prints its own count (29 suites, 724 checks); the release zips with their checksums; and with `--install`
+that prints its own count (30 suites, 787 checks); the release zips with their checksums; and with `--install`
 the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=29 fail=0`).
 
 The report ends with one line per area — `WORKING`, `FAILED` or `SKIPPED` with the reason — then `WHAT WORKS`,
@@ -259,7 +259,7 @@ WORKING  doctor (staging) — 56 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 57 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 29 suites, 724 passed, 0 failed
+WORKING  live suites — 30 suites, 787 passed, 0 failed
 WORKING  zip build and checksums — 13 zips, 13 checksum OK, 13 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
