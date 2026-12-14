@@ -82,13 +82,13 @@ sh scripts/install-package.sh --selfcheck <name>   # self-check on a running cle
 
 | Area | What is proved |
 |---|---|
-| package, versions and settings | 13 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 4 of 4, the 9 `bd_*` tables, 7 desks, 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
+| package, versions and settings | 15 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 4 of 4, the 9 `bd_*` tables, 7 desks, 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
 | plugin inventory | one line per `blank-desk-*` plugin, active or not, with its version; the count must equal `suite.json` |
 | doctor (both stacks) | the full doctor on the stack under test, and with `--both` on the plain stack too |
 | Hermes AI setup | the 6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an anonymous caller, and the model endpoint: none is configured, by design, because the commands run in-process (`BD_AI_ENDPOINT` makes the run fetch an endpoint and FAIL if it does not answer) |
 | unit suite | `tests/run.php`, 71 checks |
-| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 30 suites, 787 checks |
-| zip build and checksums | 13 zips, 13 checksums OK, 13 declared |
+| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 31 suites, 770 checks. The old root copy `tests/live-acceptance.php` is skipped whenever the plugin copy is there, so those checks are not counted twice |
+| zip build and checksums | 15 zips, 15 checksums OK, 15 declared |
 | clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=29 fail=0` |
 
 A stage that cannot run prints `SKIP` with the reason. It never prints a false `PASS`.
@@ -106,8 +106,8 @@ WORKING  plugin inventory — 13 blank-desk plugins, each listed above
 WORKING  doctor (wp) — 57 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 30 suites, 787 passed, 0 failed
-WORKING  zip build and checksums — 13 zips, 13 checksum OK, 13 declared
+WORKING  live suites — 31 suites, 770 passed, 0 failed
+WORKING  zip build and checksums — 15 zips, 15 checksum OK, 15 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
 passed 79, failed 0, skipped 1
@@ -127,8 +127,8 @@ WORKING  doctor (staging) — 56 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 57 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 30 suites, 787 passed, 0 failed
-WORKING  zip build and checksums — 13 zips, 13 checksum OK, 13 declared
+WORKING  live suites — 31 suites, 770 passed, 0 failed
+WORKING  zip build and checksums — 15 zips, 15 checksum OK, 15 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
 passed 82, failed 0, skipped 0
@@ -198,7 +198,7 @@ values keep the clean room off the ports of the stack under test.
 ### Version 0.1, and the next version
 
 This is the **v0.1 baseline**: `VERSION`, `suite.json` and `BD_SUITE_VERSION` all say `0.1.0`, and
-`sh scripts/version.sh --check` prints `VERSION_OK 0.1.0`. The number covers the whole package of 13 plugins, not
+`sh scripts/version.sh --check` prints `VERSION_OK 0.1.0`. The number covers the whole package of 15 plugins, not
 one plugin. To make the next version: `sh scripts/version.sh --bump patch` (0.1.0 to 0.1.1) or
 `--set X.Y.Z`, then rebuild with `sh scripts/build-zips.sh` and run the one command again. The steps a desk takes
 to upgrade are in `docs/upgrade-path.md`.

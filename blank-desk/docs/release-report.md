@@ -2,7 +2,7 @@
 - Suite version: 0.1.0
 
 ## What exists and is tested
-- 13 plugins, PHP 8.2+, no theme dependency. Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST `blank-desk/v1`.
+- 15 plugins, PHP 8.2+, no theme dependency. Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST `blank-desk/v1`.
 - Core: edition and section registries, one URL builder and resolver, `bd_story` type, article routing, redirects on route change, canonical conflict guard, audit schema.
 - Editorial: desk memberships, role checks, workflow guard, approval bound to a revision hash, issues, stored bulk plan and execute, and the four desk screens (Editions, Queue, Issues, Bulk preview).
 - Automation: scoped REST (search, story, revise, review, approve, publish, plan, execute, job, health, webhook, `/ai` alias list), persisted idempotency keys.
@@ -27,7 +27,7 @@
 - Checkout and Portal: `POST /billing/checkout {plan}` and `POST /billing/portal` for a logged-in reader. Prices in `BD_STRIPE_PRICES`, env or option. The reader's customer is created on first checkout. The dashboard shows Buy/Manage forms. A checkout never grants access. No live Stripe account and no Stripe CLI on this machine, so no live session was created.
 - Ads, distribution, media: consent-aware campaign selection, share links, social and newsletter job queue with no live send, podcast RSS, video consent gate, YouTube upload job queue.
 - Guard: audit writer and Health screen.
-- Tooling: `docker-compose.staging.yml` with health checks, Mailpit and a `cli` profile; `scripts/setup-fresh.sh`, `scripts/restore-rehearsal.sh`, `scripts/build-zips.sh`; `wordpress-plain/setup.sh`; the shipped install helpers `plugins/blank-desk-core/install/{doctor,seed,htaccess}.php`; `tests/run.php`, `tests/live-acceptance.php`. Dev calls to `tests/seed.php` and `tests/htaccess.php` still work: both are one-line wrappers around the shipped install helpers, so there is one copy of that logic.
+- Tooling: `docker-compose.staging.yml` with health checks, Mailpit and a `cli` profile; `scripts/setup-fresh.sh`, `scripts/restore-rehearsal.sh`, `scripts/build-zips.sh`; `wordpress-plain/setup.sh`; the shipped install helpers `plugins/blank-desk-core/install/{doctor,seed,htaccess}.php`; `tests/run.php`, and the root live suites `tests/live-activity.php`, `tests/live-frontpage.php`, `tests/live-perf.php`, `tests/live-wall.php` (the acceptance suite lives in the core plugin only). Dev calls to `tests/seed.php` and `tests/htaccess.php` still work: both are one-line wrappers around the shipped install helpers, so there is one copy of that logic.
 
 ### Numbers from this state, both installs
 | Check | Staging 8181 | Plain 8199 |

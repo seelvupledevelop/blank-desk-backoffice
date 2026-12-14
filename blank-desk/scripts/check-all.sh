@@ -233,6 +233,10 @@ if [ "$DO_LIVE" -eq 1 ]; then
   for f in "$PLUGINS_DIR"/*/tests/*.php "$ROOT"/tests/*.php; do
     [ -f "$f" ] || continue
     if [ "$(dirname "$f")" = "$ROOT/tests" ] && [ "$(basename "$f")" = "run.php" ]; then continue; fi
+    # The root copy of the acceptance suite is an older subset of the plugin copy. Skip it, so a stale copy
+    # that comes back cannot count those checks twice.
+    if [ "$(dirname "$f")" = "$ROOT/tests" ] && [ "$(basename "$f")" = "live-acceptance.php" ] \
+        && [ -f "$PLUGINS_DIR/blank-desk-core/tests/live-acceptance.php" ]; then continue; fi
     grep -q 'passed' "$f" || continue
     grep -q 'failed' "$f" || continue
     N=$((N+1))
