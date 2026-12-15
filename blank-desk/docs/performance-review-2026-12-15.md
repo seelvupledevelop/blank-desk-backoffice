@@ -189,6 +189,7 @@ a risk note and the check to run after the fix (rule `.rules/performance.md`: me
   and stops at 201 rows. Keep the new-story and changes counts correct for the user's desk rights."
 - Risk: low.
 - Status: applied 2026-12-15 in task `PERF-P2-CACHE`. New `bd_queue_count()` reads only IDs and desk meta (bounded to 200 rows, filtered by `bd_can()` review rights); `bd_ui_queue_counts()` caches pending/changes counts for 60 seconds per user; the dashboard uses it.
+- Queue screen follow-up (2026-12-15, `PERF-QUEUE-FILTER`): `bd_queue_rows()` now uses the same prepared SQL helper (`bd_queue_meta_rows()`), so both Queue tabs return only real `pending_review` or `changes_requested` stories. Plain probe: 13 mixed rows -> 1 correct row per tab; `live-admin.php` 99/0 and `live-ui.php` 63/0 on both stacks.
 
 ### P2-11 — Layout blocks screen scans all posts and pages once per block
 
@@ -268,6 +269,7 @@ a risk note and the check to run after the fix (rule `.rules/performance.md`: me
   index, or add composite postmeta indexes after measuring write cost). For readers, replace retention/expiry meta
   `get_users` queries with a bounded SQL keyset or a small reader-state table."
 - Risk: high (schema). Do not add indexes without a measured trigger and `EXPLAIN`; rule `.rules/performance.md`.
+- Status (2026-12-15, PERF-SCALE-01): **not triggered**. Staging 44 published stories (189 filter meta rows, 518 story postmeta, 856 postmeta total); plain 5 stories (31 filter rows, 77 story postmeta, 283 total). `bd_story_meta` exists but has 0 rows. EXPLAIN shows existing `meta_key`/`post_id` indexes (`ref` / `ref|filter`); default desk search 9 queries / 49.3 ms staging and 9 / 14.9 ms plain. `bd_manual_entitlements_expire()` 1 query / 0.64-0.79 ms; retention `get_users` 3 queries / 8.66 ms staging (63 rows) and 5.95 ms plain (45 rows). No schema or index change.
 
 ### P3-15 — Per-view write amplification (stats, geo, heat, perf)
 
@@ -280,6 +282,7 @@ a risk note and the check to run after the fix (rule `.rules/performance.md`: me
   (APCu/Redis optional path from `docs/scale-up-plan.md`, or one request-level batch flushed by cron) and keep MariaDB as
   the system of record. Do not make Redis mandatory."
 - Risk: medium/high. Must keep consent gating and 90-day retention; verify counters and no data loss on flush failure.
+- Status (2026-12-15, PERF-SCALE-02): **not triggered**. Consenting front article request = 83 queries on staging and plain; one real HTTP view added 1 `bd_stats` row (views +1), 0 activity/audit rows. `data_level` is `minimal`: 1 `bd_geo_stats` upsert and 0 heat upserts; at `full`, 2 upserts (geo + heat, 1.70 ms). Perf write 0 queries on CLI/anonymous fixture; forced activity write is not on the view path. Consent off returns false with 0 queries; retention stays 90 days (`bd_retention_days()` default, `BD_STATS_RETENTION_DAYS=90`). Purges stay option-guarded once per day. No buffering, Redis or schema change.
 
 ---
 
@@ -295,19 +298,23 @@ a risk note and the check to run after the fix (rule `.rules/performance.md`: me
   query and no request memo (for example `plugins/blank-desk-automation/includes/core-fallback.php:30`). In the base
   suite the editorial version with `$GLOBALS['bd_memberships_memo']` is used, so this only affects a plugin sold or
   run alone. Add the same memo and a one-time table check.
+  - Status (2026-12-15, PERF-FIX-03): applied. All 8 standalone fallbacks memoize `bd_memberships_for()` in `$GLOBALS['bd_memberships_memo']` and the table check in `$GLOBALS['bd_memberships_table_ok']`; standalone 2-call probe 4 -> 2 queries (2 + 0), missing table 2 -> 1 (1 + 0). `live-perf-db.php` 42/0, `live-acceptance.php` fallback checks pass.
 - **P4-19** `bd_ui_user_counts()` and `bd_ui_failed_deliveries_count()` run `SHOW TABLES LIKE` on every cache miss
   (`plugins/blank-desk-core/includes/admin-ui.php:132,150`). Minor; cache table existence in an option/static after
   install.
+  - Status (2026-12-15, PERF-FIX-04): applied. `bd_ui_table_exists()` trusts `bd_newsletter_schema` and `bd_schema_version >= 6`, then memoizes per request and falls back to `SHOW TABLES LIKE` only when the option is absent/stale. Staging cold `bd_ui_user_counts()` 7 -> 5 queries, deliveries 4 -> 3; warm 0; `SHOW TABLES LIKE` 0 on cold/warm with current schema. Stale option still checks once; missing table is false and memoized (1 then 0 queries). `live-ui.php` 66/0 both stacks.
 - **P4-20** The activity `updated_option` logger treats every `bd_*` option change as "settings saved"
   (`plugins/blank-desk-activity/includes/hooks.php:55-61`). Besides the perf options in P1-02, internal operational
   options (`bd_stripe_outcomes`, `bd_stripe_event_ids`, `bd_statdesk_last_purge`, `bd_stats_last_purge`,
   `bd_login_purged_at`, `bd_activity_purged_at`, seed/schema/version stamps, privacy requests) write activity rows that
   are not user settings changes. Prefer an exclusion list for internal/cache options and keep true settings events.
+  - Status (2026-12-15, PERF-FIX-05): applied. `bd_activity_option_is_internal()` excludes operational/cache/seed/schema/version/purge/queue options; all 167 `update_option('bd_*')` occurrences were audited and real settings stay logged. Internal option update added 1 -> 0 activity rows; real `bd_retention` save still adds 1 `settings_saved` row. `live-activity-plugin.php` 19/0 both stacks.
 - **P4-21** `bd_admin_readers()` label "Paid / Free / Expired" counts only the current 100-user page; the dashboard
   shows global counts from the cache. Align both to the global cached counts so the numbers do not disagree.
 - **P4-22** `blank-desk-readers/includes/newsletter.php` registers `bd_newsletter_table()` (a function that returns
   nothing) as the table installer. If P1-03 adds a schema option, keep a clear installer name or wrapper to avoid
   confusion with the table-name helpers.
+  - Status (2026-12-15, PERF-FIX-06): applied. `bd_newsletter_install(bool $force=false)` is the installer and is hooked on `plugins_loaded` priority 7; `bd_newsletter_table()` is a thin compatibility alias. Schema guard and stamp-after-both-tables behavior unchanged. `live-upgrade.php` 36/0 both stacks.
 
 ---
 

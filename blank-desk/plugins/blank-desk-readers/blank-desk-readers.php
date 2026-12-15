@@ -28,7 +28,6 @@ require_once __DIR__.'/includes/admin.php';
 require_once __DIR__.'/includes/wall.php';
 require_once __DIR__.'/includes/metered.php';
 require_once __DIR__.'/includes/dunning.php';
-require_once __DIR__.'/includes/gifts.php';
 require_once __DIR__.'/includes/micropay.php';
 require_once __DIR__.'/includes/social-login.php';
 require_once __DIR__.'/includes/magic-link.php';
@@ -38,7 +37,23 @@ require_once __DIR__.'/includes/gdpr-portability.php';
 require_once __DIR__.'/includes/notes.php';
 require_once __DIR__.'/includes/bookmarks.php';
 require_once __DIR__.'/includes/reading-history.php';
+require_once __DIR__.'/includes/referral.php';
+require_once __DIR__.'/includes/first-click-free.php';
+
+require_once __DIR__.'/includes/coupons.php';
+require_once __DIR__.'/includes/engagement.php';
 require_once __DIR__.'/includes/donations.php';
+
+// Dark-launch defaults for new features. Only missing keys are set; user edits are preserved.
+add_action('init',function(){
+    $flags=get_option('bd_feature_flags',[]);
+    if(!is_array($flags)) $flags=[];
+    $defaults=['referral'=>['percent'=>100,'enabled'=>true],'first-click-free'=>['percent'=>100,'enabled'=>true],
+        'engagement'=>['percent'=>0,'enabled'=>false],'coupons'=>['percent'=>0,'enabled'=>false]];
+    $changed=false;
+    foreach($defaults as $k=>$v){ if(!isset($flags[$k])){ $flags[$k]=$v; $changed=true; } }
+    if($changed) update_option('bd_feature_flags',$flags);
+});
 
 // --- Access level: staff | paid | free | expired | anonymous ---
 function bd_reader_access(int $uid=0): array {
@@ -72,6 +87,11 @@ function bd_story_body(int $id,array $access): string {
             $full = true;
             if (function_exists('bd_metered_record')) bd_metered_record($reader, $id);
         }
+    }
+    // First-click-free: crawlers and first N reads see the full story.
+    if (!$full && function_exists('bd_fcf_can_read') && bd_fcf_can_read($reader, $id)) {
+        $full = true;
+        if (function_exists('bd_fcf_record')) bd_fcf_record($reader, $id);
     }
     if ($full) {
         $kept = $blocks;

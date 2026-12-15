@@ -116,6 +116,33 @@ delete_transient('bd_ui_count_users');
 $sqlUsers=bd_ui_user_counts();
 $coreCounts=count_users();
 uicheck('ui-user-count-sql-matches-core',(int)$sqlUsers['readers']===(int)($coreCounts['avail_roles']['subscriber']??0),'sql='.(int)$sqlUsers['readers'].' core='.(int)($coreCounts['avail_roles']['subscriber']??0));
+// 6b2. Schema options plus a request memo avoid SHOW TABLES LIKE on count misses; missing tables stay safe.
+global $wpdb;
+$showTables=0;
+$showCounter=function($q) use (&$showTables): string { if(stripos(ltrim((string)$q),'SHOW TABLES')===0) $showTables++; return (string)$q; };
+add_filter('query',$showCounter,10,1);
+unset($GLOBALS['bd_ui_table_exists']);
+$showTables=0; delete_transient('bd_ui_count_users'); delete_transient('bd_ui_count_failed_deliveries');
+$coldCounts=bd_ui_user_counts(); $coldFailed=bd_ui_failed_deliveries_count(); $coldShow=$showTables;
+$showTables=0; $warmCounts=bd_ui_user_counts(); $warmFailed=bd_ui_failed_deliveries_count(); $warmShow=$showTables;
+$showTables=0; delete_transient('bd_ui_count_users'); delete_transient('bd_ui_count_failed_deliveries');
+bd_ui_user_counts(); bd_ui_failed_deliveries_count(); $repeatShow=$showTables;
+remove_filter('query',$showCounter,10);
+uicheck('ui-count-no-show-tables',$coldShow===0&&$warmShow===0&&$repeatShow===0&&$coldCounts===$warmCounts&&$coldFailed===$warmFailed,'cold='.$coldShow.' warm='.$warmShow.' repeat='.$repeatShow);
+unset($GLOBALS['bd_ui_table_exists']);
+$oldSchemaOpt=get_option('bd_newsletter_schema','__missing__');
+update_option('bd_newsletter_schema','stale-test',false);
+$showTables=0; add_filter('query',$showCounter,10,1);
+delete_transient('bd_ui_count_users'); bd_ui_user_counts(); $staleShow=$showTables;
+remove_filter('query',$showCounter,10);
+if($oldSchemaOpt==='__missing__') delete_option('bd_newsletter_schema'); else update_option('bd_newsletter_schema',$oldSchemaOpt,false);
+uicheck('ui-count-stale-schema-falls-back',$staleShow===1,'show='.$staleShow);
+unset($GLOBALS['bd_ui_table_exists']);
+$missingTable=$wpdb->prefix.'bd_ui_missing_'.getmypid();
+$beforeQ=$wpdb->num_queries; $missingFirst=bd_ui_table_exists($missingTable); $firstQ=$wpdb->num_queries-$beforeQ;
+$beforeQ=$wpdb->num_queries; $missingSecond=bd_ui_table_exists($missingTable); $secondQ=$wpdb->num_queries-$beforeQ;
+uicheck('ui-count-missing-table-zero-safe',$missingFirst===false&&$missingSecond===false&&$firstQ===1&&$secondQ===0,'q='.$firstQ.'/'.$secondQ);
+unset($GLOBALS['bd_ui_table_exists']);
 delete_transient('bd_ui_count_failed_jobs'); delete_transient('bd_ui_count_failed_deliveries'); delete_transient('bd_ui_count_users');
 
 // 6c. Dashboard queue counts: bounded desktop count helper, cached per user.
@@ -126,10 +153,16 @@ $qBasePending=bd_queue_count($admin,'pending_review',200);
 $qBaseChanges=bd_queue_count($admin,'changes_requested',200);
 $qIds=[];
 $mkQueue=function(string $status,string $title) use (&$qIds): int { $id=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>$title,'post_status'=>$status,'post_content'=>'']); update_post_meta($id,'bd_edition','rome'); update_post_meta($id,'bd_language','it'); update_post_meta($id,'bd_primary_section','economy'); $qIds[]=$id; return $id; };
-$mkQueue('pending_review','UI P2 pending 1'); $mkQueue('pending_review','UI P2 pending 2'); $mkQueue('changes_requested','UI P2 changes 1');
+$qP1=$mkQueue('pending_review','UI P2 pending 1'); $qP2=$mkQueue('pending_review','UI P2 pending 2'); $qC1=$mkQueue('changes_requested','UI P2 changes 1'); $qD1=$mkQueue('draft','UI P2 draft 1'); $qA1=$mkQueue('approved','UI P2 approved 1');
 $qAfterPending=bd_queue_count($admin,'pending_review',200);
 $qAfterChanges=bd_queue_count($admin,'changes_requested',200);
 uicheck('ui-queue-count-helper',$qAfterPending===$qBasePending+2&&$qAfterChanges===$qBaseChanges+1,'base='.$qBasePending.'/'.$qBaseChanges.' after='.$qAfterPending.'/'.$qAfterChanges);
+$qPendingRows=bd_queue_rows($admin,'pending_review',200); $qPendingIds=array_column($qPendingRows,'id');
+$qChangesRows=bd_queue_rows($admin,'changes_requested',200); $qChangesIds=array_column($qChangesRows,'id');
+$qPendingOnly=true; foreach($qPendingRows as $row){ if(($row['status']??'')!=='pending_review') $qPendingOnly=false; }
+$qChangesOnly=true; foreach($qChangesRows as $row){ if(($row['status']??'')!=='changes_requested') $qChangesOnly=false; }
+uicheck('ui-queue-rows-filter-pending',$qPendingOnly&&in_array($qP1,$qPendingIds,true)&&in_array($qP2,$qPendingIds,true)&&!in_array($qC1,$qPendingIds,true)&&!in_array($qD1,$qPendingIds,true)&&!in_array($qA1,$qPendingIds,true),wp_json_encode(array_column($qPendingRows,'status')));
+uicheck('ui-queue-rows-filter-changes',$qChangesOnly&&in_array($qC1,$qChangesIds,true)&&!in_array($qP1,$qChangesIds,true)&&!in_array($qD1,$qChangesIds,true)&&!in_array($qA1,$qChangesIds,true),wp_json_encode(array_column($qChangesRows,'status')));
 delete_transient($qKey);
 $dQueue=bd_ui_dashboard_data();
 $qCached=get_transient($qKey);

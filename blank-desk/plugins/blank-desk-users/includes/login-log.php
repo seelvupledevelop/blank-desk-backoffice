@@ -15,7 +15,7 @@ function bd_users_table(): string { global $wpdb; return $wpdb->prefix.'bd_login
 function bd_users_retention_days(): int { return max(1,(int)get_option('bd_login_retention_days',180)); }
 
 function bd_users_install(): void {
-    if(get_option('bd_login_log_schema')==='1') return;
+    if(get_option('bd_login_log_schema')==='2') return;
     global $wpdb;
     require_once ABSPATH.'wp-admin/includes/upgrade.php';
     $c=$wpdb->get_charset_collate();
@@ -29,15 +29,18 @@ function bd_users_install(): void {
      created_at DATETIME NOT NULL,
      PRIMARY KEY  (id),
      KEY user_result (user_id,result),
-     KEY created_at (created_at)
+     KEY created_at (created_at),
+     KEY login_hash_created (login_hash, created_at)
     ) $c;");
-    update_option('bd_login_log_schema','1',false);
+    // Only bump the guard after the new index actually exists.
+    $idx=$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=%s AND table_name=%s AND index_name='login_hash_created'",$wpdb->dbname,$wpdb->prefix.'bd_login_log'));
+    if((int)$idx>0) update_option('bd_login_log_schema','2',false);
 }
 
 /** Purge at most once a day on a normal load. Real cron only: this plugin schedules no WP-Cron event. */
 function bd_users_maybe_purge(): void {
     if(!function_exists('bd_users_table')) return;
-    if(get_option('bd_login_log_schema')!=='1') return;
+    if(get_option('bd_login_log_schema')!=='2') return;
     $last=(int)get_option('bd_login_purged_at',0);
     if($last>time()-86400) return;
     update_option('bd_login_purged_at',time(),false);

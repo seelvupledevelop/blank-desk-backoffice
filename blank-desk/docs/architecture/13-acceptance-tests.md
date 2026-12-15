@@ -137,7 +137,7 @@ docker compose -f docker-compose.yml --profile cli run --rm cli \
 | Desk screens load for the administrator | `blank-desk-editorial/tests/http-admin.py` | `PASS` — Editions, Queue, Issues and Bulk preview each return 200 with their forms |
 | Editions screen saves and validates | `http-admin.py`, `live-admin.php` | `PASS` — label change persists, restore works, duplicate segment and bad language code refused, desk chief denied |
 | Admin desk seed runs once | `live-admin.php` `seed-guard-runs-on-version-change`, `seed-guard-noop-when-current`, `seed-on-new-admin` | `PASS` — no desk queries on page load, version guard re-runs and stamps, new administrators are seeded |
-| Queue approve and request changes | `http-admin.py`, `live-admin.php` | `PASS` — approve makes a valid approval, request changes needs a note and sets `changes_requested`, cross-desk action denied |
+| Queue approve and request changes | `http-admin.py`, `live-admin.php` | `PASS` — Queue tabs show only `pending_review` or `changes_requested` rows (draft/approved/published hidden), approve makes a valid approval, request changes needs a note and sets `changes_requested`, cross-desk action denied |
 | Issue register | `http-admin.py`, `live-admin.php` | `PASS` — create, display string, duplicate refused, cross-desk denied, status to published |
 | Bulk preview then run | `http-admin.py`, `live-admin.php` | `PASS` — preview shows allowed and denied, execute records `ok,ok`, digest and stale guards hold |
 | Stripe signature over the raw body | `plugins/blank-desk-readers/tests/stripe-flow.sh`, `live-stripe.php` | `PASS` — valid applies, missing/wrong signature and tampered body get 400 |
@@ -319,7 +319,7 @@ checked inside `live-ui.php` (52 passed, 0 failed).
 | Plugin | Active on a clean install | In the ZIP with a checksum | In the package layout doc | Acceptance row with real output | Own test file with a recorded count |
 |---|---|---|---|---|---|
 | blank-desk-core | yes | yes | yes | yes | `live-acceptance.php` — 78, `live-global-desk.php` — 21, `live-stats.php` — 24, `live-newspaper.php` — 19, `live-integration.php` — 16, `live-settings-capability.php` — 38, `live-ui.php` — 52, `live-upgrade.php` — 31, `tables-check.php` — 5, `verify.php` |
-| blank-desk-editorial | yes | yes | yes | yes | `live-admin.php` — 95 |
+| blank-desk-editorial | yes | yes | yes | yes | `live-admin.php` — 99 |
 | blank-desk-automation | yes | yes | yes | yes | `live-cron.php` — 51, `live-ai.php` — 20, `live-automation.php` — 20, `live-catalog.php` — 33, `live-events.php` — 37, `live-cowboy.php` — 4, `jobs-flow.sh` |
 | blank-desk-seo | yes | yes | yes | yes | `live-seo.php` — 22 |
 | blank-desk-readers | yes | yes | yes | yes | `live-readers.php` — 92, `live-saved.php` — 14, `live-stripe.php` — 23, `live-campaign.php` — 22, `live-recon.php` — 20, `live-checkout.php` — 15, `live-membership.php` — 27 |

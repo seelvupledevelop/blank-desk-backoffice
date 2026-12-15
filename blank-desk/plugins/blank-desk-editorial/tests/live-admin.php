@@ -75,12 +75,26 @@ update_post_meta($q1,'bd_blocks',[['type'=>'paragraph','text'=>'Queue body.']]);
 $q2=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Queue Story Two '.$suffix,'post_name'=>'queue-story-two-'.$suffix,'post_status'=>'pending_review','post_content'=>'']);
 update_post_meta($q2,'bd_edition','rome'); update_post_meta($q2,'bd_language','it'); update_post_meta($q2,'bd_primary_section','economy');
 update_post_meta($q2,'bd_blocks',[['type'=>'paragraph','text'=>'Second queue body.']]); update_post_meta($q2,'bd_revision',1);
-acheck('queue-created',$q1>0&&$q2>0);
+$qDraft=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Queue Story Draft '.$suffix,'post_name'=>'queue-story-draft-'.$suffix,'post_status'=>'draft','post_content'=>'']);
+update_post_meta($qDraft,'bd_edition','rome'); update_post_meta($qDraft,'bd_language','it'); update_post_meta($qDraft,'bd_primary_section','economy');
+update_post_meta($qDraft,'bd_blocks',[['type'=>'paragraph','text'=>'Draft queue body.']]); update_post_meta($qDraft,'bd_revision',1);
+$qApproved=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Queue Story Approved '.$suffix,'post_name'=>'queue-story-approved-'.$suffix,'post_status'=>'approved','post_content'=>'']);
+update_post_meta($qApproved,'bd_edition','rome'); update_post_meta($qApproved,'bd_language','it'); update_post_meta($qApproved,'bd_primary_section','economy');
+update_post_meta($qApproved,'bd_blocks',[['type'=>'paragraph','text'=>'Approved queue body.']]); update_post_meta($qApproved,'bd_revision',1);
+$qPublished=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Queue Story Published '.$suffix,'post_name'=>'queue-story-published-'.$suffix,'post_status'=>'publish','post_content'=>'']);
+update_post_meta($qPublished,'bd_edition','rome'); update_post_meta($qPublished,'bd_language','it'); update_post_meta($qPublished,'bd_primary_section','economy');
+update_post_meta($qPublished,'bd_blocks',[['type'=>'paragraph','text'=>'Published queue body.']]); update_post_meta($qPublished,'bd_revision',1);
+acheck('queue-created',$q1>0&&$q2>0&&$qDraft>0&&$qApproved>0&&$qPublished>0);
 
+$onlyStatus=function(array $rows,string $want): bool { foreach($rows as $row){ if((string)($row['status']??'')!==$want) return false; } return true; };
 $romeRows=array_column(bd_queue_rows((int)$romeChief->ID),'id');
 $brRows=array_column(bd_queue_rows((int)$brussels->ID),'id');
 acheck('queue-shows-rome-to-rome-chief',in_array($q1,$romeRows,true)&&in_array($q2,$romeRows,true));
 acheck('queue-hides-rome-from-brussels',!in_array($q1,$brRows,true));
+$pendingRows=bd_queue_rows((int)$romeChief->ID,'pending_review'); $pendingIds=array_column($pendingRows,'id');
+$changeRows=bd_queue_rows((int)$romeChief->ID,'changes_requested'); $changeIds=array_column($changeRows,'id');
+acheck('queue-pending-status-filter',$onlyStatus($pendingRows,'pending_review')&&in_array($q1,$pendingIds,true)&&in_array($q2,$pendingIds,true)&&!in_array($qDraft,$pendingIds,true)&&!in_array($qApproved,$pendingIds,true)&&!in_array($qPublished,$pendingIds,true),wp_json_encode(array_column($pendingRows,'status')));
+acheck('queue-changes-status-filter',$onlyStatus($changeRows,'changes_requested')&&!in_array($q1,$changeIds,true)&&!in_array($q2,$changeIds,true)&&!in_array($qDraft,$changeIds,true)&&!in_array($qApproved,$changeIds,true)&&!in_array($qPublished,$changeIds,true),wp_json_encode(array_column($changeRows,'status')));
 
 $deny=bd_queue_decision($q1,(int)$brussels->ID,'request_changes','Please fix the lead.');
 acheck('queue-change-denied-cross-desk',($deny['error']??'')==='denied',(string)($deny['error']??''));
@@ -90,6 +104,9 @@ $chg=bd_queue_decision($q1,(int)$romeChief->ID,'request_changes','Please fix the
 acheck('queue-change-works',($chg['ok']??false)===true&&get_post_status($q1)==='changes_requested',wp_json_encode($chg));
 $note=get_post_meta($q1,'bd_review_note',true);
 acheck('queue-change-note-stored',is_array($note)&&($note['note']??'')==='Please fix the lead.');
+$pendingAfterChange=array_column(bd_queue_rows((int)$romeChief->ID,'pending_review'),'id');
+$changesAfter=array_column(bd_queue_rows((int)$romeChief->ID,'changes_requested'),'id');
+acheck('queue-changed-story-moves-tab',in_array($q1,$changesAfter,true)&&!in_array($q1,$pendingAfterChange,true));
 
 $resub=bd_submit_for_review($q1,(int)$romeWriter->ID);
 acheck('queue-resubmit-by-writer',($resub['ok']??false)===true&&get_post_status($q1)==='pending_review',wp_json_encode($resub));
@@ -174,6 +191,7 @@ $qr=array_column($rows,'rights','id');
 acheck('rights-in-queue', ($qr[$q1]['rights']??'')==='licensed');
 wp_set_current_user($adminId); ob_start(); bd_admin_queue(); $shot=(string)ob_get_clean();
 acheck('rights-on-screen', str_contains($shot,'data-bd-rights="licensed"') && str_contains($shot,'bd_media_rights'));
+acheck('queue-screen-status-filter', str_contains($shot,'Queue Story '.$suffix.' edited') && !str_contains($shot,'Queue Story Draft '.$suffix) && !str_contains($shot,'Queue Story Approved '.$suffix) && !str_contains($shot,'Queue Story Published '.$suffix));
 $wpdb->query($wpdb->prepare("DELETE FROM $tbl WHERE email LIKE %s",'%cmp.'.$stamp.'%'));
 
 // --- front page editor ---
@@ -322,10 +340,10 @@ foreach($bulkJobIds as $bj) if($bj>0) $wpdb->delete("{$wpdb->prefix}bd_jobs",['i
 // Delete the issue this suite created.
 if(!empty($iss['id'])) $wpdb->delete("{$wpdb->prefix}bd_issues",['id'=>(int)$iss['id']]);
 // Delete the queue stories (this also deletes their revisions and meta).
-wp_delete_post($q1,true); wp_delete_post($q2,true);
+wp_delete_post($q1,true); wp_delete_post($q2,true); wp_delete_post($qDraft,true); wp_delete_post($qApproved,true); wp_delete_post($qPublished,true);
 // Delete the new admin user this suite created.
 if(!empty($newAdmin) && !is_wp_error($newAdmin)) wp_delete_user((int)$newAdmin);
-acheck('cleanup-queue-stories-gone', get_post($q1)===null && get_post($q2)===null);
+acheck('cleanup-queue-stories-gone', get_post($q1)===null && get_post($q2)===null && get_post($qDraft)===null && get_post($qApproved)===null && get_post($qPublished)===null);
 acheck('cleanup-new-admin-gone', empty($newAdmin) || is_wp_error($newAdmin) || get_userdata((int)$newAdmin)===false);
 acheck('cleanup-bulk-jobs-gone', (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs WHERE id IN (".implode(',',array_map('intval',$bulkJobIds)).")"))===0);
 

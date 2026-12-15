@@ -17,6 +17,18 @@ Baseline from QM-PERF (2026-12-15, staging stack, 72 stories, 1,535 jobs, MariaD
 | Supplemental logging | 1,000,000 `bd_audit` rows, or Health page over 500 ms | small tables; Health page ~2 queries | **Off.** Check retention and table size first. |
 
 Full QM-PERF evidence: `reports/query-monitor-perf-2026-12-15.txt`.
+
+Meta scan and write checks (2026-12-15, PERF-SCALE-01/02): staging has 44 published stories (189 filter meta
+rows, 856 postmeta rows) and plain has 5 (31 filter meta rows, 283 postmeta rows); `bd_story_meta` exists but
+has 0 rows. Existing `wp_postmeta` `meta_key`/`post_id` indexes serve story filters (`ref`/`ref|filter` plans);
+default desk search is 9 queries (49.3 ms staging, 14.9 ms plain); `bd_manual_entitlements_expire()` is 1 query
+(0.64-0.79 ms); retention `get_users` is 3 queries (8.66 ms staging, 5.95 ms plain). A consenting article page
+request is 83 queries on both stacks; one real view writes 1 `bd_stats` row and 0 activity/audit rows. At the
+current `minimal` data level, `bd_statdesk_record()` writes 1 `bd_geo_stats` row and 0 heat rows; at `full` it
+writes 2 upserts (geo + heat) in 1.70 ms. Retention remains 90 days. Both P3-14/P3-15 triggers are **not
+crossed**; no schema, index, buffering, Redis or external search change is made. Details:
+`reports/perf-fix-03-06-scale-2026-12-15.txt`.
+
 The trigger values and architecture rule stay in `docs/architecture/10-security-ops.md`.
 
 ## 2. Rules for every scale-up part

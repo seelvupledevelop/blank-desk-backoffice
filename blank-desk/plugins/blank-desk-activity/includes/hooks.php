@@ -51,11 +51,37 @@ add_action('transition_post_status',function(string $new_status,string $old_stat
     bd_activity_record(['event'=>$map[$new_status],'target'=>$post->ID,'description'=>'story status '.$old_status.' to '.$new_status,'desk'=>(string)get_post_meta($post->ID,'bd_edition',true)]);
 },10,3);
 
-/* --- Settings saves: any bd_* option update. Only the option name is stored, never the value. --- */
+/* --- Settings saves: real bd_* option updates only. Only the option name is stored, never the value. --- */
+if(!function_exists('bd_activity_option_is_internal')){
+    /** True for operational/cache/seed/schema/version/purge/queue options that are not operator settings. */
+    function bd_activity_option_is_internal(string $option): bool {
+        if(!str_starts_with($option,'bd_')||str_contains($option,'transient')) return true;
+        static $exact=[
+            'bd_activity_purged_at','bd_admin_desk_seed_version','bd_audit_last_error',
+            'bd_backup_last_daily','bd_backup_last_weekly','bd_breaking_at',
+            'bd_campaign_batch','bd_campaign_failures','bd_compat_runs',
+            'bd_consent_applied_policy_version','bd_core_audit_index_v1','bd_cron_last_run',
+            'bd_cwv_log','bd_front_pair_v1','bd_funnel_log','bd_home_url','bd_import_last_report',
+            'bd_last_mail_at','bd_login_purged_at','bd_magic_links','bd_mail_fake_outbox',
+            'bd_micropay_grants','bd_micropay_links','bd_newsletter_soft_bounce','bd_newsletter_suppression',
+            'bd_newspaper_last_run','bd_perf_last','bd_perf_ring','bd_plugin_versions',
+            'bd_privacy_requests','bd_restore_checkpoint','bd_retention_last_run',
+            'bd_seeded_v1','bd_statdesk_last_purge','bd_stats_last_purge',
+            'bd_stripe_customers','bd_stripe_event_ids','bd_stripe_last_backfill',
+            'bd_stripe_last_reconcile','bd_stripe_outcomes','bd_stripe_reconcile_cursor',
+            'bd_suite_version','bd_upgrade_log','bd_webhook_seen',
+        ];
+        if(in_array($option,$exact,true)) return true;
+        foreach(['_schema','_version','_last_run','_last_purge','_purged_at','_probe'] as $suffix){
+            if(str_ends_with($option,$suffix)) return true;
+        }
+        if(str_starts_with($option,'bd_jobs_table_v')) return true;
+        if(str_starts_with($option,'bd_nl_morning_last_')||str_starts_with($option,'bd_nl_morning_job_')) return true;
+        return false;
+    }
+}
 add_action('updated_option',function(string $option,$old,$new): void {
-    if(!str_starts_with($option,'bd_')) return;
-    if(str_contains($option,'transient')) return;
-    if(in_array($option,['bd_cron_last_run','bd_retention_last_run','bd_last_mail_at','bd_audit_last_error','bd_perf_ring','bd_perf_last'],true)) return;
+    if(bd_activity_option_is_internal($option)) return;
     bd_activity_record(['event'=>'settings_saved','target'=>$option,'description'=>'setting saved: '.$option,'context'=>'settings']);
 },10,3);
 

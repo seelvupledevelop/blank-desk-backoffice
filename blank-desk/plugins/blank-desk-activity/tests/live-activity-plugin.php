@@ -68,6 +68,27 @@ $actProbe=bd_activity_record(['event'=>'act_probe','description'=>'no audit']);
 $before=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit");
 acheck('no-double-audit-write',$actProbe>0&&$before===$auditBefore,'audit='.$before);
 
+// Internal operational option writes stay out of the activity log; real settings save still logs one row.
+$internalOption='bd_statdesk_last_purge';
+$internalOld=get_option($internalOption,'__missing__');
+if($internalOld==='__missing__') update_option($internalOption,'seed-'.$stamp,false);
+$beforeInternal=(int)$wpdb->get_var("SELECT COUNT(*) FROM $t");
+update_option($internalOption,'probe-'.$stamp,false);
+$internalDelta=(int)$wpdb->get_var("SELECT COUNT(*) FROM $t")-$beforeInternal;
+if($internalOld==='__missing__') delete_option($internalOption); else update_option($internalOption,$internalOld,false);
+acheck('internal-option-no-activity',$internalDelta===0,'delta='.$internalDelta);
+$settingOption='bd_retention';
+$settingOld=get_option($settingOption,'__missing__');
+$baseRet=['audit_days'=>180,'jobs_days'=>30,'newsletter_unconfirmed_days'=>7,'privacy_requests_days'=>30,'inactive_anonymize_days'=>0];
+if($settingOld==='__missing__') update_option($settingOption,$baseRet,false);
+$nextRet=array_merge(is_array($settingOld)?$settingOld:$baseRet,['audit_days'=>((int)($settingOld['audit_days']??180)===181?182:181)]);
+$beforeSetting=(int)$wpdb->get_var("SELECT COUNT(*) FROM $t");
+update_option($settingOption,$nextRet,false);
+$settingDelta=(int)$wpdb->get_var("SELECT COUNT(*) FROM $t")-$beforeSetting;
+$settingRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $t WHERE event=%s AND target=%s ORDER BY id DESC LIMIT 1",'settings_saved',$settingOption),ARRAY_A)?:[];
+if($settingOld==='__missing__') delete_option($settingOption); else update_option($settingOption,$settingOld,false);
+acheck('setting-option-logs-one-row',$settingDelta===1&&($settingRow['context']??'')==='settings'&&str_contains((string)($settingRow['description']??''),'setting saved: '.$settingOption),'delta='.$settingDelta);
+
 $wpdb->query($wpdb->prepare("DELETE FROM $t WHERE event LIKE %s OR event IN ('act_probe','probe_old','storysaved','ai_command','settings_saved','story_submitted','probe_export')",'probe\_%'));
 echo "\n".$GLOBALS['a_ok'].' passed, '.$GLOBALS['a_fail']." failed\n";
 if($GLOBALS['a_fail']>0) exit(1);

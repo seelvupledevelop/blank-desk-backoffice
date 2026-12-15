@@ -9,7 +9,7 @@ defined('ABSPATH')||exit;
 
 const BD_NEWSLETTER_SCHEMA='1';
 
-function bd_newsletter_table(bool $force=false): void {
+function bd_newsletter_install(bool $force=false): void {
     global $wpdb;
     if(!$force && (string)get_option('bd_newsletter_schema','')===BD_NEWSLETTER_SCHEMA) return;
     require_once ABSPATH.'wp-admin/includes/upgrade.php'; $c=$wpdb->get_charset_collate();
@@ -49,7 +49,10 @@ function bd_newsletter_table(bool $force=false): void {
     }
     if($ok) update_option('bd_newsletter_schema',BD_NEWSLETTER_SCHEMA,false);
 }
-add_action('plugins_loaded','bd_newsletter_table',7);
+add_action('plugins_loaded','bd_newsletter_install',7);
+
+/** Compatibility alias: older callers use the old name. */
+function bd_newsletter_table(bool $force=false): void { bd_newsletter_install($force); }
 
 function bd_consent_record(string $email,string $kind,string $version,int $uid=0,?string $revokedAt=null): void {
     global $wpdb;

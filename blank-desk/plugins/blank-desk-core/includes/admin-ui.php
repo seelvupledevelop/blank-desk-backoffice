@@ -122,6 +122,28 @@ function bd_ui_failed_jobs_count(): int {
     return $failed;
 }
 
+/**
+ * Is a table installed? Trust the owning schema option when it is current, so a
+ * normal request skips SHOW TABLES LIKE. Otherwise ask the database once per request;
+ * the true or false answer is memoized in $GLOBALS['bd_ui_table_exists'] for this request.
+ */
+function bd_ui_table_exists(string $table,string $schema_option='',string $schema_value=''): bool {
+    if(!isset($GLOBALS['bd_ui_table_exists'])||!is_array($GLOBALS['bd_ui_table_exists'])) $GLOBALS['bd_ui_table_exists']=[];
+    if(array_key_exists($table,$GLOBALS['bd_ui_table_exists'])) return (bool)$GLOBALS['bd_ui_table_exists'][$table];
+    $known=false;
+    if($schema_option==='bd_schema_version'){
+        $known=(int)get_option('bd_schema_version',0)>=6;
+    } elseif($schema_option!=='' ){
+        $value=(string)get_option($schema_option,'');
+        $known=$value!==''&&($schema_value===''||$value===$schema_value);
+    }
+    if($known){ $GLOBALS['bd_ui_table_exists'][$table]=true; return true; }
+    global $wpdb;
+    $exists=((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table);
+    $GLOBALS['bd_ui_table_exists'][$table]=$exists;
+    return $exists;
+}
+
 /** Cached failed webhook delivery count (60 seconds). */
 function bd_ui_failed_deliveries_count(): int {
     global $wpdb;
@@ -130,8 +152,10 @@ function bd_ui_failed_deliveries_count(): int {
     if($cached!==false && is_numeric($cached)) return max(0,(int)$cached);
     $failed=0;
     $outbox=$wpdb->prefix.'bd_webhook_outbox';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$outbox))===$outbox){
+    if(bd_ui_table_exists($outbox,'bd_schema_version')){
+        $suppress=$wpdb->suppress_errors(true);
         $failed=(int)$wpdb->get_var("SELECT COUNT(*) FROM $outbox WHERE status='failed'");
+        $wpdb->suppress_errors($suppress);
     }
     set_transient($key,$failed,defined('MINUTE_IN_SECONDS')?MINUTE_IN_SECONDS:60);
     return $failed;
@@ -150,8 +174,11 @@ function bd_ui_user_counts(): array {
     $paid=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key=%s AND meta_value=%s",'bd_subscription_status','active'));
     $newsletter=0;
     $nl=$wpdb->prefix.'bd_newsletter';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$nl))===$nl){
+    $nlSchema=defined('BD_NEWSLETTER_SCHEMA')?BD_NEWSLETTER_SCHEMA:'';
+    if(bd_ui_table_exists($nl,'bd_newsletter_schema',$nlSchema)){
+        $suppress=$wpdb->suppress_errors(true);
         $newsletter=(int)$wpdb->get_var("SELECT COUNT(*) FROM $nl WHERE status='confirmed'");
+        $wpdb->suppress_errors($suppress);
     }
     $out=['readers'=>$readers,'paid'=>$paid,'newsletter'=>$newsletter];
     set_transient($key,$out,defined('MINUTE_IN_SECONDS')?MINUTE_IN_SECONDS:60);

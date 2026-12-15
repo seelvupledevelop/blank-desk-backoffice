@@ -125,6 +125,7 @@ function bd_sched_enqueue(string $kind, array $payload=[], array $opts=[]): arra
         if($asId>0) $wpdb->update($table,['as_action_id'=>$asId,'updated_at'=>bd_sched_utc()],['id'=>$id]);
     }
     if(function_exists('bd_audit')) bd_audit(0,'sched:'.$kind,'enqueued','item '.$id);
+    bd_sched_health_invalidate();
     return ['ok'=>true,'id'=>$id,'duplicate'=>false,'status'=>'queued','error'=>'','as_action_id'=>$asId];
 }
 
@@ -246,6 +247,7 @@ function bd_sched_process_item(int $id): array {
     }
     $wpdb->update($table,$fields,['id'=>$id]);
     if(function_exists('bd_audit')) bd_audit(0,'sched:'.$kind,$fields['status'],'item '.$id);
+    bd_sched_health_invalidate();
     return $result;
 }
 add_action('bd_sched_process_item',function($id){ bd_sched_process_item((int)$id); },10,1);
@@ -277,15 +279,26 @@ function bd_sched_run_due(int $limit=20, bool $ignoreSchedule=false): array {
     return $out;
 }
 
+/** Invalidate the cached scheduler health (call after every write to bd_sched_items). */
+function bd_sched_health_invalidate(): void {
+    delete_transient('bd_sched_health_cache');
+}
+
 /** Counts by status and kind for the admin screen, REST and health. */
-function bd_sched_health(): array {
+function bd_sched_health(bool $fresh=false): array {
     global $wpdb;
+    if(!$fresh){
+        $cached=get_transient('bd_sched_health_cache');
+        if(is_array($cached)) return $cached;
+    }
     $table=bd_sched_table();
     $counts=['queued'=>0,'running'=>0,'done'=>0,'failed'=>0,'refused'=>0];
     $rows=$wpdb->get_results("SELECT status,COUNT(*) n FROM {$table} GROUP BY status",ARRAY_A)?:[];
     foreach($rows as $r) if(isset($counts[(string)$r['status']])) $counts[(string)$r['status']]=(int)$r['n'];
     $kinds=$wpdb->get_results("SELECT kind,status,COUNT(*) n FROM {$table} GROUP BY kind,status ORDER BY kind",ARRAY_A)?:[];
-    return ['counts'=>$counts,'kinds'=>$kinds,'runner'=>bd_sched_action_scheduler_available()?'action-scheduler':'real-cron'];
+    $out=['counts'=>$counts,'kinds'=>$kinds,'runner'=>bd_sched_action_scheduler_available()?'action-scheduler':'real-cron'];
+    set_transient('bd_sched_health_cache',$out,60);
+    return $out;
 }
 
 /** Recent items, newest first. Pass a status to filter. */
@@ -305,5 +318,7 @@ function bd_sched_purge_old(?string $today=null): int {
     global $wpdb;
     $today=$today??gmdate('Y-m-d');
     $cut=gmdate('Y-m-d H:i:s',strtotime($today.' 00:00:00 UTC')-BD_SCHED_RETENTION_DAYS*86400);
-    return (int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_sched_table()." WHERE status IN ('done','failed','refused') AND updated_at < %s",$cut));
+    $n=(int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_sched_table()." WHERE status IN ('done','failed','refused') AND updated_at < %s",$cut));
+    bd_sched_health_invalidate();
+    return $n;
 }

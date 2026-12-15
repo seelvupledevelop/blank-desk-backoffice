@@ -10,6 +10,7 @@ add_action('admin_menu',function(){
     add_submenu_page('bd','Readers','Readers','manage_options','bd-readers','bd_admin_readers');
     add_submenu_page('bd','Reader newsletter','Reader newsletter','manage_options','bd-readers-newsletter','bd_admin_newsletter');
     add_submenu_page('bd','Retention','Retention','manage_options','bd-retention','bd_admin_retention');
+    add_submenu_page('bd','Referrals','Referrals','manage_options','bd-referrals','bd_admin_referrals');
 });
 
 function bd_admin_readers(): void {
@@ -46,6 +47,12 @@ function bd_admin_readers(): void {
     wp_nonce_field('bd_metered_save');
     echo '<p><label>Free stories per reader per month (6-10): <input type="number" min="6" max="10" name="bd_metered_allowance" value="'.esc_attr((string)bd_metered_allowance()).'"></label></p>';
     echo '<p><button class="button button-primary">Save allowance</button></p></form></div>';
+    echo '<div class="bd-ui-form-section"><h2>First-click-free</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_fcf_save">';
+    wp_nonce_field('bd_fcf_save');
+    $enabled=bd_fcf_enabled();
+    echo '<p><label><input type="checkbox" name="bd_fcf_enabled" value="1" '.checked($enabled,true,false).'> Enable first-click-free (crawlers and first N reads see full story)</label></p>';
+    echo '<p><label>Free stories per reader: <input type="number" min="1" max="10" name="bd_fcf_count" value="'.esc_attr((string)bd_fcf_count()).'"></label></p>';
+    echo '<p><button class="button button-primary">Save first-click-free</button></p></form></div>';
     echo '<div class="bd-ui-form-section">'; bd_admin_readers_manual(); echo '</div>';
     echo '<div class="bd-ui-form-section">'; bd_admin_config_states(); echo '</div>';
     echo '<div class="bd-ui-form-section">'; bd_admin_readers_stripe(); echo '</div>';
@@ -297,6 +304,36 @@ add_action('admin_post_bd_newsletter_test',function(){
     if(!current_user_can('manage_options')) wp_die('Denied',403);
     $r=bd_newsletter_test_send(['to'=>(string)($_POST['to']??''),'edition'=>sanitize_key((string)($_POST['edition']??'')), 'language'=>sanitize_key((string)($_POST['language']??'')), 'stories'=>array_filter(array_map('intval',(array)($_POST['stories']??[])))]);
     wp_safe_redirect(admin_url('admin.php?page=bd-readers-newsletter&bd='.($r['ok']?'test_sent':'test_failed'))); exit;
+});
+
+function bd_admin_referrals(): void {
+    if(!current_user_can('manage_options')) return;
+    $users=get_users(['role'=>'subscriber','number'=>200,'orderby'=>'registered','order'=>'DESC']);
+    echo '<div class="wrap"><h1>Referrals</h1>';
+    echo '<table class="widefat striped"><thead><tr><th>Reader</th><th>Email</th><th>Referrals</th><th>Credit days</th><th>Access until</th><th>Grant credit</th></tr></thead><tbody>';
+    foreach($users as $u){
+        $cnt=(int)get_user_meta($u->ID,'bd_referral_count',true);
+        $cred=(int)get_user_meta($u->ID,'bd_referral_credit_days',true);
+        $until=(string)get_user_meta($u->ID,'bd_access_until',true);
+        echo '<tr><td>'.esc_html($u->display_name).'</td><td>'.esc_html($u->user_email).'</td><td>'.esc_html((string)$cnt).'</td><td>'.esc_html((string)$cred).'</td><td>'.esc_html($until?:'—').'</td>';
+        echo '<td><form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline"><input type="hidden" name="action" value="bd_referral_credit_grant"><input type="hidden" name="user_id" value="'.(int)$u->ID.'">';
+        wp_nonce_field('bd_referral_credit_grant');
+        echo '<input type="number" name="days" min="1" max="365" value="30" style="width:60px"> <button class="button">Grant</button></form></td></tr>';
+    }
+    echo '</tbody></table></div>';
+}
+
+add_action('admin_post_bd_referral_credit_grant',function(){
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
+    check_admin_referer('bd_referral_credit_grant');
+    $uid=(int)($_POST['user_id']??0);
+    $days=(int)($_POST['days']??0);
+    if($days<1||$days>365) $days=30;
+    if(function_exists('bd_referral_extend_access')) bd_referral_extend_access($uid,$days);
+    $cur=(int)get_user_meta($uid,'bd_referral_credit_days',true);
+    update_user_meta($uid,'bd_referral_credit_days',$cur+$days);
+    if(function_exists('bd_audit')) bd_audit(get_current_user_id(),'reader:'.$uid,'referral:manual_credit','days '.$days);
+    wp_safe_redirect(admin_url('admin.php?page=bd-referrals&bd=granted')); exit;
 });
 
 function bd_admin_retention(): void {

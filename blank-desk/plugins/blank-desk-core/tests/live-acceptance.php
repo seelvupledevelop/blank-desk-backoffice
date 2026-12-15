@@ -158,6 +158,7 @@ $suffix=(string)time(); $free=luser('reader.free.'.$suffix); $paid=luser('reader
 update_user_meta($paid,'bd_plan','digital'); update_user_meta($paid,'bd_subscription_status','active');
 $testArticle=bd_find_story('test-article');
 lcheck('test-article-exists', $testArticle>0);
+$fcfPrev=get_option('bd_fcf_enabled'); update_option('bd_fcf_enabled',0);
 $anonBody=bd_story_body($testArticle,bd_reader_access(0));
 $freeBody=bd_story_body($testArticle,bd_reader_access($free));
 $paidBody=bd_story_body($testArticle,bd_reader_access($paid));
@@ -172,6 +173,7 @@ lcheck('rest-free-subscriber-blocked', $sub['status']===403, (string)$sub['statu
 $restStaff=lrest('GET','/blank-desk/v1/stories/'.$testArticle,null,$romeWriter);
 $blocksStaff=$restStaff['data']['blocks']??[];
 lcheck('rest-staff-gets-blocks', $restStaff['status']===200 && count($blocksStaff)===3, (string)$restStaff['status'].' n='.count($blocksStaff));
+update_option('bd_fcf_enabled', $fcfPrev);
 
 // ---------- 8. Billing convergence (fake adapter + entitlement write) ----------
 $bf=new EclecticEdition\BlankDesk\BillingFake();
@@ -263,6 +265,20 @@ lcheck('export-counts-nonzero', $counts['stories']>0 && $counts['memberships']>0
 lcheck('export-counts-verify', ExportVerify::sameCounts($counts,$counts) && !ExportVerify::sameCounts($counts,['stories'=>-1]+$counts));
 update_option('bd_restore_checkpoint',$counts,false);
 echo "\nCOUNTS ".wp_json_encode($counts)."\n";
+
+// ---------- 14. Standalone fallback membership memo (P4-18) ----------
+$memoDirs=['ads','automation','compat','distribution','editorial','media','readers','seo'];
+$memoMissing=[];
+foreach($memoDirs as $d){
+    $f=WP_PLUGIN_DIR.'/blank-desk-'.$d.'/includes/core-fallback.php';
+    $src=is_file($f)?(string)file_get_contents($f):'';
+    if(!str_contains($src,"\$GLOBALS['bd_memberships_memo']")||!str_contains($src,"\$GLOBALS['bd_memberships_table_ok']")) $memoMissing[]=$d;
+}
+lcheck('fallback-memberships-memo-all-8',count($memoMissing)===0,implode(',',$memoMissing));
+if(function_exists('bd_memberships_invalidate')) bd_memberships_invalidate();
+$beforeQ=$wpdb->num_queries; $memoFirst=bd_memberships_for((int)get_current_user_id()); $firstQ=$wpdb->num_queries-$beforeQ;
+$beforeQ=$wpdb->num_queries; $memoSecond=bd_memberships_for((int)get_current_user_id()); $secondQ=$wpdb->num_queries-$beforeQ;
+lcheck('memberships-memo-repeat-no-query',$memoFirst===$memoSecond&&$secondQ===0,'queries='.$firstQ.'/'.$secondQ);
 
 // Cleanup: the two readers this suite made must not stay in the user list.
 foreach([$free??0,$paid??0] as $lu) if($lu>0) wp_delete_user((int)$lu);

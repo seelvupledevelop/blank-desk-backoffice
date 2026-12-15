@@ -11,7 +11,7 @@
     },
     {
       "dir": "blank-desk-editorial",
-      "test": "tests/live-admin.php, tests/live-comments.php, tests/live-related.php, tests/live-issues.php, tests/live-quality.php, tests/live-headline-ab.php, tests/live-corrections-log.php, tests/live-versioning.php, tests/live-duplicate-detection.php, tests/live-calendar.php, tests/live-crowdfunding.php"
+      "test": "tests/live-admin.php, tests/live-comments.php, tests/live-related.php, tests/live-issues.php, tests/live-quality.php, tests/live-headline-ab.php, tests/live-corrections-log.php, tests/live-versioning.php, tests/live-duplicate-detection.php, tests/live-calendar.php, tests/live-crowdfunding.php, tests/live-new-features.php"
     },
     {
       "dir": "blank-desk-automation",
@@ -23,7 +23,7 @@
     },
     {
       "dir": "blank-desk-readers",
-      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-metered.php, tests/live-refund.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php, tests/live-dunning.php, tests/live-gifts.php, tests/live-micropay.php, tests/live-social-login.php, tests/live-magic-link.php, tests/live-onboarding.php, tests/live-paywall-ab.php, tests/live-gdpr-portability.php, tests/live-notes.php, tests/live-bookmarks.php, tests/live-reading-history.php, tests/live-donations.php"
+      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-metered.php, tests/live-refund.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php, tests/live-dunning.php, tests/live-micropay.php, tests/live-social-login.php, tests/live-magic-link.php, tests/live-onboarding.php, tests/live-paywall-ab.php, tests/live-gdpr-portability.php, tests/live-notes.php, tests/live-bookmarks.php, tests/live-reading-history.php, tests/live-donations.php, tests/live-referral.php, tests/live-first-click-free.php, tests/live-new-features.php"
     },
     {
       "dir": "blank-desk-ads",

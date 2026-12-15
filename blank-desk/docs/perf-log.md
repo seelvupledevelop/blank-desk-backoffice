@@ -168,6 +168,28 @@ reports/check-all-front-budgets-2026-12-15.txt` -> exit 0, CHECK OK — 92 suite
 Limits: landing counts use the query counter (no QM panel on raw HTML); fixture stories/redirects were removed;
 redirect map uses a compressed autoloaded option (raw 152,295 -> 17,291 bytes on the 1,474-row plain fixture).
 
+## Queue status filter fix (PERF-QUEUE-FILTER, 2026-12-15)
+
+Plain stack, WP-CLI probe with 4 temporary stories (one each `pending_review`, `changes_requested`, `draft`, `publish`)
+on the 9-story fixture (4 draft, 5 publish). The old `get_posts(post_status=...)` path dropped unregistered custom statuses
+and returned every `bd_story` row on both Queue tabs.
+
+| Check | Before | After |
+|---|---|---|
+| `bd_queue_rows()` for `pending_review` | 13 rows: 1 pending, 1 changes, 5 draft, 6 publish; 4 queries | 1 row `pending_review`; 3 queries |
+| `bd_queue_rows()` for `changes_requested` | 13 rows with the same wrong status mix | 1 row `changes_requested` |
+| `bd_queue_count()` for `pending_review` | 1 row, 1 query | 1 row, 1 query |
+
+Changes: new `bd_queue_meta_rows()` runs the prepared SQL query with
+`WHERE p.post_type='bd_story' AND p.post_status=%s`, bounds the limit and applies `bd_can()` review rights.
+`bd_queue_rows()` primes the matched posts and keeps the existing row fields and modified order; `bd_queue_count()`
+uses the same helper, so the Queue screen tabs and dashboard counts agree. Tests: `live-admin.php` 99/0 on both stacks
+(added pending/changes/status-move/screen checks with draft, approved and published fixtures), `live-ui.php` 63/0 on
+both stacks (added pending/changes row filter checks), `tests/live-perf-db.php` 40/0 plain; `http-admin.py` checks the
+real Queue page hides a draft story. Full gate: `sh scripts/check-all.sh --compose docker-compose.staging.yml --both
+--install --report reports/check-all-queue-filter-2026-12-15.txt` -> exit 0, CHECK OK — 94 suites, 1,772 passed,
+0 failed; 24 zips / 24 checksums OK; clean-room INSTALL_OK and SELFCHECK pass=52 fail=0. No commit, push or deploy.
+
 ## Performance fix worker plan (PERF-FIX-PLAN, 2026-12-15)
 
 Worker plan for the open findings in `docs/performance-review-2026-12-15.md`:
@@ -185,3 +207,43 @@ already applied (P1/P2/P3-12/P3-13 and P4-21), and lists 8 open task cards in `c
 
 The log system is the existing `concurrent-working/registry.md`, `LOG.md`, task cards and the three
 `Mainchangelog-2026-12-14.txt` copies. Plan only: no runtime code changed and no tests were run in this pass.
+
+## P4-18..P4-22 and P3-14/P3-15 checks (PERF-FIX-03..06, PERF-SCALE-01/02, 2026-12-15)
+
+Staging fixture: 44 published stories, 189 filter meta rows, 518 story postmeta rows, 856 postmeta total, 456
+subscribers. Plain fixture: 5 published stories, 31 filter meta rows, 77 story postmeta rows, 283 postmeta total,
+315 subscribers. Both have `bd_story_meta` with 0 rows, `data_level=minimal`, and 90-day retention.
+
+| Check | Before | After |
+|---|---|---|
+| Standalone fallback `bd_memberships_for()` twice (ads, 39 rows) | 4 queries (2 + 2) | 2 queries (2 + 0); missing table 2 -> 1 (1 + 0) |
+| `bd_ui_user_counts()` cold / repeat cold / warm | 7 / 6 / 0 queries | 5 / 5 / 0; `SHOW TABLES LIKE` 0 |
+| `bd_ui_failed_deliveries_count()` cold / warm | 4 / 0 queries | 3 / 0; `SHOW TABLES LIKE` 0 |
+| Activity row on internal `bd_statdesk_last_purge` update | +1 row | +0 rows |
+| Activity row on real `bd_retention` setting update | +1 row | +1 `settings_saved` row |
+| Newsletter installer | `bd_newsletter_table()` hooked at 7 | `bd_newsletter_install()` hooked at 7; `bd_newsletter_table()` alias |
+
+Changes: all 8 standalone `core-fallback.php` files memoize `bd_memberships_for()` in
+`$GLOBALS['bd_memberships_memo']` and the table check in `$GLOBALS['bd_memberships_table_ok']`; guarded
+`bd_memberships_invalidate()` clears the memo. `bd_ui_table_exists()` trusts `bd_newsletter_schema` and
+`bd_schema_version >= 6`, memoizes per request in `$GLOBALS['bd_ui_table_exists']`, and runs `SHOW TABLES LIKE`
+only for an absent/stale schema option; count queries suppress DB errors for a missing table. The activity
+`updated_option` hook uses `bd_activity_option_is_internal()` (all 167 `update_option('bd_*')` occurrences audited).
+`bd_newsletter_install()` is the installer/index hook and `bd_newsletter_table()` is a compatibility alias; the
+schema guard and stamp-after-both-tables behavior are unchanged.
+
+Scale checks: **P3-14 NOT TRIGGERED** — staging 44 / plain 5 published stories vs the 5,000 trigger; story filter
+EXPLAIN uses existing `meta_key`/`post_id` indexes; default desk search 9 queries (49.3 ms staging, 14.9 ms plain),
+filtered 1 query; `bd_manual_entitlements_expire()` 1 query (0.64 / 0.79 ms); retention `get_users` 3 queries
+(8.66 ms / 63 rows staging, 5.95 ms / 45 rows plain). **P3-15 NOT TRIGGERED** — fresh consenting article request
+83 queries on both stacks; one HTTP view adds 1 `bd_stats` view and 0 activity/audit rows; direct writes: stats 1
+query (0.88 / 1.77 ms), geo 1 query at `minimal` (heat 0; 2 queries at `full`, 1.70 ms), perf 0 queries, forced
+activity write is not on the view path; consent off = false / 0 queries; purges stay once a day; 90-day retention
+unchanged. No schema, index, buffering, Redis or external search change. Full numbers:
+`reports/perf-fix-03-06-scale-2026-12-15.txt`.
+
+Focused results: `live-ui.php` 66/0, `live-activity-plugin.php` 19/0, `tests/live-perf-db.php` 42/0,
+`live-upgrade.php` 36/0, `live-readers.php` 96/0 on both stacks; `live-newsletter.php` 50/0 staging;
+`live-acceptance.php` staging 77/3 (new fallback checks pass; 3 paywall failures come from another worker's
+uncommitted `first-click-free.php` change); `php -l` clean; 15 plain plugin files synced with matching md5.
+Full gate: `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install --report reports/check-all-perf-fix-03-06-2026-12-15.txt` -> exit 1, 181 passed / 3 failed checked items, 96 suites 1816 passed / 4 failed. Failures are outside these tasks: `live-acceptance.php` 77/3 (paywall checks from another worker's uncommitted `first-click-free.php` change) and `live-gifts.php` fatal (`bd_gift_create()` undefined because another worker deleted `includes/gifts.php`). All other suites, 24 zips and clean-room install/self-check pass.

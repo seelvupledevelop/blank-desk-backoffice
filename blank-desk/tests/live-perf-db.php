@@ -345,6 +345,24 @@ foreach (['bd_jobs' => 'jobs', 'bd_sched_items' => 'sched'] as $tbl => $label) {
     pdcheck('index-' . $label . '-status-id', $n >= 2, 'table=' . $wpdb->prefix . $tbl . ' columns=' . $n);
 }
 
+// 6. Memberships memo: all 8 standalone fallbacks memoize reads and table existence; editorial repeat is free.
+$fallbackDirs = ['ads', 'automation', 'compat', 'distribution', 'editorial', 'media', 'readers', 'seo'];
+$fallbackBad = [];
+foreach ($fallbackDirs as $d) {
+    $f = WP_PLUGIN_DIR . '/blank-desk-' . $d . '/includes/core-fallback.php';
+    $src = is_file($f) ? (string) file_get_contents($f) : '';
+    if (!str_contains($src, "\$GLOBALS['bd_memberships_memo']") || !str_contains($src, "\$GLOBALS['bd_memberships_table_ok']")) $fallbackBad[] = $d;
+}
+pdcheck('fallback-memberships-memo-all-8', count($fallbackBad) === 0, implode(',', $fallbackBad));
+if (function_exists('bd_memberships_invalidate')) bd_memberships_invalidate();
+$beforeQ = $wpdb->num_queries;
+$mRows1 = bd_memberships_for($admin);
+$firstQ = $wpdb->num_queries - $beforeQ;
+$beforeQ = $wpdb->num_queries;
+$mRows2 = bd_memberships_for($admin);
+$secondQ = $wpdb->num_queries - $beforeQ;
+pdcheck('memberships-memo-repeat-no-query', $mRows1 === $mRows2 && $firstQ >= 1 && $secondQ === 0, 'queries=' . $firstQ . '/' . $secondQ);
+
 WP_Session_Tokens::get_instance($admin)->destroy($tok);
 
 echo "\n" . $GLOBALS['pd_ok'] . ' passed, ' . $GLOBALS['pd_fail'] . " failed\n";

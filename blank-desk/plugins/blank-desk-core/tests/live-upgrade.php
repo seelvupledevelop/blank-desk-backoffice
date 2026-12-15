@@ -107,6 +107,10 @@ $nlOk=(string)get_option('bd_newsletter_schema','')===BD_NEWSLETTER_SCHEMA
     && (string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($nlTbl)))===$nlTbl
     && (string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($consentTbl)))===$consentTbl;
 uchk('newsletter schema guard installs and stamps',$nlOk);
+uchk('newsletter installer is named and hooked',function_exists('bd_newsletter_install')&&has_action('plugins_loaded','bd_newsletter_install')===7&&has_action('plugins_loaded','bd_newsletter_table')===false);
+delete_option('bd_newsletter_schema');
+bd_newsletter_install();
+uchk('newsletter installer name installs and stamps',(string)get_option('bd_newsletter_schema','')===BD_NEWSLETTER_SCHEMA);
 delete_option('bd_editorial_schema');
 bd_editorial_install();
 $edOk=(string)get_option('bd_editorial_schema','')===BD_EDITORIAL_SCHEMA;

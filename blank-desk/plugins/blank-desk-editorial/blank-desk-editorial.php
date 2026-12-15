@@ -158,20 +158,8 @@ function bd_save_editions(array $input,int $uid): array {
     return ['ok'=>true,'editions'=>array_values($clean)];
 }
 
-/** Newsroom queue rows the actor may review, newest first. */
-function bd_queue_rows(int $uid,string $status='pending_review',int $limit=100): array {
-    $rows=[]; $posts=get_posts(['post_type'=>'bd_story','post_status'=>$status,'posts_per_page'=>$limit,'orderby'=>'modified','order'=>'DESC']);
-    foreach($posts as $p){
-        $edition=(string)get_post_meta($p->ID,'bd_edition',true); $lang=(string)get_post_meta($p->ID,'bd_language',true); $section=(string)get_post_meta($p->ID,'bd_primary_section',true);
-        if(!bd_can($uid,$edition,'review',$lang,$section)) continue;
-        $note=get_post_meta($p->ID,'bd_review_note',true);
-        $rows[]=['id'=>$p->ID,'title'=>get_the_title($p->ID),'edition'=>$edition,'language'=>$lang,'section'=>$section,'status'=>get_post_status($p->ID),'revision'=>(int)get_post_meta($p->ID,'bd_revision',true),'updated'=>strtotime($p->post_modified)?:0,'url'=>bd_story_url($p->ID),'note'=>is_array($note)?$note:[],'rights'=>bd_story_media_rights($p->ID)];
-    }
-    return $rows;
-}
-
-/** Count queue rows for the actor from IDs and desk meta only, bounded to limit. */
-function bd_queue_count(int $uid,string $status='pending_review',int $limit=200): int {
+/** Queue rows for one real post status from IDs and desk meta, review rights checked. */
+function bd_queue_meta_rows(int $uid,string $status,int $limit=100): array {
     global $wpdb;
     $limit=max(1,min(201,$limit));
     $rows=$wpdb->get_results($wpdb->prepare(
@@ -185,11 +173,34 @@ function bd_queue_count(int $uid,string $status='pending_review',int $limit=200)
          GROUP BY p.ID ORDER BY modified DESC, p.ID DESC LIMIT %d",
         $status,$limit
     ),ARRAY_A)?:[];
-    $n=0;
+    $out=[];
     foreach($rows as $r){
-        if(bd_can($uid,(string)($r['edition']??''),'review',(string)($r['language']??''),(string)($r['section']??''))) $n++;
+        $edition=(string)($r['edition']??''); $lang=(string)($r['language']??''); $section=(string)($r['section']??'');
+        if(!bd_can($uid,$edition,'review',$lang,$section)) continue;
+        $out[]=['id'=>(int)$r['ID'],'edition'=>$edition,'language'=>$lang,'section'=>$section];
     }
-    return $n;
+    return $out;
+}
+
+/** Newsroom queue rows the actor may review, newest first. */
+function bd_queue_rows(int $uid,string $status='pending_review',int $limit=100): array {
+    $items=bd_queue_meta_rows($uid,$status,$limit);
+    $ids=array_column($items,'id');
+    if(!$ids) return [];
+    if(function_exists('_prime_post_caches')) _prime_post_caches($ids,true,true);
+    $rows=[];
+    foreach($items as $it){
+        $p=get_post($it['id']);
+        if(!$p || $p->post_type!=='bd_story' || (string)get_post_status($p)!==$status) continue;
+        $note=get_post_meta($p->ID,'bd_review_note',true);
+        $rows[]=['id'=>$p->ID,'title'=>get_the_title($p->ID),'edition'=>$it['edition'],'language'=>$it['language'],'section'=>$it['section'],'status'=>(string)get_post_status($p),'revision'=>(int)get_post_meta($p->ID,'bd_revision',true),'updated'=>strtotime($p->post_modified)?:0,'url'=>bd_story_url($p->ID),'note'=>is_array($note)?$note:[],'rights'=>bd_story_media_rights($p->ID)];
+    }
+    return $rows;
+}
+
+/** Count queue rows for the actor from IDs and desk meta only, bounded to limit. */
+function bd_queue_count(int $uid,string $status='pending_review',int $limit=200): int {
+    return count(bd_queue_meta_rows($uid,$status,$limit));
 }
 
 /** Media rights for a story, normalized. */
@@ -617,4 +628,20 @@ require_once __DIR__.'/includes/corrections-log.php';
 require_once __DIR__.'/includes/versioning.php';
 require_once __DIR__.'/includes/duplicate-detection.php';
 require_once __DIR__.'/includes/calendar.php';
+require_once __DIR__.'/includes/templates.php';
+require_once __DIR__.'/includes/autotag.php';
+require_once __DIR__.'/includes/plagiarism.php';
+require_once __DIR__.'/includes/flags.php';
+require_once __DIR__.'/includes/funnel.php';
+
+// Dark-launch defaults for new editorial features.
+add_action('init',function(){
+    $flags=get_option('bd_feature_flags',[]);
+    if(!is_array($flags)) $flags=[];
+    $defaults=['templates'=>['percent'=>0,'enabled'=>false],'autotag'=>['percent'=>0,'enabled'=>false],
+        'plagiarism'=>['percent'=>0,'enabled'=>false],'funnel'=>['percent'=>0,'enabled'=>false]];
+    $changed=false;
+    foreach($defaults as $k=>$v){ if(!isset($flags[$k])){ $flags[$k]=$v; $changed=true; } }
+    if($changed) update_option('bd_feature_flags',$flags);
+});
 require_once __DIR__.'/includes/crowdfunding.php';

@@ -1,0 +1,137 @@
+Performance fixes PERF-FIX-03..06 and scale checks PERF-SCALE-01/02 — 2026-12-15
+=============================================================================
+
+Environment: staging stack 127.0.0.1:8181 and plain stack 127.0.0.1:8199
+(WordPress 7.2, PHP 8.3, MariaDB 11). Query counts are $wpdb->num_queries deltas.
+Staging fixture: 44 published stories, 189 filter meta rows (bd_edition,
+bd_language, bd_primary_section, bd_story_group), 518 story postmeta, 856
+postmeta total, 456 subscribers, data_level minimal, retention 90 days.
+Plain fixture: 5 published stories, 31 filter meta rows, 77 story postmeta,
+283 postmeta total, 315 subscribers, data_level minimal, retention 90 days.
+
+PERF-FIX-03 (P4-18) — standalone fallback membership memo
+---------------------------------------------------------
+Before (standalone ads fallback, pre_option_active_plugins emptied, existing
+memberships table, 39 rows for user 1): two bd_memberships_for(1) calls ran
+2 + 2 = 4 queries (one SHOW TABLES LIKE and one SELECT per call).
+After: first call 2 queries (one SHOW TABLES LIKE + one SELECT), second call
+0 queries; same rows. Missing table path: first call 1 query (SHOW TABLES,
+false, memoized empty), second call 0 queries; before the old code ran one
+SHOW TABLES per call (2 for two calls).
+All 8 standalone fallbacks (ads, automation, compat, distribution, editorial,
+media, readers, seo) now memoize per user in $GLOBALS['bd_memberships_memo']
+and table existence in $GLOBALS['bd_memberships_table_ok'], and define a
+guarded bd_memberships_invalidate(). Active editorial/core behavior unchanged;
+editorial runtime check: first call 1 query, second call 0 queries.
+Live checks: tests/live-perf-db.php 42/0 both stacks (source check all 8 +
+repeat-call check); live-acceptance.php adds the same checks (pass).
+
+PERF-FIX-04 (P4-19) — admin count table existence
+-------------------------------------------------
+Staging, fresh transients and unset request memo:
+- bd_ui_user_counts() cold: 7 -> 5 queries; repeat cold: 6 -> 5; warm: 0 -> 0.
+- bd_ui_failed_deliveries_count() cold: 4 -> 3 queries; warm: 0 -> 0.
+- SHOW TABLES LIKE on cold/warm with current schema: 1 per helper -> 0.
+bd_ui_table_exists() trusts bd_newsletter_schema and bd_schema_version >= 6,
+memoizes true/false per request, and runs SHOW TABLES LIKE only for an absent or
+stale schema option. Stale option test ran exactly 1 SHOW TABLES; missing-table
+test returned false with 1 then 0 queries, and count queries suppress database
+errors so a missing table stays 0. 60-second transients and the P2-06 subscriber
+SQL are unchanged.
+Live checks: live-ui.php 66/0 both stacks (3 new checks).
+
+PERF-FIX-05 (P4-20) — activity internal option policy
+-----------------------------------------------------
+Staging bd_activity row deltas:
+- bd_statdesk_last_purge internal update: before +1 row, after +0 rows.
+- bd_retention real setting update: before +1 row, after +1 settings_saved row
+  (target bd_retention, context settings; value not stored).
+Audited all 167 update_option('bd_*') occurrences across plugins. The policy
+helper bd_activity_option_is_internal() ignores operational state, caches,
+seeds, schema/version stamps, purges, queues and legacy migrated maps while
+keeping real settings. bd_perf_ring and bd_perf_last stay excluded.
+Live checks: live-activity-plugin.php 19/0 both stacks (2 new checks).
+
+PERF-FIX-06 (P4-22) — newsletter installer name
+-----------------------------------------------
+bd_newsletter_install(bool $force=false) is the installer and is hooked on
+plugins_loaded priority 7. bd_newsletter_table() is a thin compatibility alias
+(not hooked); migrate.php and older callers keep working. The schema guard
+(bd_newsletter_schema === BD_NEWSLETTER_SCHEMA) and stamping only after both
+bd_newsletter and bd_consent exist are unchanged. live-upgrade.php 36/0 both
+stacks (2 new checks: hook/name and alias install); live-readers.php 96/0 both
+stacks; blank-desk-newsletter/tests/live-newsletter.php 50/0 staging.
+
+PERF-SCALE-01 (P3-14) — meta scan trigger measurement
+-----------------------------------------------------
+| Probe | Staging | Plain |
+|---|---|---|
+| Published stories | 44 | 5 |
+| Filter meta rows | 189 | 31 |
+| Story postmeta rows (all keys) | 518 | 77 |
+| wp_postmeta rows (all) | 856 | 283 |
+| bd_story_meta table / rows | exists / 0 | exists / 0 |
+| Subscribers | 456 | 315 |
+| bd_manual_entitlements_expire() | 1 query, 0.644 ms | 1 query, 0.789 ms |
+| retention get_users (bd_last_login < cutoff) | 3 queries, 8.659 ms, 63 rows | 3 queries, 5.954 ms, 45 rows |
+| REST /stories default search | 9 queries, 49.275 ms | 9 queries, 14.939 ms |
+| REST /stories edition+language+section | 1 query, 4.755 ms | 1 query, 5.114 ms |
+
+EXPLAIN (staging / plain):
+- Story filter with edition+language+section EXISTS: pm_edition uses meta_key
+  ref (52 rows staging) or ref|filter post_id|meta_key (3 rows plain);
+  pm_language and pm_primary_section use post_id ref with FirstMatch; no full
+  table scan. Keyword filter uses posts type_status_date range and pm_kw
+  meta_key ref; story_group lookup uses wp_postmeta meta_key ref (42/4 rows).
+- Retention get_users joins usermeta by meta_key ref (190 rows staging / 136
+  plain) with temporary group; expiry multi-meta uses meta_key ref plus
+  user_id on the active-status join. Plans are index-backed at this size.
+Trigger: 5,000 published stories or a measured slow query. Current fixture is
+44 / 5 stories and all probes are fast. Decision: NOT TRIGGERED. No schema,
+index or bd_story_meta migration change.
+
+PERF-SCALE-02 (P3-15) — write amplification trigger measurement
+---------------------------------------------------------------
+- Fresh anonymous consenting front article request (PHP front request through
+  wp-blog-header.php, shutdown query count): 83 queries on staging and plain.
+- One real HTTP article view with statistics consent: bd_stats row views
+  2 -> 3 (+1), sum +1; bd_activity and bd_audit deltas 0. Server-rendered HTML
+  does not call bd_statdesk_record(); the geo/heat hit is the separate consent
+  REST hit path.
+- Direct write paths: bd_stats_record() 1 query, 0.876 ms staging / 1.765 ms
+  plain; bd_statdesk_record() no consent false 0 queries; at fixture
+  data_level=minimal 1 query (1 bd_geo_stats upsert, heat skipped by policy)
+  0.841 ms staging / 1.075 ms plain; at data_level=full 2 queries (geo + heat
+  rows created) 1.701 ms staging; bd_perf_record() 0 queries on CLI/anonymous
+  fixture; forced bd_activity_record() 2 queries (1 row, not on view path;
+  anonymous view adds 0 rows).
+- Purge schedules: bd_stats_maybe_count() deletes old rows + stamps
+  bd_stats_last_purge once per day; bd_statdesk_record() deletes old geo and
+  heat rows + stamps bd_statdesk_last_purge once per day. Retention stays 90
+  days (bd_retention_days() default 90; BD_STATS_RETENTION_DAYS=90).
+Trigger: write pressure in docs/scale-up-plan.md or a measured slow write path.
+Steady state is 2 writes per consenting view on minimal (1 stats + 1 geo) or
+3 on full (adds heat), each under 2 ms; no slow path. Decision: NOT TRIGGERED.
+No buffering, Redis, multi-stack service or schema change.
+
+Focused tests and sync
+----------------------
+- php -l clean on all changed/synced PHP files.
+- live-ui.php 66/0; live-activity-plugin.php 19/0; tests/live-perf-db.php 42/0;
+  live-upgrade.php 36/0; live-readers.php 96/0 on staging and plain.
+- live-newsletter.php 50/0 on staging.
+- live-acceptance.php staging 77/3: the new fallback/memo checks pass. The 3
+  failures are paywall-anon-teaser, paywall-free-teaser and
+  paywall-wall-copy-shown from another worker's uncommitted
+  first-click-free.php change in blank-desk-readers.php, not part of these
+  tasks and not edited here.
+- Plain sync: 15 changed plugin source/test files copied to
+  wordpress-plain/wordpress/wp-content/plugins/ and md5 compared equal.
+- Full gate: sh scripts/check-all.sh --compose docker-compose.staging.yml --both
+  --install --report reports/check-all-perf-fix-03-06-2026-12-15.txt -> exit 1,
+  181 passed / 3 failed checked items, 96 suites 1816 passed / 4 failed. The
+  failures are outside these tasks: live-acceptance.php 77/3 (paywall checks from
+  another worker's uncommitted first-click-free.php change) and live-gifts.php
+  fatal (bd_gift_create() undefined because another worker deleted gifts.php).
+  All other suites, 24 zips/24 checksums, clean-room INSTALL_OK and
+  SELFCHECK pass=52 fail=0 passed.

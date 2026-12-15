@@ -108,18 +108,20 @@ check('editions-restore', 'bd_msg=saved' in url and wpcli('$e=get_option("bd_edi
 
 # --- prepared stories ---
 stamp = str(int(time.time()))
-def make_story(tag):
-    code = ("$id=wp_insert_post(['post_type'=>'bd_story','post_title'=>'Screen "+tag+" "+stamp+"','post_name'=>'screen-"+tag.lower()+"-"+stamp+"','post_status'=>'pending_review','post_content'=>'']);"
+def make_story(tag, status='pending_review'):
+    code = ("$id=wp_insert_post(['post_type'=>'bd_story','post_title'=>'Screen "+tag+" "+stamp+"','post_name'=>'screen-"+tag.lower()+"-"+stamp+"','post_status'=>'"+status+"','post_content'=>'']);"
             "update_post_meta($id,'bd_edition','rome');update_post_meta($id,'bd_language','it');update_post_meta($id,'bd_primary_section','economy');"
             "update_post_meta($id,'bd_blocks',[['type'=>'paragraph','text'=>'Body.']]);update_post_meta($id,'bd_revision',1);echo $id;")
     return int(wpcli(code) or 0)
 a, b, c, d = (make_story(x) for x in ('A', 'B', 'C', 'D'))
-check('stories-created', all(i > 0 for i in (a, b, c, d)), repr((a, b, c, d)))
+dr = make_story('DraftQueue', 'draft')
+check('stories-created', all(i > 0 for i in (a, b, c, d, dr)), repr((a, b, c, d, dr)))
 
 # --- queue ---
 st, html, _ = page('bd-queue')
 check('queue-page-200', st == 200 and 'Newsroom queue' in html, str(st))
 check('queue-lists-story', ('Screen A ' + stamp) in html and ('Screen B ' + stamp) in html)
+check('queue-hides-draft', ('Screen DraftQueue ' + stamp) not in html)
 qf = [f for f in forms(html) if field(f, 'action') == 'bd_queue_decide' and field(f, 'story') == str(a)]
 check('queue-form-present', len(qf) == 1)
 st, html, url = admin_post(qf[0], [('decision', 'request_changes'), ('note', 'Please fix the lead.')])
@@ -171,7 +173,7 @@ res = wpcli('global $wpdb; $r=$wpdb->get_row("SELECT payload FROM {$wpdb->prefix
 check('bulk-results-recorded', res == 'ok,ok', res)
 
 # --- cleanup: do not leave test stories, issue or bulk plan in the listings ---
-wpcli(f"foreach([{a},{b},{c},{d}] as $id) wp_delete_post($id,true);")
+wpcli(f"foreach([{a},{b},{c},{d},{dr}] as $id) wp_delete_post($id,true);")
 check('cleanup-stories-gone', wpcli(f"echo get_post({a})===null?'gone':'left';") == 'gone')
 if iid != '0':
     wpcli(f"global $wpdb; $wpdb->delete($wpdb->prefix.'bd_issues',['id'=>{iid}]);")
