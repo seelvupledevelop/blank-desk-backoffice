@@ -33,7 +33,7 @@
 
 `bash scripts/check-all.sh` on staging and on the plain stack, from the same tree content
 (plugin set hash `876d767c33e01cf0e62a8b2c7e6ffad4ab14e4883edbbb145c69900cb877c636`, unchanged during
-each run): exit 0, `PASS  suite totals — 39 suites, 1028 passed, 0 failed` on staging and on the plain stack
+each run): exit 0, `PASS  suite totals — 39 suites, 1027 passed on staging and 1028 on plain`; staging and on the plain stack
 per-suite names and counts, `plugin count — 18 reported, 18 declared`, `zips and checksums — 18 zips,
 18 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
 `reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`.

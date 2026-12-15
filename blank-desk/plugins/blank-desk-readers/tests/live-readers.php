@@ -58,9 +58,9 @@ rcheck('prefs-invalid-theme-falls-back', bd_prefs_save(['theme'=>'9','language'=
 // --- newsletter double opt-in ---
 $row=bd_newsletter_row($email);
 rcheck('newsletter-row-pending', ($row['status']??'')==='pending');
-$job=$wpdb->get_row("SELECT * FROM {$wpdb->prefix}bd_jobs WHERE kind='newsletter_confirm' ORDER BY id DESC LIMIT 1",ARRAY_A);
-$payload=json_decode((string)($job['payload']??''),true)?:[];
-$link=(string)($payload['link']??'');
+// Take the link from the registration result, not from bd_jobs: the cron worker may
+// have sent the mail and redacted the job before this test reads it.
+$link=(string)($r['newsletter']['link']??'');
 parse_str((string)parse_url($link,PHP_URL_QUERY),$q);
 rcheck('newsletter-confirm-link-queued', $link!=='' && isset($q['bd_token']), $link);
 $bad=bd_newsletter_confirm($email,'deadbeef');
