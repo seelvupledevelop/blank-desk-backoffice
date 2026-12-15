@@ -54,7 +54,7 @@ manual grants and a revenue report. They are listed as ideas in `docs/architectu
 
 ## Measured proof (staging 8181, 2026-12-14)
 
-`wp eval-file wp-content/plugins/blank-desk-readers/tests/live-membership.php` → **20 passed, 0 failed**.
+`wp eval-file wp-content/plugins/blank-desk-readers/tests/live-membership.php` → **23 passed, 0 failed**.
 
 | Case | Result |
 |---|---|

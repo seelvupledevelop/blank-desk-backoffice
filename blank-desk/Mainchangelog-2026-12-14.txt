@@ -3960,3 +3960,43 @@ SUPERSEDES
   * The 38-suite / 928-check figures in the 2026-12-15 01:20 entry, the 37/914 figures before them, and the
     16-plugin and 17-plugin figures earlier in this file.
 File: Mainchangelog-2026-12-14.txt
+================================================================================
+2026-12-15 03:10 — BD-705b: membership benchmark, one authority, privacy hardening
+================================================================================
+WHY
+  * The custom reader membership code needed a measured comparison with Paid Memberships Pro (PMPro), one
+    named owner of subscription state, and a check that the paywall holds across HTML, REST, feeds and caches.
+  * The review found real defects in newsletter unsubscribe, privacy-request proof, reset-link retention and
+    cacheability. They were fixed rather than only written down.
+
+CHANGED
+  * docs/architecture/16-membership-suite.md: current PMPro benchmark (free core, Stripe, levels, restriction,
+    orders, reports; Standard $49/month or $499/year; 30 free add-ons), custom feature inventory, authority
+    contract (bd_plan + bd_subscription_status user meta, bd_apply_entitlement() as the only writer),
+    integration ownership map, privacy/anonymity limits, per-plugin settings matrix and ranked additions.
+  * Newsletter unsubscribe now requires the hashed token from the email. Only the server-side one-click MAC
+    caller in campaign.php may skip it; a bare email no longer unsubscribes.
+  * Privacy export/erase requests now issue a random one-time token with a one-hour expiry. Only the hash is
+    stored; verification rejects missing, wrong and expired tokens.
+  * Automation redacts password-reset and newsletter-confirm payloads after a successful send, so bd_jobs no
+    longer retains bearer links.
+  * Story pages send DONOTCACHEPAGE and no-cache headers; bd_story_cache_policy() records the vary-by-access
+    rule. The story type has show_in_rest=false, so there is no public story content REST route.
+  * A blank display name now defaults to Reader, not the email address.
+  * Tests: live-membership.php 23/0 (HTML, feed, REST, cache, state, canceled plan), live-readers.php 64/0
+    (token-gated unsubscribe, one-time privacy token, reset-link redaction, display name), live-acceptance.php
+    78/0. Full gate: 39 suites, 1028 passed, 0 failed on staging and on the plain stack; 18 zips OK;
+    clean-room INSTALL_OK; selfcheck 42/0.
+  * Docs reconciled: architecture README index, 03 data model, 08 billing/privacy, 14 accounts/GDPR,
+    membership-wall.md, acceptance counts, release report, operator runbook, upgrade path and .agents files.
+  * Release and sale zips rebuilt after the code change: 18 dist zips and 15 sale zips.
+
+DECISION
+  * PMPro is not installed next to the custom wall. It would create a second owner for plan, orders,
+    restriction and webhook state. Keep blank-desk-readers as the single authority and adopt PMPro ideas
+    selectively (manual grants, receipts/orders, per-story teaser, category rules, revenue report).
+
+LIMIT
+  * No browser run of the changed screens. No push, deploy, tag or production change. Payment and email
+    remain in test mode. The legal review of the data map is still open.
+

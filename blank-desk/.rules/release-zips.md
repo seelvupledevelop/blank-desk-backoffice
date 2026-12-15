@@ -13,7 +13,7 @@ Decision DEC-001, 2026-12-14. This rule ends the flip between two chats.
 
 - A release zip ships what a site runs. Tests are not site code.
 - Every check runs from the repo tree. Both stacks mount the repo at `wp-content/plugins/<plugin>/`.
-- The installer and the doctor run from the code-only zips, and this was proven: both stacks 1,019 passed, 0 failed, with code-only zips.
+- The installer and the doctor run from the code-only zips, and this was proven: both stacks 1,028 passed, 0 failed, with code-only zips.
 
 ## The script
 
