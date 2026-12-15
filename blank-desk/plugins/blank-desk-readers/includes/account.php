@@ -22,6 +22,9 @@ function bd_account_messages(): array {
         'no_consent'=>'Please accept the account terms.',
         'bad_login'=>'Email or password is not correct.',
         'prefs_saved'=>'Your preferences are saved in this browser.',
+        'saved_added'=>'Article saved to your list.',
+        'saved_removed'=>'Article removed from your saved list.',
+        'saved_bad'=>'That article could not be saved.',
         'newsletter_pending'=>'Check your inbox to confirm the newsletter. The link is queued for sending.',
         'newsletter_already'=>'You are already on the newsletter list.',
         'newsletter_suppressed'=>'This address is unsubscribed. Use the newsletter form to opt in again.',
@@ -107,6 +110,10 @@ function bd_account_lost_form(): string {
     $h.='<p><button type="submit">'.esc_html('Send reset link').'</button></p></form>';
     return $h;
 }
+function bd_mix_options(string $current): string {
+    $names=['balanced'=>'Balanced (local and Global)','local'=>'Local desk first','global'=>'Global first'];
+    $out=''; foreach($names as $value=>$name){ $out.='<option value="'.esc_attr($value).'"'.selected($current,$value,false).'>'.esc_html($name).'</option>'; } return $out;
+}
 function bd_theme_options(string $current): string {
     $out=''; foreach(Prefs::THEMES as $value=>$name){ $out.='<option value="'.esc_attr($value).'"'.selected($current,$value,false).'>'.esc_html(ucfirst($name)).'</option>'; } return $out;
 }
@@ -134,8 +141,20 @@ function bd_account_dashboard_html(): string {
     $h.='<p><label>'.esc_html('Theme').'<br><select name="bd_theme">'.bd_theme_options($prefs['theme']).'</select></label></p>';
     $h.='<p><label>'.esc_html('Language').'<br><select name="bd_language">'.bd_language_options($prefs['language']).'</select></label></p>';
     $h.='<p><label>'.esc_html('Home edition').'<br><input type="text" name="bd_edition" value="'.esc_attr($prefs['edition']).'" placeholder="rome"></label></p>';
+    $h.='<p><label>'.esc_html('Local to Global news mix').'<br><select name="bd_mix">'.bd_mix_options($prefs['mix']).'</select></label></p>';
     $h.='<p><button type="submit">'.esc_html('Save preferences').'</button></p></form>';
     $h.='<p class="bd-prefs-note" data-bd-prefs="'.esc_attr($prefs['theme'].'|'.$prefs['language']).'">'.esc_html('Saved in this browser: theme '.Prefs::themeName($prefs['theme']).($prefs['language']!==''?', language '.$prefs['language']:'')).'</p>';
+    $h.='<h2>'.esc_html('Saved articles').'</h2>';
+    $saved=function_exists('bd_saved_list')?bd_saved_list($uid):[];
+    if(!$saved) $h.='<p>'.esc_html('No saved articles yet.').'</p>';
+    else {
+        $h.='<ul class="bd-saved">';
+        foreach($saved as $row){
+            $h.='<li><a href="'.esc_url((string)$row['url']).'">'.esc_html((string)$row['title']).'</a>';
+            $h.=' <form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline"><input type="hidden" name="action" value="bd_saved"><input type="hidden" name="story_id" value="'.(int)$row['id'].'">'.wp_nonce_field('bd_saved','_wpnonce',true,false).'<button type="submit">'.esc_html('Remove').'</button></form></li>';
+        }
+        $h.='</ul>';
+    }
 
     $h.='<h2>'.esc_html('Newsletter').'</h2>';
     $h.='<p class="bd-newsletter-status" data-bd-newsletter="'.esc_attr($nl).'">'.esc_html('Status: '.$nl).'</p>';

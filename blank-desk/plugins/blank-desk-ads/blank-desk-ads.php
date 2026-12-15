@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+require_once __DIR__.'/includes/core-fallback.php';
 use EclecticEdition\BlankDesk\Ads;
 function bd_ad_for(array $ctx,bool $consent): ?array { return Ads::select(get_option('bd_ad_campaigns',[]),$ctx,$consent); }
 
@@ -57,6 +57,9 @@ function bd_ad_install(): void {
  house TINYINT(1) NOT NULL DEFAULT 0,
  active TINYINT(1) NOT NULL DEFAULT 0,
  weight INT NOT NULL DEFAULT 0,
+ approval VARCHAR(16) NOT NULL DEFAULT 'pending',
+ approved_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ approved_at DATETIME NULL,
  start_at DATETIME NULL,
  end_at DATETIME NULL,
  created_at DATETIME NOT NULL DEFAULT '1970-01-01 00:00:00',
@@ -64,11 +67,13 @@ function bd_ad_install(): void {
  KEY pick (slot,edition,language,active),
  KEY window_end (end_at)
 ) $c;");
-    update_option('bd_ads_schema','1',false);
+    // Legacy house ads stay approved; third-party rows need a fresh operator approval.
+    $wpdb->query("UPDATE {$wpdb->prefix}bd_ad_placements SET approval='approved' WHERE house=1 AND approval='pending'");
+    update_option('bd_ads_schema','2',false);
 }
 register_activation_hook(__FILE__,function(){ bd_ad_install(); if(function_exists('flush_rewrite_rules')) flush_rewrite_rules(false); });
 // Existing installs: create the table once, without a reactivation.
-add_action('plugins_loaded',function(){ if(get_option('bd_ads_schema')!=='1') bd_ad_install(); });
+add_action('plugins_loaded',function(){ if(get_option('bd_ads_schema')!=='2') bd_ad_install(); });
 
 /** Rows for the admin screen, newest first. Prepared, bounded. */
 function bd_ad_placements_all(int $limit=100): array {
@@ -95,6 +100,7 @@ function bd_ad_placement_for(string $slot,array $ctx=[]): ?array {
          ORDER BY weight DESC, id ASC LIMIT 10",$slot,$now,$now),ARRAY_A)?:[];
     $pick=null;
     foreach($rows as $r){
+        if(($r['approval']??'pending')!=='approved') continue;
         if(($r['edition']??'')!==''&&($ctx['edition']??'')!==''&&$r['edition']!==$ctx['edition']) continue;
         if(($r['language']??'')!==''&&($ctx['language']??'')!==''&&$r['language']!==$ctx['language']) continue;
         $pick=$r; break;
@@ -103,10 +109,13 @@ function bd_ad_placement_for(string $slot,array $ctx=[]): ?array {
     return $pick;
 }
 
-/** Save one placement. manage_options only. Returns ok or error. */
-function bd_ad_placement_save(int $uid,array $in): array {
+/** Shared placement validation and write. Operator saves need manage_options; proposals need the automation ads scope. */
+function bd_ad_placement_upsert(int $uid,array $in,bool $proposal=false): array {
     global $wpdb;
-    if(!current_user_can('manage_options')) return ['error'=>'denied'];
+    if($proposal){
+        $allowed=function_exists('bd_automation_authorize')?bd_automation_authorize($uid,'ads:propose'):current_user_can('manage_options');
+        if(!$allowed) return ['error'=>'denied'];
+    } else if(!current_user_can('manage_options')) return ['error'=>'denied'];
     $slot=(string)($in['slot']??'');
     $reg=bd_ad_slot_registry();
     if(!isset($reg[$slot])) return ['error'=>'bad_slot'];
@@ -116,6 +125,7 @@ function bd_ad_placement_save(int $uid,array $in): array {
     $network=(string)($in['network']??'adsense');
     if(!in_array($network,['adsense','house'],true)) return ['error'=>'bad_network'];
     $house=(!empty($in['house'])||$network==='house')?1:0;
+    if($proposal) $house=0;
     $edition=trim((string)($in['edition']??''));
     if($edition!==''&&function_exists('bd_editions_opt')){
         $found=false; foreach((array)bd_editions_opt() as $e){ if((string)($e['code']??'')===$edition){ $found=true; break; } }
@@ -133,8 +143,11 @@ function bd_ad_placement_save(int $uid,array $in): array {
     $start=$parse($in['start_at']??'');
     $end=$parse($in['end_at']??'');
     if($start!==null&&$end!==null&&$end<$start) return ['error'=>'bad_window'];
+    // House ads are first-party and approved on save. Third-party creatives always start pending.
+    $approval=$house?'approved':'pending';
     $row=['edition'=>$edition,'language'=>$language,'slot'=>$slot,'size'=>$size,'campaign'=>$campaign,
         'network'=>$network,'unit'=>$unit,'house'=>$house,'active'=>!empty($in['active'])?1:0,'weight'=>$weight,
+        'approval'=>$approval,'approved_by'=>$house?$uid:0,'approved_at'=>$house?current_time('mysql'):null,
         'start_at'=>$start,'end_at'=>$end];
     $id=(int)($in['id']??0);
     if($id>0){
@@ -142,15 +155,43 @@ function bd_ad_placement_save(int $uid,array $in): array {
         if($exists<1) return ['error'=>'not_found'];
         $row['id']=$id;
         $wpdb->update("{$wpdb->prefix}bd_ad_placements",$row,['id'=>$id]);
-        if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$id,'save','ok');
-        return ['ok'=>true,'id'=>$id];
+        if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$id,$proposal?'propose':'save','ok');
+        return ['ok'=>true,'id'=>$id,'approval'=>$approval,'house'=>$house];
     }
     $row['created_at']=current_time('mysql');
     $ok=$wpdb->insert("{$wpdb->prefix}bd_ad_placements",$row);
     if($ok===false) return ['error'=>'insert_failed'];
     $new=(int)$wpdb->insert_id;
-    if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$new,'save','ok');
-    return ['ok'=>true,'id'=>$new];
+    if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$new,$proposal?'propose':'save','ok');
+    return ['ok'=>true,'id'=>$new,'approval'=>$approval,'house'=>$house];
+}
+/** Operator save. Third-party rows stay pending until a second operator decision (or the same operator later approves). */
+function bd_ad_placement_save(int $uid,array $in): array { return bd_ad_placement_upsert($uid,$in,false); }
+/** Hermes/Cowboy proposal: creates a third-party placement in pending approval state. */
+function bd_ad_placement_propose(int $uid,array $in): array {
+    $in['house']=0; $in['network']='adsense';
+    return bd_ad_placement_upsert($uid,$in,true);
+}
+/** Operator approval of a placement creative. manage_options only. */
+function bd_ad_placement_approve(int $id,int $uid): array {
+    global $wpdb;
+    if(!current_user_can('manage_options')) return ['error'=>'denied'];
+    $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_ad_placements WHERE id=%d",$id),ARRAY_A);
+    if(!$row) return ['error'=>'not_found'];
+    if(($row['approval']??'')==='rejected') return ['error'=>'rejected_cannot_approve'];
+    $wpdb->update("{$wpdb->prefix}bd_ad_placements",['approval'=>'approved','approved_by'=>$uid,'approved_at'=>current_time('mysql')],['id'=>$id]);
+    if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$id,'approve','ok');
+    return ['ok'=>true,'id'=>$id,'approval'=>'approved'];
+}
+/** Operator rejection of a placement creative. manage_options only. */
+function bd_ad_placement_reject(int $id,int $uid): array {
+    global $wpdb;
+    if(!current_user_can('manage_options')) return ['error'=>'denied'];
+    $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_ad_placements WHERE id=%d",$id),ARRAY_A);
+    if(!$row) return ['error'=>'not_found'];
+    $wpdb->update("{$wpdb->prefix}bd_ad_placements",['approval'=>'rejected','approved_by'=>$uid,'approved_at'=>current_time('mysql')],['id'=>$id]);
+    if(function_exists('bd_audit')) bd_audit($uid,'adplacement:'.$id,'reject','ok');
+    return ['ok'=>true,'id'=>$id,'approval'=>'rejected'];
 }
 
 /** Remove one placement. manage_options only. */
@@ -167,6 +208,7 @@ function bd_ad_placement_delete(int $id): array {
 function bd_ad_placement_html(array $row,array $ctx=[]): string {
     $slot=(string)($row['slot']??'');
     if($slot===''||!isset(bd_ad_slot_registry()[$slot])) return '';
+    if(($row['approval']??'pending')!=='approved') return '';
     if(!empty($row['house'])){
         $label=trim((string)($row['campaign']??''));
         if($label==='') $label='House advertisement';

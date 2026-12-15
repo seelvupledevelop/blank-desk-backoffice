@@ -29,5 +29,5 @@ Rules:
 - `admin.php?page=bd-queue` Newsroom queue.
 - `admin.php?page=bd-issues` Issue register.
 - `admin.php?page=bd-bulk` Bulk preview and run.
-- `admin.php?page=bd-readers`, `bd-newsletter`, `bd-retention`, `bd-health` Reader and health screens.
+- `admin.php?page=bd-readers`, `bd-readers-newsletter`, `bd-retention`, `bd-health` Reader and health screens.
 All form posts go to `admin-post.php` with a nonce and call the shared desk service functions.

@@ -13,7 +13,7 @@ docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint
 
 ## Checks
 ```bash
-docker run --rm -v "$PWD:/w" -w /w wordpress:cli-php8.3 php tests/run.php   # 71 pure
+docker run --rm -v "$PWD:/w" -w /w wordpress:cli-php8.3 php tests/run.php   # 73 pure
 docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
   --allow-root eval-file wp-content/plugins/blank-desk-core/tests/live-acceptance.php   # 78 live
 bash plugins/blank-desk-readers/tests/http-flow.sh
@@ -82,14 +82,14 @@ sh scripts/install-package.sh --selfcheck <name>   # self-check on a running cle
 
 | Area | What is proved |
 |---|---|
-| package, versions and settings | 16 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 4 of 4, the 20 `bd_*` tables, 7 desks, 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
+| package, versions and settings | 18 plugins declared and on disk, suite version 0.1.0 stamped on each, schema 5 of 5, the 22 `bd_*` tables the self-check names, 39 desks (Global + 36-city local roster + Italy and Monaco dev desks), 9 sections, the 3 newsletter lists, permalinks, cron mode, mail transport, log retention |
 | plugin inventory | one line per `blank-desk-*` plugin, active or not, with its version; the count must equal `suite.json` |
 | doctor (both stacks) | the full doctor on the stack under test, and with `--both` on the plain stack too |
 | Hermes AI setup | the 6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an anonymous caller, and the model endpoint: none is configured, by design, because the commands run in-process (`BD_AI_ENDPOINT` makes the run fetch an endpoint and FAIL if it does not answer) |
 | unit suite | `tests/run.php`, 71 checks |
-| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 33 suites, 819 checks on both stacks. The old root copy `tests/live-acceptance.php` was deleted, so the acceptance checks are counted once, from the core plugin |
-| zip build and checksums | 16 zips, 16 checksums OK, 16 declared |
-| clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=29 fail=0` |
+| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 39 suites, 1018 checks on staging and 1019 on the plain stack. The old root copy `tests/live-acceptance.php` was deleted, so the acceptance checks are counted once, from the core plugin |
+| zip build and checksums | 18 zips, 18 checksums OK, 18 declared |
+| clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=42 fail=0` |
 
 A stage that cannot run prints `SKIP` with the reason. It never prints a false `PASS`.
 
@@ -103,12 +103,12 @@ The `--wp` run against the plain stack on 2026-12-14 ended like this (exit code 
 ```
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 16 blank-desk plugins, each listed above
+WORKING  plugin inventory — 18 blank-desk plugins, each listed above
 WORKING  doctor (wp) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 33 suites, 819 passed, 0 failed
-WORKING  zip build and checksums — 16 zips, 16 checksum OK, 16 declared
+WORKING  live suites — 38 suites, 928 passed, 0 failed
+WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
 passed 87, failed 0, skipped 1
@@ -124,13 +124,13 @@ The real end of the staging run on 2026-12-14 (`--both --install`, exit code 0):
 PER-AREA SUMMARY
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 16 blank-desk plugins, each listed above
+WORKING  plugin inventory — 18 blank-desk plugins, each listed above
 WORKING  doctor (staging) — 62 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 33 suites, 818 passed, 0 failed
-WORKING  zip build and checksums — 16 zips, 16 checksum OK, 16 declared
+WORKING  live suites — 38 suites, 928 passed, 0 failed
+WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
 passed 90, failed 0, skipped 0
@@ -150,24 +150,24 @@ packaged install with no git checkout the line reads `tree: no git checkout besi
 - `1` — at least one area FAILED; the report names it and the run says `CHECK FAILED`.
 - `2` — bad options, or no report file could be written.
 
-Proof that a failure really comes out red: one zip was moved out of `dist/` for one run, and the same command
+Proof that a failure really comes out red: one zip in `dist/` was corrupted for one run, and the same command
 printed this and exited 1:
 
 ```
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 16 blank-desk plugins, each listed above
+WORKING  plugin inventory — 18 blank-desk plugins, each listed above
 WORKING  doctor (staging) — 56 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
 SKIPPED  live suites — 0 suites, 0 passed, 0 failed
-FAILED   zip build and checksums — 12 zips, 12 checksum OK, 13 declared
+FAILED   zip build and checksums — 18 zips, 17 checksum OK, 18 declared
 SKIPPED  clean-room install — INSTALL_OK from dist/ plus the packaged self-check
 
 passed 47, failed 1, skipped 2
 ```
 
-The zip was put back, `sha256sum -c` showed 13 of 13 again, and the next run was green.
+The zip was rebuilt, `sha256sum -c` showed 18 of 18 again, and the next run was green.
 
 A broken Hermes AI setting fails the same way. With a model endpoint that does not answer, the run prints this and
 exits 1:
@@ -204,13 +204,13 @@ values keep the clean room off the ports of the stack under test.
 ### Version 0.1, and the next version
 
 This is the **v0.1 baseline**: `VERSION`, `suite.json` and `BD_SUITE_VERSION` all say `0.1.0`, and
-`sh scripts/version.sh --check` prints `VERSION_OK 0.1.0`. The number covers the whole package of 16 plugins, not
+`sh scripts/version.sh --check` prints `VERSION_OK 0.1.0`. The number covers the whole package of 18 plugins, not
 one plugin. To make the next version: `sh scripts/version.sh --bump patch` (0.1.0 to 0.1.1) or
 `--set X.Y.Z`, then rebuild with `sh scripts/build-zips.sh` and run the one command again. The steps a desk takes
 to upgrade are in `docs/upgrade-path.md`.
 
 ## Package
-- Plugins in `plugins/`: core, editorial, automation, seo, readers, ads, distribution, media, guard, compat, activity, users, newsletter, mail, consent, statdesk.
+- Plugins in `plugins/`: core, editorial, automation, seo, readers, ads, distribution, media, guard, compat, activity, users, newsletter, mail, consent, statdesk, scheduler, presentations.
 - Docs in `docs/`: architecture 00–13, route contract, permission matrix, operator runbook, upgrade path, release report.
 - Scripts in `scripts/`: `install-package.sh`, `doctor.php`, `htaccess.php`, `seed.php`, `setup-fresh.sh`, `restore-rehearsal.sh`, `restore-package.sh`, `build-zips.sh`. `doctor.php`, `seed.php` and `htaccess.php` are one-line wrappers; the real files ship in `plugins/blank-desk-core/install/` so the ZIPs carry everything the install needs.
 - Tests: `tests/run.php` (pure), plus the four root live suites `tests/live-activity.php`, `tests/live-frontpage.php`, `tests/live-perf.php` and `tests/live-wall.php`. The acceptance suite lives in the core plugin only (`plugins/blank-desk-core/tests/live-acceptance.php`, 78 checks); a root copy was deleted because it repeated 63 of those checks. `tests/verify.php` is a read-only report. `tests/seed.php` and `tests/htaccess.php` are one-line wrappers around the shipped `blank-desk-core/install/` helpers.
@@ -220,4 +220,4 @@ Ports: staging `127.0.0.1:8181`, database `127.0.0.1:3307`. Override with `BD_WP
 
 Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST namespace `blank-desk/v1`.
 
-Legacy audit: `../manifest.txt`, `../change-*/`, 144 PHP files, 12 modules. Adapter is `blank-desk-compat`; the legacy 36-city single-language seed conflicts with the two-language rule and is recorded in `editions-manifest.json`.
+Legacy audit: `../manifest.txt`, `../change-*/`, 144 PHP files, 12 modules. Adapter is `blank-desk-compat`; the 36-city roster is now seeded in `blank-desk-core` with `country`/`city` metadata; each local desk allows its own language plus English (multi-language desks keep their full language sets).

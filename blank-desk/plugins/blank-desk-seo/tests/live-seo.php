@@ -113,6 +113,31 @@ $robots=apply_filters('wp_robots',[]);
 seo_restore();
 scheck('robots-published-indexable', !isset($robots['noindex']), json_encode($robots));
 
+// 10. Social preview metadata and paywall markup follow bd_paywall_status.
+$seoMeta=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Seo Social Paid','post_name'=>'seo-social-paid','post_status'=>'publish','post_content'=>'']);
+$made[]=$seoMeta;
+update_post_meta($seoMeta,'bd_edition','global'); update_post_meta($seoMeta,'bd_language','en');
+update_post_meta($seoMeta,'bd_primary_section','economy'); update_post_meta($seoMeta,'bd_lead','Social lead text');
+update_post_meta($seoMeta,'bd_paywall_status','paid'); update_post_meta($seoMeta,'bd_social_image','https://example.invalid/social.jpg');
+seo_query($seoMeta); $html=seo_head(); seo_restore();
+preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s',$html,$m2);
+$sch2=isset($m2[1][0])?json_decode($m2[1][0],true):null;
+scheck('head-social-preview', str_contains($html,'property="og:description" content="Social lead text"')
+    && str_contains($html,'property="og:site_name"')
+    && str_contains($html,'property="og:image" content="https://example.invalid/social.jpg"')
+    && str_contains($html,'name="twitter:card" content="summary_large_image"')
+    && str_contains($html,'name="twitter:description" content="Social lead text"'), $html);
+scheck('head-paywall-restricted', str_contains($html,'name="bd-paywall" content="restricted"')
+    && ($sch2['isAccessibleForFree']??null)===false
+    && ($sch2['hasPart'][0]['cssSelector']??'')==='.bd-paywall'
+    && ($sch2['hasPart'][0]['isAccessibleForFree']??null)===false, json_encode($sch2));
+update_post_meta($seoMeta,'bd_paywall_status','open');
+seo_query($seoMeta); $html=seo_head(); seo_restore();
+preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s',$html,$m3);
+$sch3=isset($m3[1][0])?json_decode($m3[1][0],true):null;
+scheck('head-paywall-open', str_contains($html,'name="bd-paywall" content="open"')
+    && ($sch3['isAccessibleForFree']??null)===true && !isset($sch3['hasPart']), json_encode($sch3));
+
 // Clean up what this test made.
 foreach($made as $id) if($id>0) wp_delete_post($id,true);
 

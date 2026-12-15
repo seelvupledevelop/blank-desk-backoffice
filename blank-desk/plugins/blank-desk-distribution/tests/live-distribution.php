@@ -14,6 +14,8 @@ function dcheck(string $name,bool $pass,string $detail=''): void {
     else { $GLOBALS['d_fail']++; echo "FAIL $name $detail\n"; }
 }
 bd_seed();
+$adminId=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($adminId);
 $jobs=$wpdb->prefix.'bd_jobs';
 $published=bd_find_story('test-article');
 $draft=bd_find_story('rome-private-draft');
@@ -49,16 +51,27 @@ $out=bd_queue_social($draft,'x');
 $after=(int)$wpdb->get_var("SELECT COUNT(*) FROM $jobs");
 dcheck('social-refuses-draft', ($out['error']??'')==='not_published' && $after===$before, json_encode($out).' jobs='.$before.'/'.$after);
 
-// 5. A published story queues one job with the canonical URL and no live send.
+// 5. A published story queues one pending job with the canonical URL; an operator approves it before the worker sees it.
 $out=bd_queue_social($published,'x');
 $madeJobs[]=(int)($out['job_id']??0);
-dcheck('social-queues-published', (int)($out['job_id']??0)>0 && ($out['status']??'')==='queued' && ($out['live_send']??true)===false, json_encode($out));
+dcheck('social-queues-pending', (int)($out['job_id']??0)>0 && ($out['status']??'')==='pending_approval' && ($out['live_send']??true)===false, json_encode($out));
 dcheck('social-target-canonical', ($out['url']??'')===$url);
 $srow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobs WHERE id=%d",(int)($out['job_id']??0)),ARRAY_A)?:[];
 $sp=json_decode((string)($srow['payload']??''),true)?:[];
 dcheck('social-job-payload', ($srow['kind']??'')==='social_post' && ($srow['target']??'')===$url
-    && (int)($sp['story_id']??0)===$published && ($srow['status']??'')==='queued', json_encode($srow));
+    && (int)($sp['story_id']??0)===$published && ($srow['status']??'')==='pending_approval', json_encode($srow));
 dcheck('social-never-sent', ($srow['status']??'')!=='sent' && ($srow['external_id']??'x')==='');
+wp_set_current_user(0);
+dcheck('social-approve-needs-operator', (bd_social_approve((int)$out['job_id'],0)['error']??'')==='denied');
+wp_set_current_user($adminId);
+$appr=bd_social_approve((int)$out['job_id'],$adminId);
+$arow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobs WHERE id=%d",(int)$out['job_id']),ARRAY_A)?:[];
+$ap=json_decode((string)($arow['payload']??''),true)?:[];
+dcheck('social-approve-queues', ($appr['ok']??false)===true && ($arow['status']??'')==='queued' && ($ap['approval']['decision']??'')==='approved');
+dcheck('social-approved-final-url', ($arow['target']??'')===bd_story_url($published));
+$reject=bd_queue_social($published,'facebook'); $madeJobs[]=(int)($reject['job_id']??0);
+$rr=bd_social_reject((int)$reject['job_id'],$adminId);
+dcheck('social-reject-stays-out', ($rr['ok']??false)===true && (string)$wpdb->get_var($wpdb->prepare("SELECT status FROM $jobs WHERE id=%d",(int)$reject['job_id']))==='rejected');
 
 // 6. The newsletter queue writes one job for the edition and language.
 $nid=bd_queue_newsletter('rome','it',[$published]);
@@ -67,6 +80,20 @@ $nrow=$nid?$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobs WHERE id=%d",$nid)
 $np=json_decode((string)($nrow['payload']??''),true)?:[];
 dcheck('newsletter-queues', $nid>0 && ($nrow['kind']??'')==='newsletter' && ($nrow['target']??'')==='rome:it' && ($nrow['status']??'')==='queued', json_encode($nrow));
 dcheck('newsletter-payload', ($np['edition']??'')==='rome' && ($np['language']??'')==='it' && ($np['stories']??[])===[$published]);
+
+// 7. Edition newsletter signup needs explicit consent and stores the edition/language.
+delete_option('bd_newsletter_subscribers');
+$no=bd_newsletter_signup('reader@example.invalid','rome','it',false);
+dcheck('newsletter-consent-required', ($no['error']??'')==='consent_required');
+$yes=bd_newsletter_signup('reader@example.invalid','rome','it',true);
+dcheck('newsletter-signup-stores-edition', ($yes['ok']??false)===true && ($yes['edition']??'')==='rome' && ($yes['language']??'')==='it' && ($yes['duplicate']??true)===false, json_encode($yes));
+$dup=bd_newsletter_signup('reader@example.invalid','rome','it',true);
+dcheck('newsletter-signup-idempotent', ($dup['ok']??false)===true && ($dup['duplicate']??false)===true);
+$subs=get_option('bd_newsletter_subscribers',[]);
+dcheck('newsletter-subscriber-saved', is_array($subs)&&isset($subs['reader@example.invalid'])&&($subs['reader@example.invalid']['status']??'')==='subscribed');
+dcheck('newsletter-bad-desk', (bd_newsletter_signup('reader2@example.invalid','no-such-desk','it',true)['error']??'')==='no_desk');
+dcheck('newsletter-shortcode', shortcode_exists('bd_newsletter_signup') && str_contains(do_shortcode('[bd_newsletter_signup edition="rome" language="it"]'),'name="consent"'));
+delete_option('bd_newsletter_subscribers');
 
 // 7. The suppression list is copied into the payload, so a worker can skip it.
 $old=get_option('bd_newsletter_suppression',null);

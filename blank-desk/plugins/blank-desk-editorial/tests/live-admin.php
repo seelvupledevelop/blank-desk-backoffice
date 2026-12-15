@@ -262,8 +262,54 @@ acheck('autosave-text-mentions-match', $mentionsAutosave===$autosaveOn);
 // The function agrees with post_type_supports on its own.
 acheck('autosave-text-self-consistent', bd_story_save_notice_matches(bd_story_save_notice_text(),post_type_supports('bd_story','autosave')));
 
+// ---------- assignments and the full decision chain ----------
+$newWriterId=(int)wp_insert_user(['user_login'=>'wf.writer.'.$suffix,'user_email'=>'wf.'.$suffix.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber','display_name'=>'Workflow Writer']);
+$am=bd_assign_membership($newWriterId,'rome','writer',['it'],['economy'],(int)$adminId);
+acheck('assign-membership-works',($am['ok']??false)===true&&($am['role']??'')==='writer',json_encode($am));
+acheck('assign-membership-bad-language',(bd_assign_membership($newWriterId,'rome','writer',['zz'],['economy'],(int)$adminId)['error']??'')==='bad_language.zz');
+acheck('assign-membership-cross-desk-denied',(bd_assign_membership($newWriterId,'rome','writer',['it'],['economy'],(int)$brussels->ID)['error']??'')==='denied');
+$wfId=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Workflow Story '.$suffix,'post_name'=>'workflow-story-'.$suffix,'post_status'=>'pending_review','post_content'=>'']);
+update_post_meta($wfId,'bd_edition','rome'); update_post_meta($wfId,'bd_language','it'); update_post_meta($wfId,'bd_primary_section','economy');
+update_post_meta($wfId,'bd_blocks',[['type'=>'paragraph','text'=>'Workflow body.']]); update_post_meta($wfId,'bd_revision',1);
+$asg=bd_assign_story_writer($wfId,$newWriterId,(int)$romeChief->ID);
+acheck('assign-story-writer-works',($asg['ok']??false)===true&&bd_assigned_writer($wfId)===$newWriterId,json_encode($asg));
+acheck('assign-story-writer-not-eligible',(bd_assign_story_writer($wfId,(int)$brussels->ID,(int)$romeChief->ID)['error']??'')==='not_eligible');
+$ret=bd_return_story($wfId,(int)$romeChief->ID,'Sharpen the lead.');
+acheck('workflow-return-works',($ret['ok']??false)===true&&get_post_status($wfId)==='changes_requested',json_encode($ret));
+$sub=bd_submit_for_review($wfId,$newWriterId);
+acheck('workflow-resubmit',($sub['ok']??false)===true&&get_post_status($wfId)==='pending_review',json_encode($sub));
+$ap2=bd_queue_decision($wfId,(int)$romeChief->ID,'approve');
+acheck('workflow-approve',($ap2['ok']??false)===true&&bd_approval_valid($wfId),json_encode($ap2));
+$future=gmdate('Y-m-d H:i:s',time()+3600);
+acheck('workflow-schedule-denied-cross-desk',(bd_schedule($wfId,(int)$brussels->ID,$future)['error']??'')==='denied');
+$sched=bd_schedule($wfId,(int)$romeChief->ID,$future);
+acheck('workflow-schedule',($sched['ok']??false)===true&&get_post_status($wfId)==='scheduled'&&get_post_meta($wfId,'bd_scheduled_at',true)!=='',json_encode($sched));
+$pub=bd_publish($wfId,(int)$romeChief->ID);
+acheck('workflow-publish',($pub['published']??false)===true&&get_post_status($wfId)==='publish',json_encode($pub));
+$corr=bd_correct($wfId,(int)$romeChief->ID,'Corrected a number.');
+$cmeta=get_post_meta($wfId,'bd_correction',true);
+acheck('workflow-correct',($corr['ok']??false)===true&&get_post_status($wfId)==='corrected'&&is_array($cmeta)&&($cmeta['note']??'')==='Corrected a number.',json_encode($corr));
+$pub2=bd_publish($wfId,(int)$romeChief->ID);
+acheck('workflow-republish-after-correction',($pub2['published']??false)===true&&get_post_status($wfId)==='publish');
+$retr=bd_retract($wfId,(int)$romeChief->ID,'Source withdrew.');
+$rmeta=get_post_meta($wfId,'bd_retraction',true);
+acheck('workflow-retract',($retr['ok']??false)===true&&get_post_status($wfId)==='retracted'&&is_array($rmeta)&&($rmeta['reason']??'')==='Source withdrew.',json_encode($retr));
+$mv=bd_move_section($wfId,(int)$romeChief->ID,'business');
+acheck('workflow-move-section',($mv['ok']??false)===true&&get_post_meta($wfId,'bd_primary_section',true)==='business',json_encode($mv));
+acheck('workflow-move-section-cross-desk',(bd_move_section($wfId,(int)$brussels->ID,'culture')['error']??'')==='denied');
+$bm=bd_bulk_move_section([$wfId,$brusselsStory],(int)$romeChief->ID,'culture');
+$bstatus=array_column($bm['results']??[],'status','id');
+acheck('workflow-bulk-move-section',$bstatus[$wfId]==='ok'&&$bstatus[$brusselsStory]==='denied_or_failed',json_encode($bstatus));
+
+// Localized issue numbering: Hungarian volume/issue text is produced by the issue service.
+$hu=bd_issue_create('rome',300,1,gmdate('Y-m-d'),'hu',(int)$romeChief->ID);
+acheck('issue-localized-hu',($hu['ok']??false)===true&&($hu['display_string']??'')==='I. évfolyam · 1. lapszám',json_encode($hu));
+
 // ---------- cleanup: this suite must not leave test rows in the listings ----------
 // Restore the front-page placements from the snapshot taken before the save.
+if(!empty($hu['id'])) $wpdb->delete("{$wpdb->prefix}bd_issues",['id'=>(int)$hu['id']]);
+if(!empty($wfId)) wp_delete_post($wfId,true);
+if(!empty($newWriterId)) wp_delete_user($newWriterId);
 $wpdb->query("DELETE FROM {$wpdb->prefix}bd_placements WHERE edition='rome' AND language='it'");
 foreach($placementsSnap as $pr) $wpdb->insert("{$wpdb->prefix}bd_placements",['edition'=>$pr['edition'],'language'=>$pr['language'],'slot'=>$pr['slot'],'story_ids'=>$pr['story_ids'],'layout_token'=>$pr['layout_token'],'scheduled_at'=>!empty($pr['scheduled_at'])?$pr['scheduled_at']:null]);
 // Delete the bulk plan jobs this suite created.

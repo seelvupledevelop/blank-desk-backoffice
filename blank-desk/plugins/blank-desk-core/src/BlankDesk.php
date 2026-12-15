@@ -21,19 +21,72 @@ final class Slug {
 }
 
 final class Editions {
-    // Machine code separate from public segment and display label. Brief §4.
-    public static function seed(): array {
+    // One Global desk, the 36-city production roster, plus the Italy and Monaco desks kept for the dev seeds.
+    // Each local desk carries its country and city so the directory can group them without another table.
+    public static function local_cities(): array {
         return [
-            ['code'=>'global','segment'=>'Global','labels'=>['en'=>'Global'],'languages'=>['en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            ['code'=>'rome','segment'=>'Rome','labels'=>['it'=>'Roma','en'=>'Rome'],'languages'=>['it'=>['code'=>'it','segment'=>'Italian','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            // BD-606: Italy desk. `/Italy/English/` and `/Italy/Italian/` are desk pages, one per language.
-            // primary_language makes `/Italy/` a 301 to `/Italy/Italian/`.
-            ['code'=>'italy','segment'=>'Italy','labels'=>['it'=>'Italia','en'=>'Italy'],'primary_language'=>'it','languages'=>['it'=>['code'=>'it','segment'=>'Italian','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            ['code'=>'brussels','segment'=>'Brussels','labels'=>['nl'=>'Brussel','fr'=>'Bruxelles','de'=>'Brüssel','en'=>'Brussels'],'languages'=>['nl'=>['code'=>'nl','segment'=>'Dutch','dir'=>'ltr'],'fr'=>['code'=>'fr','segment'=>'French','dir'=>'ltr'],'de'=>['code'=>'de','segment'=>'German','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            ['code'=>'paris','segment'=>'Paris','labels'=>['fr'=>'Paris'],'languages'=>['fr'=>['code'=>'fr','segment'=>'French','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            ['code'=>'monaco','segment'=>'Monaco','labels'=>['fr'=>'Monaco'],'languages'=>['fr'=>['code'=>'fr','segment'=>'French','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
-            ['code'=>'amsterdam','segment'=>'Amsterdam','labels'=>['nl'=>'Amsterdam'],'languages'=>['nl'=>['code'=>'nl','segment'=>'Dutch','dir'=>'ltr'],'en'=>['code'=>'en','segment'=>'English','dir'=>'ltr']]],
+            ['sydney','Sydney','Australia','en'],
+            ['melbourne','Melbourne','Australia','en'],
+            ['london','London','United Kingdom','en'],
+            ['manchester','Manchester','United Kingdom','en'],
+            ['newyork','New York','United States','en'],
+            ['losangeles','Los Angeles','United States','en'],
+            ['chicago','Chicago','United States','en'],
+            ['toronto','Toronto','Canada','en'],
+            ['paris','Paris','France','fr'],
+            ['marseille','Marseille','France','fr'],
+            ['berlin','Berlin','Germany','de'],
+            ['munich','Munich','Germany','de'],
+            ['madrid','Madrid','Spain','es'],
+            ['barcelona','Barcelona','Spain','es'],
+            ['rome','Rome','Italy','it'],
+            ['milan','Milan','Italy','it'],
+            ['lisbon','Lisbon','Portugal','pt'],
+            ['amsterdam','Amsterdam','Netherlands','nl'],
+            ['brussels','Brussels','Belgium','fr'],
+            ['vienna','Vienna','Austria','de'],
+            ['zurich','Zurich','Switzerland','de'],
+            ['stockholm','Stockholm','Sweden','sv'],
+            ['oslo','Oslo','Norway','no'],
+            ['copenhagen','Copenhagen','Denmark','da'],
+            ['helsinki','Helsinki','Finland','fi'],
+            ['warsaw','Warsaw','Poland','pl'],
+            ['prague','Prague','Czech Republic','cs'],
+            ['budapest','Budapest','Hungary','hu'],
+            ['athens','Athens','Greece','el'],
+            ['istanbul','Istanbul','Turkey','tr'],
+            ['moscow','Moscow','Russia','ru'],
+            ['tokyo','Tokyo','Japan','ja'],
+            ['seoul','Seoul','South Korea','ko'],
+            ['beijing','Beijing','China','zh'],
+            ['dubai','Dubai','United Arab Emirates','ar'],
+            ['singapore','Singapore','Singapore','en'],
         ];
+    }
+    public static function local_count(): int { return count(self::local_cities()); }
+    private static function lang(string $code): array {
+        static $names=['en'=>'English','it'=>'Italian','fr'=>'French','de'=>'German','nl'=>'Dutch','es'=>'Spanish','pt'=>'Portuguese','sv'=>'Swedish','no'=>'Norwegian','da'=>'Danish','fi'=>'Finnish','pl'=>'Polish','cs'=>'Czech','hu'=>'Hungarian','el'=>'Greek','tr'=>'Turkish','ru'=>'Russian','ja'=>'Japanese','ko'=>'Korean','zh'=>'Chinese','ar'=>'Arabic'];
+        return ['code'=>$code,'segment'=>$names[$code]??strtoupper($code),'dir'=>in_array($code,['ar','he','fa','ur'],true)?'rtl':'ltr'];
+    }
+    public static function seed(): array {
+        $out=[];
+        $out[]=['code'=>'global','segment'=>'Global','labels'=>['en'=>'Global'],'languages'=>['en'=>self::lang('en')],'country'=>'','city'=>'','roster'=>'global'];
+        foreach(self::local_cities() as [$code,$city,$country,$lang]){
+            $languages=[$lang=>self::lang($lang)];
+            $labels=[$lang=>$city];
+            if($lang!=='en'){ $languages['en']=self::lang('en'); $labels['en']=$city; }
+            $e=['code'=>$code,'segment'=>$city,'labels'=>$labels,'languages'=>$languages,'country'=>$country,'city'=>$city,'roster'=>'local'];
+            // The multi-language desks keep their operator-facing labels and allowed languages.
+            if($code==='rome'){ $e['labels']=['it'=>'Roma','en'=>'Rome']; $e['languages']=['it'=>self::lang('it'),'en'=>self::lang('en')]; }
+            if($code==='brussels'){ $e['labels']=['nl'=>'Brussel','fr'=>'Bruxelles','de'=>'Brüssel','en'=>'Brussels']; $e['languages']=['nl'=>self::lang('nl'),'fr'=>self::lang('fr'),'de'=>self::lang('de'),'en'=>self::lang('en')]; }
+            if($code==='paris'){ $e['labels']=['fr'=>'Paris']; $e['languages']=['fr'=>self::lang('fr'),'en'=>self::lang('en')]; }
+            if($code==='amsterdam'){ $e['labels']=['nl'=>'Amsterdam']; $e['languages']=['nl'=>self::lang('nl'),'en'=>self::lang('en')]; }
+            $out[]=$e;
+        }
+        // BD-606: Italy desk. `/Italy/English/` and `/Italy/Italian/` are desk pages, one per language.
+        $out[]=['code'=>'italy','segment'=>'Italy','labels'=>['it'=>'Italia','en'=>'Italy'],'primary_language'=>'it','languages'=>['it'=>self::lang('it'),'en'=>self::lang('en')],'country'=>'Italy','city'=>'','roster'=>'dev'];
+        $out[]=['code'=>'monaco','segment'=>'Monaco','labels'=>['fr'=>'Monaco'],'languages'=>['fr'=>self::lang('fr'),'en'=>self::lang('en')],'country'=>'Monaco','city'=>'Monaco','roster'=>'dev'];
+        return $out;
     }
     public static function find(array $eds, string $code): ?array {
         foreach ($eds as $e) if ($e['code']===$code) return $e;
@@ -354,8 +407,13 @@ final class StripeBilling implements BillingAdapter {
 
 final class Podcast {
     public static function rss(array $episodes,string $title,string $feedUrl): string {
-        $x='<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>'.htmlspecialchars($title,ENT_XML1).'</title><link>'.htmlspecialchars($feedUrl,ENT_XML1).'</link>';
-        foreach($episodes as $e){ $x.='<item><title>'.htmlspecialchars($e['title'],ENT_XML1).'</title><guid isPermaLink="false">'.htmlspecialchars($e['guid'],ENT_XML1).'</guid><enclosure url="'.htmlspecialchars($e['audio_url'],ENT_XML1).'" length="'.(int)($e['bytes']??0).'" type="'.htmlspecialchars($e['mime']??'audio/mpeg',ENT_XML1).'"/><itunes:duration>'.(int)($e['duration']??0).'</itunes:duration></item>'; }
+        $x='<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>'.htmlspecialchars($title,ENT_XML1).'</title><link>'.htmlspecialchars($feedUrl,ENT_XML1).'</link>';
+        foreach($episodes as $e){
+            $x.='<item><title>'.htmlspecialchars((string)$e['title'],ENT_XML1).'</title><guid isPermaLink="false">'.htmlspecialchars((string)$e['guid'],ENT_XML1).'</guid><enclosure url="'.htmlspecialchars((string)$e['audio_url'],ENT_XML1).'" length="'.(int)($e['bytes']??0).'" type="'.htmlspecialchars((string)($e['mime']??'audio/mpeg'),ENT_XML1).'"/><itunes:duration>'.(int)($e['duration']??0).'</itunes:duration>';
+            if(($e['description']??'')!=='') $x.='<description>'.htmlspecialchars((string)$e['description'],ENT_XML1).'</description>';
+            if(($e['transcript_url']??'')!=='') $x.='<podcast:transcript url="'.htmlspecialchars((string)$e['transcript_url'],ENT_XML1).'" type="'.htmlspecialchars((string)($e['transcript_type']??'text/plain'),ENT_XML1).'"/>';
+            $x.='</item>';
+        }
         return $x.'</channel></rss>';
     }
 }
@@ -416,13 +474,16 @@ final class Plans {
 final class Prefs {
     // Three reader themes, kept as simple values 1, 2, 3 (traditional, light, dark).
     public const THEMES=['1'=>'traditional','2'=>'light','3'=>'dark'];
-    public const DEFAULT=['theme'=>'1','language'=>'','edition'=>''];
+    // Local-to-Global news mix: balanced, local first, or global first.
+    public const MIXES=['balanced'=>'balanced','local'=>'local','global'=>'global'];
+    public const DEFAULT=['theme'=>'1','language'=>'','edition'=>'','mix'=>'balanced'];
     public const COOKIE='bd_prefs';
     public static function sanitize(array $in): array {
         $theme=(string)($in['theme']??'1'); if(!isset(self::THEMES[$theme])) $theme='1';
         $lang=strtolower((string)($in['language']??'')); if(!preg_match('/^[a-z]{2}(-[a-z]{2})?$/',$lang)) $lang='';
         $edition=strtolower((string)($in['edition']??'')); if(!preg_match('/^[a-z0-9-]{0,32}$/',$edition)) $edition='';
-        return ['theme'=>$theme,'language'=>$lang,'edition'=>$edition];
+        $mix=(string)($in['mix']??'balanced'); if(!isset(self::MIXES[$mix])) $mix='balanced';
+        return ['theme'=>$theme,'language'=>$lang,'edition'=>$edition,'mix'=>$mix];
     }
     public static function encode(array $prefs): string { return json_encode(self::sanitize($prefs),JSON_UNESCAPED_UNICODE) ?: '{}'; }
     public static function decode(?string $raw): array {
@@ -431,6 +492,7 @@ final class Prefs {
         return is_array($json)?self::sanitize($json):self::DEFAULT;
     }
     public static function themeName(string $theme): string { return self::THEMES[$theme]??self::THEMES['1']; }
+    public static function mixName(string $mix): string { return self::MIXES[$mix]??self::MIXES['balanced']; }
 }
 
 final class Retention {

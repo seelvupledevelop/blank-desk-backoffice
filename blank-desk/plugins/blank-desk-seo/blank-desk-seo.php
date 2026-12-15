@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+require_once __DIR__.'/includes/core-fallback.php';
 use EclecticEdition\BlankDesk\Sitemaps;
 
 // One producer: remove core canonical/description so we do not emit duplicates.
@@ -21,8 +21,22 @@ add_action('wp_head',function(){
     $id=get_queried_object_id(); $url=bd_story_url($id);
     echo '<link rel="canonical" href="'.esc_url($url).'">'."\n";
     echo '<meta property="og:url" content="'.esc_url($url).'">'."\n";
+    echo '<meta property="og:type" content="article">'."\n";
+    echo '<meta property="og:site_name" content="'.esc_attr(get_bloginfo('name')).'">'."\n";
     echo '<meta property="og:title" content="'.esc_attr(get_the_title($id)).'">'."\n";
-    $lead=(string)get_post_meta($id,'bd_lead',true); if($lead!=='') echo '<meta name="description" content="'.esc_attr($lead).'">'."\n";
+    $lead=(string)get_post_meta($id,'bd_lead',true);
+    if($lead!=='') echo '<meta name="description" content="'.esc_attr($lead).'">'."\n";
+    if($lead!=='') echo '<meta property="og:description" content="'.esc_attr($lead).'">'."\n";
+    $image=(string)get_post_meta($id,'bd_social_image',true);
+    if($image===''){ $thumb=get_the_post_thumbnail_url($id,'large'); if(is_string($thumb)) $image=$thumb; }
+    if($image!=='') echo '<meta property="og:image" content="'.esc_url($image).'">'."\n";
+    echo '<meta name="twitter:card" content="'.($image!==''?'summary_large_image':'summary').'">'."\n";
+    echo '<meta name="twitter:title" content="'.esc_attr(get_the_title($id)).'">'."\n";
+    if($lead!=='') echo '<meta name="twitter:description" content="'.esc_attr($lead).'">'."\n";
+    if($image!=='') echo '<meta name="twitter:image" content="'.esc_url($image).'">'."\n";
+    $paywall=(string)get_post_meta($id,'bd_paywall_status',true);
+    $restricted=in_array($paywall,['paid','subscriber','subscribers','metered','paywall'],true);
+    echo '<meta name="bd-paywall" content="'.($restricted?'restricted':'open').'">'."\n";
     // Reciprocal hreflang among published variants of the same story group.
     $group=(string)get_post_meta($id,'bd_story_group',true);
     if($group!==''){
@@ -34,7 +48,11 @@ add_action('wp_head',function(){
         'datePublished'=>gmdate('c',strtotime(get_post_field('post_date_gmt',$id))?:time()),
         'dateModified'=>gmdate('c',strtotime(get_post_field('post_modified_gmt',$id))?:time()),
         'inLanguage'=>(string)get_post_meta($id,'bd_language',true),
-        'articleSection'=>(string)get_post_meta($id,'bd_primary_section',true)];
+        'articleSection'=>(string)get_post_meta($id,'bd_primary_section',true),
+        'isAccessibleForFree'=>!$restricted];
+    if($restricted) $schema['hasPart']=[['@type'=>'WebPageElement','isAccessibleForFree'=>false,'cssSelector'=>'.bd-paywall']];
+    if($lead!=='') $schema['description']=$lead;
+    if($image!=='') $schema['image']=$image;
     echo '<script type="application/ld+json">'.wp_json_encode($schema).'</script>'."\n";
 },1);
 add_filter('wp_robots',function($r){ if(is_singular('bd_story')&&get_post_status(get_queried_object_id())!=='publish'){ $r['noindex']=true; $r['nofollow']=true; } return $r; });

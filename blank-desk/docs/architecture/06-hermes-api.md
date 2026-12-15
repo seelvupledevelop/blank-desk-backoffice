@@ -19,11 +19,17 @@ Base: `/wp-json/blank-desk/v1/`. Every route has a permission callback. What the
 | GET | `/newspaper-layout` (`edition`; `manage_options` only; returns one edition layout or the latest when no edition is given) — HERMES-001 |
 | POST | `/newspaper-layout` (body: `edition`, `layout`; `manage_options` only; writes or updates one edition layout) — HERMES-001 |
 | POST | `/webhooks/{provider}` (HMAC on the raw body) |
-| POST | `/ai/{command}` (runs a fixed mapped command: `search-stories`, `create-draft`, `propose-revision`, `bulk-approve`, `bulk-publish`, `plan-front-page`. Each call writes one audit row. The two bulk commands stop at a plan and never publish) |
+| POST | `/ai/{command}` (runs a fixed mapped command: `search-stories`, `create-draft`, `propose-revision`, `bulk-approve`, `bulk-publish`, `bulk-move-section`, `plan-front-page`, `propose-placement`, `propose-paywall`, `queue-youtube-upload`, `queue-post`, `queue-newsletter`. Each call writes one command audit row. The two bulk planning commands stop at a plan and never publish) |
+| POST | `/stories/bulk-section` (authorized bulk section move; per-story publish right is checked again) |
+| POST | `/stories/{id}/distribute` (queue a social post or newsletter; social posts wait for operator approval) |
+| POST | `/stories/{id}/propose-paywall` |
+| POST | `/ads/propose-placement` (third-party creative starts pending) |
+| POST | `/media/youtube-upload` (queues a private upload job; public publication is a separate operator decision) |
 
 `/ai/{command}` rules:
-- The permission callback is `bd_rest_can_write`, the same one every typed write route uses. A command never gets a weaker gate.
+- The permission callback is `bd_rest_can_write`, the same one every typed write route uses. `bd_automation_authorize()` then applies the ability scope to REST, MCP/Cowboy, webhooks and the admin runner. A command never gets a weaker gate.
 - Each command calls the typed route handler, so the handler's own `bd_can` desk check runs again on the current user. The body cannot name an actor.
+- The command schema ships inside the plugin at `schemas/commands.json`; the map and schema both list 12 commands and the test checks they agree.
 - The JSON body reaches the handler as request params. There is no copy step and no second allowlist to keep in step with the handlers.
 - Reply: `command`, `maps_to` (the typed route family), `executed`, `result` (the handler reply). The command name wins: `bulk-publish` always plans the publish action, whatever the body says.
 - Unknown command: `404 bd_unknown_command`. A table entry with no handler: `501 bd_command_unavailable`.

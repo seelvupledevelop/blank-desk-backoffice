@@ -14,6 +14,7 @@ $tbl=$wpdb->prefix.'bd_ad_placements';
 $wpdb->query("DELETE FROM $tbl WHERE campaign LIKE 'adstest%' OR unit LIKE 'https://example.invalid/%' OR unit IN ('ca-pub-HIGH','ca-pub-LOW','ca-pub-ROME','ca-pub-ENDED','ca-pub-TABLE0001','ca-pub-BLOCK0001')");
 $rowsBefore=array_map('intval',$wpdb->get_col("SELECT id FROM $tbl")?:[]);
 $clearMemo=function(){ $GLOBALS['bd_ad_memo']=[]; $GLOBALS['bd_ad_boundary_done']=null; };
+$saveA=function(array $in) use($adminId): array { $r=bd_ad_placement_save($adminId,$in); if(($r['ok']??false)&&empty($r['house'])) bd_ad_placement_approve((int)$r['id'],$adminId); return $r; };
 
 // --- slot registry ---
 $reg=bd_ad_slot_registry();
@@ -24,7 +25,7 @@ adcheck('registry-position-text', str_contains((string)($reg['story_after_articl
 
 // --- the table ---
 $cols=$wpdb->get_col("SHOW COLUMNS FROM $tbl");
-$want=['id','edition','language','slot','size','campaign','network','unit','house','active','weight','start_at','end_at','created_at'];
+$want=['id','edition','language','slot','size','campaign','network','unit','house','active','weight','approval','approved_by','approved_at','start_at','end_at','created_at'];
 $missing=array_values(array_diff($want,array_map('strval',$cols)));
 adcheck('table-columns', $missing===[], implode(',',$missing));
 $indexes=$wpdb->get_results("SHOW INDEX FROM $tbl",ARRAY_A)?:[];
@@ -71,7 +72,7 @@ adcheck('placement-needs-unit', ($bad['error']??'')==='no_unit');
 $bad=bd_ad_placement_save($adminId,['slot'=>'front_bottom','size'=>'728x90','network'=>'house','house'=>1,'unit'=>'javascript:alert(1)','active'=>1]);
 adcheck('placement-house-url-shape', ($bad['error']??'')==='bad_house_url');
 
-$on=bd_ad_placement_save($adminId,['slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-TABLE0001','campaign'=>'adstest-bottom','active'=>1,'weight'=>1]);
+$on=$saveA(['slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-TABLE0001','campaign'=>'adstest-bottom','active'=>1,'weight'=>1]);
 $clearMemo();
 $phtml=bd_ad_slot_html('front_bottom',[]);
 adcheck('placement-renders', ($on['ok']??false)===true && str_contains($phtml,'ca-pub-TABLE0001') && str_contains($phtml,'data-size="728x90"'), substr($phtml,0,120));
@@ -79,6 +80,18 @@ adcheck('placement-renders-once-markup', substr_count($phtml,'class="bd-ad"')===
 $off=bd_ad_placement_save($adminId,['id'=>(int)$on['id'],'slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-TABLE0001','campaign'=>'adstest-bottom','active'=>0,'weight'=>1]);
 $clearMemo();
 adcheck('placement-inactive-empty', ($off['ok']??false)===true && bd_ad_slot_html('front_bottom',[])==='');
+
+// Third-party approval: a new creative is pending and renders nothing; an operator approves it; rejection hides it.
+$pending=bd_ad_placement_save($adminId,['slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-PENDING','campaign'=>'adstest-pending','active'=>1,'weight'=>50]);
+$clearMemo();
+adcheck('approval-starts-pending', ($pending['ok']??false)===true && ($pending['approval']??'')==='pending' && !str_contains(bd_ad_slot_html('front_bottom',[]),'ca-pub-PENDING'));
+$appr=bd_ad_placement_approve((int)$pending['id'],$adminId);
+$clearMemo();
+adcheck('approval-operator-approves', ($appr['ok']??false)===true && str_contains(bd_ad_slot_html('front_bottom',[]),'ca-pub-PENDING'));
+$rej=bd_ad_placement_reject((int)$pending['id'],$adminId);
+$clearMemo();
+adcheck('approval-reject-hides', ($rej['ok']??false)===true && !str_contains(bd_ad_slot_html('front_bottom',[]),'ca-pub-PENDING'));
+adcheck('approval-rejected-cannot-approve', (bd_ad_placement_approve((int)$pending['id'],$adminId)['error']??'')==='rejected_cannot_approve');
 
 // house placement: link with rel="sponsored"
 $hh=bd_ad_placement_save($adminId,['slot'=>'front_grid','size'=>'300x250','network'=>'house','house'=>1,'unit'=>'https://example.invalid/offer','campaign'=>'adstest-spring','active'=>1]);
@@ -88,28 +101,28 @@ adcheck('placement-house-marked', ($hh['ok']??false)===true && str_contains($hht
 adcheck('placement-house-no-script', !str_contains($hhtml,'<script'));
 
 // window: a row that ended yesterday never renders
-$past=bd_ad_placement_save($adminId,['slot'=>'front_grid','size'=>'300x250','network'=>'adsense','unit'=>'ca-pub-ENDED','active'=>1,'weight'=>99,'start_at'=>'2020-01-01 00:00:00','end_at'=>'2020-01-02 00:00:00']);
+$past=$saveA(['slot'=>'front_grid','size'=>'300x250','network'=>'adsense','unit'=>'ca-pub-ENDED','active'=>1,'weight'=>99,'start_at'=>'2020-01-01 00:00:00','end_at'=>'2020-01-02 00:00:00']);
 $clearMemo();
 $whtml=bd_ad_slot_html('front_grid',[]);
 adcheck('placement-window-ended', ($past['ok']??false)===true && !str_contains($whtml,'ca-pub-ENDED') && str_contains($whtml,'adstest-spring'));
 adcheck('placement-bad-window', (bd_ad_placement_save($adminId,['slot'=>'front_grid','size'=>'300x250','network'=>'adsense','unit'=>'u','active'=>1,'start_at'=>'2026-05-01 00:00:00','end_at'=>'2026-04-01 00:00:00'])['error']??'')==='bad_window');
 
 // weight: the higher weight wins
-$low=bd_ad_placement_save($adminId,['slot'=>'front_top','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-LOW','active'=>1,'weight'=>1]);
-$high=bd_ad_placement_save($adminId,['slot'=>'front_top','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-HIGH','active'=>1,'weight'=>50]);
+$low=$saveA(['slot'=>'front_top','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-LOW','active'=>1,'weight'=>1]);
+$high=$saveA(['slot'=>'front_top','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-HIGH','active'=>1,'weight'=>50]);
 $clearMemo();
 $top=bd_ad_slot_html('front_top',[]);
 adcheck('placement-weight-order', str_contains($top,'ca-pub-HIGH') && !str_contains($top,'ca-pub-LOW'), substr($top,0,120));
 
 // desk and language gate on a placement row
-$romeOnly=bd_ad_placement_save($adminId,['slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-ROME','campaign'=>'adstest-rome','edition'=>'rome','language'=>'it','active'=>1]);
+$romeOnly=$saveA(['slot'=>'front_bottom','size'=>'728x90','network'=>'adsense','unit'=>'ca-pub-ROME','campaign'=>'adstest-rome','edition'=>'rome','language'=>'it','active'=>1]);
 $clearMemo();
 adcheck('placement-desk-gate', bd_ad_placement_for('front_bottom',['edition'=>'rome','language'=>'it'])!==null && bd_ad_placement_for('front_bottom',['edition'=>'brussels','language'=>'it'])===null);
 
 // --- the block boundary: after the first paragraph of one story, once ---
 $story=(int)wp_insert_post(['post_type'=>'bd_story','post_status'=>'publish','post_title'=>'Ads block test '.time(),'post_content'=>'<p>One</p><p>Two</p>']);
 update_post_meta($story,'bd_edition','rome'); update_post_meta($story,'bd_language','it');
-$bp=bd_ad_placement_save($adminId,['slot'=>'story_after_article','size'=>'300x250','network'=>'adsense','unit'=>'ca-pub-BLOCK0001','campaign'=>'adstest-block','active'=>1]);
+$bp=$saveA(['slot'=>'story_after_article','size'=>'300x250','network'=>'adsense','unit'=>'ca-pub-BLOCK0001','campaign'=>'adstest-block','active'=>1]);
 $render=function($content,array $b){ return apply_filters('render_block',$content,$b,new WP_Block($b)); };
 $block=['blockName'=>'core/paragraph','attrs'=>[],'innerBlocks'=>[],'innerHTML'=>'<p>One</p>'];
 $clearMemo();
@@ -148,6 +161,20 @@ adcheck('ads-txt-body', str_contains($body,'google.com, pub-0000000000000000, DI
 adcheck('ads-txt-line-count', count($lines)===2, (string)count($lines));
 delete_option('bd_ads_txt_lines');
 adcheck('ads-txt-empty-404-again', bd_ads_txt_body()==='');
+
+// Service proposal: Hermes proposes a third-party creative, which waits for an operator.
+if(function_exists('bd_seed')) bd_seed();
+$hermes=get_user_by('login','hermes.service');
+if($hermes){
+    $prop=bd_ad_placement_propose((int)$hermes->ID,['slot'=>'front_grid','size'=>'300x250','unit'=>'ca-pub-HERMES','campaign'=>'adstest-hermes','active'=>1,'weight'=>80]);
+    $clearMemo();
+    adcheck('approval-service-proposal-pending', ($prop['ok']??false)===true && ($prop['approval']??'')==='pending' && !str_contains(bd_ad_slot_html('front_grid',[]),'ca-pub-HERMES'));
+    wp_set_current_user((int)$hermes->ID);
+    adcheck('approval-service-cannot-approve', (bd_ad_placement_approve((int)$prop['id'],(int)$hermes->ID)['error']??'')==='denied');
+    wp_set_current_user($adminId);
+    bd_ad_placement_approve((int)$prop['id'],$adminId); $clearMemo();
+    adcheck('approval-service-proposal-approved', str_contains(bd_ad_slot_html('front_grid',[]),'ca-pub-HERMES'));
+} else { adcheck('approval-service-proposal-pending', false, 'hermes.service missing'); }
 
 // --- permission checks ---
 wp_set_current_user(0);

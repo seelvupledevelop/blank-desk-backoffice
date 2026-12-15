@@ -206,7 +206,8 @@ update_option('bd_ad_campaigns',[['id'=>'c2','edition'=>'brussels','language'=>'
 lcheck('ads-wrong-locale-no-match', bd_ad_for($ctx,true)===null);
 update_option('bd_ad_campaigns',[],false);
 $social=bd_queue_social($storyId,'x');
-lcheck('social-queued-canonical', ($social['status']??'')==='queued' && $social['url']===bd_story_url($storyId) && ($social['live_send']??true)===false, json_encode($social));
+// A social post now waits for an operator, so the queue answers pending_approval (see live-distribution.php).
+lcheck('social-queued-canonical', ($social['status']??'')==='pending_approval' && $social['url']===bd_story_url($storyId) && ($social['live_send']??true)===false, json_encode($social));
 $draftSocial=bd_queue_social($romeDraft,'x');
 lcheck('social-refuses-unpublished', ($draftSocial['error']??'')==='not_published');
 $guid='acceptance-guid-'.time();

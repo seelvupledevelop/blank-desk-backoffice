@@ -127,6 +127,35 @@ $wpdb->query($wpdb->prepare("DELETE FROM $audTbl WHERE target=%s",'rest:/blank-d
 wp_set_current_user(0);
 wp_delete_user($sub);
 
+// --- service-account scopes, command audit and configuration checks ---
+$adminId=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($adminId);
+$svc=(int)wp_insert_user(['user_login'=>'svc.'.$stamp.'.service','user_email'=>'svc.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+gcheck('guard-service-detected', bd_guard_is_service($svc)===true);
+gcheck('guard-default-scopes', in_array('stories:read',bd_guard_service_scopes($svc),true) && in_array('media:upload',bd_guard_service_scopes($svc),true));
+$set=bd_guard_set_service_scopes($svc,['stories:read','ads:propose'],$adminId);
+gcheck('guard-set-scopes', ($set['ok']??false)===true && bd_guard_service_scopes($svc)===['stories:read','ads:propose'], json_encode($set));
+gcheck('guard-scope-allows', bd_guard_service_allowed($svc,'stories:read')===true);
+gcheck('guard-scope-denies', bd_guard_service_allowed($svc,'media:upload')===false);
+wp_set_current_user($svc);
+gcheck('guard-set-scopes-needs-operator', (bd_guard_set_service_scopes($svc,[],0)['error']??'')==='denied');
+wp_set_current_user($adminId);
+$args=['token'=>'super-secret-value'];
+$aud=bd_guard_audit_command('rest','create-draft',$args,$adminId,true);
+$row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_audit WHERE target=%s ORDER BY id DESC LIMIT 1",'command:rest:create-draft'),ARRAY_A);
+gcheck('guard-command-audit', $aud===true && is_array($row) && ($row['action']??'')==='allowed' && ($row['outcome']??'')==='ok');
+gcheck('guard-command-audit-no-args', !str_contains((string)($row['target']??''),'super-secret-value') && !str_contains((string)($row['action']??''),'super-secret-value'));
+$cfg=bd_guard_config_checks();
+$ids=array_column($cfg['checks']??[],'id');
+gcheck('guard-config-shape', is_array($cfg)&&isset($cfg['ok'])&&in_array('audit-table',$ids,true)&&in_array('mfa',$ids,true)&&in_array('service-scopes',$ids,true), json_encode($ids));
+$prov=bd_guard_mfa_provider();
+gcheck('guard-mfa-provider', isset($prov['provider'],$prov['maintained'],$prov['fallback']) && $prov['fallback']==='builtin-totp');
+gcheck('guard-mfa-required-callable', is_bool(bd_guard_mfa_required($member)));
+ob_start(); bd_health(); $gh=(string)ob_get_clean();
+gcheck('guard-health-scopes-screen', str_contains($gh,'Service-account scopes')&&str_contains($gh,'Configuration checks'));
+$wpdb->delete($wpdb->prefix.'bd_audit',['target'=>'command:rest:create-draft']);
+delete_user_meta($svc,'bd_service_account'); delete_user_meta($svc,'bd_service_scopes'); wp_delete_user($svc);
+
 // cleanup
 delete_transient('bd_mfa_show_'.$member);
 delete_user_meta($member,'bd_mfa'); delete_user_meta($member,'bd_break_glass');

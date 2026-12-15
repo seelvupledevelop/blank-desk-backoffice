@@ -108,6 +108,21 @@ disp(){
 GIT_SHA=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)
 GIT_BRANCH=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+# A wp-cli container or a small VPS can have a .git folder and no git binary. Read the ref by hand then,
+# so the report still names the commit it measured (the uncommitted count needs git and is left out).
+if [ -z "$GIT_SHA" ] && [ -f "$ROOT/.git/HEAD" ]; then
+  GIT_REF=$(cat "$ROOT/.git/HEAD" 2>/dev/null)
+  case "$GIT_REF" in
+    ref:\ *)
+      GIT_BRANCH=$(basename "${GIT_REF#ref: }")
+      GIT_RAW=$(cat "$ROOT/.git/${GIT_REF#ref: }" 2>/dev/null)
+      [ -n "$GIT_RAW" ] || GIT_RAW=$(awk -v r="${GIT_REF#ref: }" '$2==r{print $1; exit}' "$ROOT/.git/packed-refs" 2>/dev/null)
+      ;;
+    *) GIT_RAW=$GIT_REF; GIT_BRANCH="";;
+  esac
+  [ -n "${GIT_RAW:-}" ] && GIT_SHA=$(printf '%s' "$GIT_RAW" | cut -c1-7)
+  GIT_DIRTY=""   # no git here: the count of changed files cannot be known
+fi
 say "Blank Desk check — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 say "mode: $MODE${COMPOSE_DISPLAY:+ ($(disp "$COMPOSE_DISPLAY"))}${WP_PATH:+ ($WP_PATH)}"
 if [ -n "$GIT_SHA" ]; then

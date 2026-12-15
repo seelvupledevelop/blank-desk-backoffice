@@ -20,14 +20,14 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 /** Schema this release expects. Bump this and add one step per new version. */
-define('BD_SCHEMA_TARGET',4);
+define('BD_SCHEMA_TARGET',5);
 
 /**
  * The plugins of the package, in activation order. This list is the one place the package is declared, so the
  * doctor, the version stamp and the tests all read the same number. Add a plugin here and everywhere agrees.
  */
 function bd_plugin_dirs(): array {
-    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter'];
+    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations'];
 }
 
 /** The plugin folders that really exist on disk, in package order. */
@@ -109,6 +109,7 @@ function bd_migrate_steps(): array {
         2=>['label'=>'fill legacy reader fields and link known Stripe customers','run'=>'bd_migrate_v2'],
         3=>['label'=>'add the Italy desk and any desk missing from the seed','run'=>'bd_migrate_v3'],
         4=>['label'=>'mark YouTube upload jobs refused while the client is not built','run'=>'bd_migrate_v4'],
+        5=>['label'=>'add the 36-city local desk roster, country/city fields and directory data','run'=>'bd_migrate_v5'],
     ];
 }
 
@@ -187,6 +188,32 @@ function bd_migrate_v4(): array {
         $moved++;
     }
     return ['refused'=>$moved];
+}
+
+/**
+ * v5: add every local desk from the 36-city roster that the desk option lacks and fill country/city
+ * on desks that predate those fields. Existing desk values and languages are kept.
+ */
+function bd_migrate_v5(): array {
+    $seed=\EclecticEdition\BlankDesk\Editions::seed();
+    $byCode=[]; foreach($seed as $e) $byCode[(string)$e['code']]=$e;
+    $have=get_option('bd_editions',[]); $have=is_array($have)?$have:[];
+    $codes=[]; foreach($have as $e) $codes[(string)($e['code']??'')]=true;
+    $added=[]; $enriched=[];
+    foreach($seed as $e){
+        $code=(string)$e['code'];
+        if(!isset($codes[$code])){ $have[]=$e; $added[]=$code; $codes[$code]=true; }
+    }
+    foreach($have as $i=>$e){
+        $code=(string)($e['code']??''); if(!isset($byCode[$code])) continue;
+        $changed=false;
+        if(empty($e['country']) && !empty($byCode[$code]['country'])){ $have[$i]['country']=$byCode[$code]['country']; $changed=true; }
+        if(empty($e['city']) && !empty($byCode[$code]['city'])){ $have[$i]['city']=$byCode[$code]['city']; $changed=true; }
+        if($changed) $enriched[]=$code;
+    }
+    if($added!==[] || $enriched!==[]) update_option('bd_editions',array_values($have),false);
+    if(function_exists('bd_desk_seed_admin_memberships')) bd_desk_seed_admin_memberships();
+    return ['added'=>$added,'enriched'=>array_values(array_unique($enriched)),'desks'=>count($have),'roster'=>\EclecticEdition\BlankDesk\Editions::local_count()];
 }
 
 /** What is stored, what this release wants, and what is still to do. */

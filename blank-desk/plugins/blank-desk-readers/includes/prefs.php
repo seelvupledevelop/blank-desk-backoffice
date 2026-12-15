@@ -1,6 +1,6 @@
 <?php
 /**
- * Reader preferences: theme (1 traditional, 2 light, 3 dark), language, edition.
+ * Reader preferences: theme (1 traditional, 2 light, 3 dark), language, edition, local/Global mix.
  * Stored in the browser cookie bd_prefs so the choice is recalled on every request,
  * and mirrored to user meta when the reader is logged in.
  */
@@ -51,7 +51,7 @@ add_action('wp_head',function(){ $p=bd_prefs_get(); $colors=['1'=>['bg'=>'#fbf7e
 // Preference form handler (dashboard).
 function bd_handle_prefs(): void {
     check_admin_referer('bd_prefs');
-    $p=bd_prefs_save(['theme'=>$_POST['bd_theme']??'1','language'=>$_POST['bd_language']??'','edition'=>$_POST['bd_edition']??''],get_current_user_id());
+    $p=bd_prefs_save(['theme'=>$_POST['bd_theme']??'1','language'=>$_POST['bd_language']??'','edition'=>$_POST['bd_edition']??'','mix'=>$_POST['bd_mix']??'balanced'],get_current_user_id());
     bd_audit(get_current_user_id(),'reader:'.get_current_user_id(),'prefs:'.$p['theme'],'ok');
     wp_safe_redirect(add_query_arg('bd_msg','prefs_saved',bd_account_url('dashboard')));
     exit;

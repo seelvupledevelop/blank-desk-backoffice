@@ -56,7 +56,7 @@ Existing values always win. The step returns counts so the log shows its work.
 
 1. Take a dump: `sh scripts/restore-package.sh` dumps the source desk and proves a
    restore from the package first (see below).
-2. Replace the 16 plugin folders in `wp-content/plugins` with the new release.
+2. Replace the 17 plugin folders in `wp-content/plugins` with the new release.
 3. Load the site once, or wait for one cron tick. `bd_migrate_run()` applies the
    pending steps.
 4. `sh scripts/install-package.sh --doctor NAME`. The desk is ready when
@@ -99,10 +99,16 @@ The suite has one version for the whole package, not one per plugin. It lives in
 | `suite.json` | `"suite_version"` |
 | `blank-desk-core.php` | `BD_SUITE_VERSION` |
 
-The **baseline is 0.1.0**: the first release of the whole package of 16 plugins. `sh scripts/version.sh --check`
+The **baseline is 0.1.0**: the first release of the whole package of 18 plugins. `sh scripts/version.sh --check`
 fails when the three copies disagree; it prints `VERSION_OK 0.1.0` on a clean tree.
 `sh scripts/version.sh --bump patch` moves all three, then `sh scripts/build-zips.sh` rebuilds the release and
 `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install` proves the new number end to end.
+
+The measured state of this tree, from one content state (plugin set hash
+`1b2a9740b3aaebf60f714d96bc6c67c3927e3a610908ead4583e0d4b3fef7f6a`, unchanged during both runs):
+39 suites, 1018 passed on staging and 1019 passed on the plain stack, 0 failed on both, 18 plugins declared and on disk,
+18 zips with `sha256sum -c` 18 of 18 OK. Reports: `reports/check-all-staging-v0.1.0.txt` and
+`reports/check-all-plain-v0.1.0.txt`.
 
 An installed desk records the version it loaded in option `bd_suite_version`. The doctor shows it as
 `suite version 0.1.0 (stamped 0.1.0)`, and `/wp-json/blank-desk/v1/health` carries it as `suite`.

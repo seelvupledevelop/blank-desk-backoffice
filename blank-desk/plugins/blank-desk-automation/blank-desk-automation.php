@@ -11,8 +11,8 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
-require_once dirname(__DIR__).'/blank-desk-editorial/blank-desk-editorial.php';
+require_once __DIR__.'/includes/core-fallback.php';
+// Editorial and distribution services are used only when their plugins are active.
 require_once __DIR__.'/includes/cron.php';
 require_once __DIR__.'/includes/cowboy.php';
 use EclecticEdition\BlankDesk\{Search,Blocks,Workflow};
@@ -47,6 +47,32 @@ function bd_rest_can_read(): bool { $u=bd_rest_actor(); if($u<1) return false; r
 function bd_has_service(int $u): bool { global $wpdb; return (bool)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}bd_memberships WHERE user_id=%d AND role IN ('hermes','cowboy')",$u)); }
 function bd_rest_can_write(): bool { return bd_rest_can_read(); }
 function bd_rest_can_admin(): bool { return current_user_can('manage_options'); }
+/** Shared permission gate for every automation surface: REST, MCP/Cowboy, webhooks, admin UI. */
+function bd_automation_authorize(int $uid,string $ability,array $ctx=[]): bool {
+    if($uid<1) return false;
+    $isService=function_exists('bd_has_service')&&bd_has_service($uid);
+    if($isService){
+        if(function_exists('bd_guard_service_allowed')) return bd_guard_service_allowed($uid,$ability);
+        return true;
+    }
+    if(user_can($uid,'manage_options')) return true;
+    if(function_exists('bd_memberships_for')) return !empty(bd_memberships_for($uid));
+    return user_can($uid,'edit_posts');
+}
+function bd_automation_command_ability(string $cmd): string {
+    return match($cmd){
+        'search-stories'=>'stories:read',
+        'create-draft'=>'stories:create',
+        'propose-revision'=>'stories:revise',
+        'bulk-approve','bulk-publish','bulk-move-section'=>'stories:plan',
+        'plan-front-page'=>'front:plan',
+        'propose-placement'=>'ads:propose',
+        'propose-paywall'=>'readers:propose',
+        'queue-youtube-upload'=>'media:upload',
+        'queue-post','queue-newsletter'=>'distribution:queue',
+        default=>'unknown',
+    };
+}
 
 add_action('rest_api_init',function(){
     register_rest_route('blank-desk/v1','/stories',[
@@ -82,6 +108,11 @@ add_action('rest_api_init',function(){
     register_rest_route('blank-desk/v1','/webhooks/(?P<provider>[a-z0-9_-]+)',['methods'=>'POST','callback'=>'bd_rest_webhook','permission_callback'=>'__return_true']);
     // /ai/{command} runs a fixed, mapped command. Never arbitrary PHP.
     register_rest_route('blank-desk/v1','/ai/(?P<command>[a-z-]+)',['methods'=>'POST','callback'=>'bd_rest_ai','permission_callback'=>'bd_rest_can_write']);
+    register_rest_route('blank-desk/v1','/stories/bulk-section',['methods'=>'POST','callback'=>'bd_rest_bulk_section','permission_callback'=>'bd_rest_can_write']);
+    register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/distribute',['methods'=>'POST','callback'=>'bd_rest_distribute','permission_callback'=>'bd_rest_can_write']);
+    register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/propose-paywall',['methods'=>'POST','callback'=>'bd_rest_propose_paywall','permission_callback'=>'bd_rest_can_write']);
+    register_rest_route('blank-desk/v1','/ads/propose-placement',['methods'=>'POST','callback'=>'bd_rest_propose_placement','permission_callback'=>'bd_rest_can_write']);
+    register_rest_route('blank-desk/v1','/media/youtube-upload',['methods'=>'POST','callback'=>'bd_rest_queue_youtube','permission_callback'=>'bd_rest_can_write']);
 });
 
 function bd_story_row(int $id): array {
@@ -90,6 +121,8 @@ function bd_story_row(int $id): array {
         'language'=>(string)get_post_meta($id,'bd_language',true),'primary_section'=>(string)get_post_meta($id,'bd_primary_section',true),
         'story_group'=>(string)get_post_meta($id,'bd_story_group',true),'status'=>get_post_status($id),
         'updated_at'=>strtotime(get_post_field('post_modified',$id))?:0,'url'=>bd_story_url($id),
+        'local_desks'=>function_exists('bd_story_local_desks')?bd_story_local_desks($id):[],
+        'translations'=>function_exists('bd_story_translations')?bd_story_translations($id):[],
         'revision'=>(int)get_post_meta($id,'bd_revision',true)];
 }
 function bd_rest_search(WP_REST_Request $r): array {
@@ -113,6 +146,8 @@ function bd_apply_payload(int $id,array $d): void {
     if(isset($d['lead'])) update_post_meta($id,'bd_lead',sanitize_textarea_field((string)$d['lead']));
     if(isset($d['blocks'])) update_post_meta($id,'bd_blocks',Blocks::fromHermes((array)$d['blocks']));
     if(isset($d['sources'])) update_post_meta($id,'bd_sources',$d['sources']);
+    if(isset($d['local_desks']) && is_array($d['local_desks']) && function_exists('bd_story_set_local_desks')) bd_story_set_local_desks($id,array_map('strval',$d['local_desks']));
+    if(isset($d['translation_of']) && function_exists('bd_story_link_translation')) bd_story_link_translation($id,(int)$d['translation_of']);
 }
 function bd_rest_create(WP_REST_Request $r): array|WP_Error {
     $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
@@ -278,7 +313,13 @@ function bd_ai_commands(): array {
         'propose-revision' => ['revise','bd_rest_revise'],
         'bulk-approve'     => ['plan','bd_rest_plan'],
         'bulk-publish'     => ['plan','bd_rest_plan'],
+        'bulk-move-section'=> ['bulk-section','bd_rest_bulk_section'],
         'plan-front-page'  => ['front-page','bd_ai_plan_front_page'],
+        'propose-placement'=> ['ads','bd_rest_propose_placement'],
+        'propose-paywall'  => ['readers','bd_rest_propose_paywall'],
+        'queue-youtube-upload'=> ['media','bd_rest_queue_youtube'],
+        'queue-post'       => ['distribution','bd_rest_distribute'],
+        'queue-newsletter' => ['distribution','bd_rest_distribute'],
     ];
 }
 /**
@@ -298,23 +339,140 @@ function bd_ai_plan_front_page(WP_REST_Request $r): array|WP_Error {
     $current=function_exists('bd_front_page_ids')?bd_front_page_ids():[];
     return ['current'=>$current,'proposed'=>$ids,'allowed'=>$allowed,'denied'=>$denied,'note'=>'This is a plan. Nothing was saved.'];
 }
-/**
- * Run the mapped command with the same handler and the same permission check as the
- * typed route. WordPress reads the JSON body as request params, so a body field reaches
- * a handler with no copy step. Every call writes one audit row, ok or error.
- */
-function bd_rest_ai(WP_REST_Request $r): array|WP_Error {
-    $map=bd_ai_commands(); $cmd=sanitize_key((string)$r['command']);
+/** Authorized bulk section move. Per-story publish right is checked by the editorial service. */
+function bd_rest_bulk_section(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $ids=array_map('intval',(array)($d['ids']??$r->get_param('ids')?:[]));
+    $section=sanitize_key((string)($d['section']??$r->get_param('section')?:''));
+    $uid=bd_rest_actor();
+    if(!$ids||$section==='') return new WP_Error('bd_bad_request','ids and section required',['status'=>400]);
+    if(!bd_automation_authorize($uid,'stories:plan')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_bulk_move_section')) return new WP_Error('bd_unavailable','Editorial service not loaded',['status'=>501]);
+    $out=bd_bulk_move_section($ids,$uid,$section);
+    if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>$out['error']==='denied'?403:400]);
+    return $out;
+}
+/** Authorized distribution queue command: social post (needs approval later) or edition newsletter. */
+function bd_rest_distribute(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    $storyId=(int)($d['id']??$d['story_id']??$r['id']??$r->get_param('story_id')?:0);
+    $kind=sanitize_key((string)($d['kind']??$r->get_param('kind')?:'social'));
+    $provider=sanitize_key((string)($d['provider']??$r->get_param('provider')?:'x'));
+    if(!bd_automation_authorize($uid,'distribution:queue')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if($kind==='newsletter'){
+        $edition=sanitize_key((string)($d['edition']??$r->get_param('edition')?:''));
+        $language=sanitize_key((string)($d['language']??$r->get_param('language')?:''));
+        $stories=array_values(array_filter(array_map('intval',(array)($d['stories']??[]))));
+        if($edition===''||$language===''||!$stories) return new WP_Error('bd_bad_request','edition, language and stories required',['status'=>400]);
+        if(!bd_can($uid,$edition,'publish',$language)) return new WP_Error('bd_denied','Denied',['status'=>403]);
+        if(!function_exists('bd_queue_newsletter')) return new WP_Error('bd_unavailable','Distribution service not loaded',['status'=>501]);
+        $job=bd_queue_newsletter($edition,$language,$stories);
+        if(function_exists('bd_audit')) bd_audit($uid,"newsletter:$edition:$language",'queue','ok');
+        return ['ok'=>true,'job_id'=>$job,'status'=>'queued','kind'=>'newsletter'];
+    }
+    if($storyId<1||get_post_type($storyId)!=='bd_story') return new WP_Error('bd_not_found','Not found',['status'=>404]);
+    if(get_post_status($storyId)!=='publish') return new WP_Error('bd_not_published','Story is not published',['status'=>409]);
+    $edition=(string)get_post_meta($storyId,'bd_edition',true); $lang=(string)get_post_meta($storyId,'bd_language',true); $section=(string)get_post_meta($storyId,'bd_primary_section',true);
+    if(!bd_can($uid,$edition,'publish',$lang,$section)) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_queue_social')) return new WP_Error('bd_unavailable','Distribution service not loaded',['status'=>501]);
+    $out=bd_queue_social($storyId,$provider);
+    if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>409]);
+    return $out;
+}
+/** Authorized YouTube upload queue command, separate from permission to publish the video publicly. */
+function bd_rest_queue_youtube(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    $mediaId=(int)($d['media_id']??$r->get_param('media_id')?:0);
+    $language=sanitize_key((string)($d['language']??$r->get_param('language')?:'en'));
+    if($mediaId<1) return new WP_Error('bd_bad_request','media_id required',['status'=>400]);
+    if(!bd_automation_authorize($uid,'media:upload')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!current_user_can('manage_options') && !function_exists('bd_has_service')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_queue_youtube_upload')) return new WP_Error('bd_unavailable','Media service not loaded',['status'=>501]);
+    $id=bd_queue_youtube_upload($mediaId,$language);
+    if(function_exists('bd_audit')) bd_audit($uid,'youtube:'.$mediaId,'queue','ok');
+    return ['ok'=>true,'job_id'=>$id,'status'=>'queued','privacy'=>'private','approval'=>null];
+}
+/** Hermes/Cowboy proposes an ad placement; an operator must approve third-party creatives. */
+function bd_rest_propose_placement(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    if(!bd_automation_authorize($uid,'ads:propose')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_ad_placement_propose')) return new WP_Error('bd_unavailable','Ads service not loaded',['status'=>501]);
+    $out=bd_ad_placement_propose($uid,$d);
+    if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>400]);
+    return $out;
+}
+/** Propose a paywall status on a story; the story still belongs to the normal editorial workflow. */
+function bd_rest_propose_paywall(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    $id=(int)($d['id']??$r['id']??0);
+    $status=sanitize_key((string)($d['paywall_status']??$d['status']??''));
+    if(get_post_type($id)!=='bd_story') return new WP_Error('bd_not_found','Not found',['status'=>404]);
+    if(!in_array($status,['open','paid','subscriber','metered'],true)) return new WP_Error('bd_bad_request','bad paywall status',['status'=>400]);
+    if(!bd_automation_authorize($uid,'readers:propose')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $section=(string)get_post_meta($id,'bd_primary_section',true);
+    $canEdit=current_user_can('manage_options')||(function_exists('bd_has_service')&&bd_has_service($uid))||bd_can($uid,$edition,'edit_own',$lang,$section);
+    if(!$canEdit) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    update_post_meta($id,'bd_paywall_status',$status);
+    if(function_exists('bd_audit')) bd_audit($uid,"story:$id",'propose_paywall:'.$status,'ok');
+    return ['ok'=>true,'story_id'=>$id,'paywall_status'=>$status];
+}
+/** Run one mapped AI command with the shared permission gate. Used by REST, MCP/Cowboy and admin UI. */
+function bd_automation_run_ai_command(string $cmd,int $uid,array $params=[],string $surface='rest'): array|WP_Error {
+    $cmd=sanitize_key($cmd); $map=bd_ai_commands();
     if(!isset($map[$cmd])) return new WP_Error('bd_unknown_command','Unknown command',['status'=>404]);
     [$maps_to,$cb]=$map[$cmd];
     if(!function_exists($cb)) return new WP_Error('bd_command_unavailable','Command is not available',['status'=>501]);
-    // bulk-publish is the bulk-approve plan with the publish action. The command name wins.
-    if($cmd==='bulk-publish') $r->set_param('action','publish');
-    $out=$cb($r);
-    $uid=bd_rest_actor();
+    $allowed=bd_automation_authorize($uid,bd_automation_command_ability($cmd));
+    if(function_exists('bd_guard_audit_command')) bd_guard_audit_command($surface,$cmd,$params,$uid,$allowed);
+    if(!$allowed) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    $req=new WP_REST_Request('POST','/blank-desk/v1/ai/'.$cmd);
+    $req->set_header('content-type','application/json');
+    $req->set_body(wp_json_encode($params));
+    $req->set_param('command',$cmd);
+    if($cmd==='bulk-publish') $req->set_param('action','publish');
+    if($cmd==='queue-newsletter') $req->set_param('kind','newsletter');
+    if($cmd==='queue-post') $req->set_param('kind','social');
+    return $cb($req);
+}
+function bd_rest_ai(WP_REST_Request $r): array|WP_Error {
+    $cmd=sanitize_key((string)$r['command']); $map=bd_ai_commands();
+    if(!isset($map[$cmd])) return new WP_Error('bd_unknown_command','Unknown command',['status'=>404]);
+    $maps_to=$map[$cmd][0]; $uid=bd_rest_actor();
+    $params=$r->get_json_params(); if(!is_array($params)) $params=$r->get_params();
+    $out=bd_automation_run_ai_command($cmd,$uid,$params,'rest');
     if(is_wp_error($out)){ bd_audit($uid,'ai:'.$cmd,'ai:'.$maps_to,'error'); return $out; }
     bd_audit($uid,'ai:'.$cmd,'ai:'.$maps_to,'ok');
     return ['command'=>$cmd,'maps_to'=>$maps_to,'executed'=>true,'result'=>$out];
 }
+// --- Admin UI: one shared command runner, same permission gate as REST and MCP/Cowboy. ---
+add_action('admin_menu',function(): void {
+    if(!function_exists('add_submenu_page')) return;
+    if(function_exists('bd_admin_page')) add_submenu_page('bd','Automation','Automation','manage_options','bd-automation','bd_admin_automation');
+    else add_menu_page('Automation','Automation','manage_options','bd-automation','bd_admin_automation','dashicons-controls-repeat',35);
+},20);
+add_action('admin_post_bd_automation_run',function(): void {
+    check_admin_referer('bd_automation_run');
+    if(!current_user_can('manage_options')) wp_die(esc_html('Not allowed.'));
+    $cmd=sanitize_key((string)($_POST['command']??''));
+    $raw=(string)($_POST['payload']??'{}');
+    $payload=json_decode(wp_unslash($raw),true); if(!is_array($payload)) $payload=[];
+    $out=bd_automation_run_ai_command($cmd,get_current_user_id(),$payload,'admin');
+    set_transient('bd_automation_last_'.get_current_user_id(),is_wp_error($out)?['error'=>$out->get_error_code(),'message'=>$out->get_error_message()]:['ok'=>true,'result'=>$out],300);
+    wp_safe_redirect(add_query_arg(['page'=>'bd-automation','bd_msg'=>is_wp_error($out)?'error':'done'],admin_url('admin.php')));
+    exit;
+});
+function bd_admin_automation(): void {
+    if(!current_user_can('manage_options')) return;
+    echo '<div class="wrap"><h1>Automation</h1><p>Hermes / Cowboy and operators use the same mapped commands and the same permission checks as the REST routes and services.</p>';
+    $last=get_transient('bd_automation_last_'.get_current_user_id());
+    if(is_array($last)) echo '<pre class="bd-automation-last">'.esc_html(wp_json_encode($last,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_automation_run">';
+    wp_nonce_field('bd_automation_run');
+    echo '<p><label>Command <select name="command">';
+    foreach(bd_ai_commands() as $cmd=>$info) echo '<option value="'.esc_attr($cmd).'">'.esc_html($cmd).'</option>';
+    echo '</select></label></p><p><label>Payload JSON<br><textarea name="payload" rows="5" cols="70">{}</textarea></label></p>';
+    submit_button('Run command');
+    echo '</form></div>';
+}
+
 // Escaped output helpers used by readers/seo render paths.
 function bd_render_blocks(array $blocks): string { $h=''; foreach($blocks as $b){ $t=esc_html((string)($b['text']??'')); if($t==='')continue; $h.= ($b['type']??'paragraph')==='heading'?"<h2>$t</h2>":"<p>$t</p>"; } return $h; }

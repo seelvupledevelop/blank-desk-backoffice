@@ -26,3 +26,9 @@ Rules:
 - Unknown or draft: 404. Do not leak private drafts.
 - Old routes: permanent redirect to the new canonical URL.
 - Reserve system paths: wp-admin, REST, feeds, sitemaps, webhooks.
+
+## Local desks, directory and Global appearance
+- 36 local city desks route through the same registry as Global, e.g. `/Sydney/English/Economy/`, `/Tokyo/Japanese/Business/`.
+- `GET /blank-desk/v1/directory` returns Global, countries -> cities -> desk codes, the 36-city production roster count, allowed languages and sections. The admin Directory screen (`bd-directory`) renders the same data.
+- Story translations share `bd_story_group`: each language has its own URL and appears in `bd_story_translations()`.
+- A Global story with `bd_local_desks` containing a desk code appears on that desk's landing page (`bd_landing_story_ids()`) while its canonical URL stays `/Global/...`. No copy and no redirect are created.

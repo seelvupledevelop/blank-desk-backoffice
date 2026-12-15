@@ -8,7 +8,7 @@ defined('ABSPATH')||exit;
 
 add_action('admin_menu',function(){
     add_submenu_page('bd','Readers','Readers','manage_options','bd-readers','bd_admin_readers');
-    add_submenu_page('bd','Newsletter','Newsletter','manage_options','bd-newsletter','bd_admin_newsletter');
+    add_submenu_page('bd','Reader newsletter','Reader newsletter','manage_options','bd-readers-newsletter','bd_admin_newsletter');
     add_submenu_page('bd','Retention','Retention','manage_options','bd-retention','bd_admin_retention');
 });
 
@@ -191,13 +191,13 @@ add_action('admin_post_bd_newsletter_queue',function(){
     $stories=array_filter(array_map('intval',(array)($_POST['stories']??[])));
     $id=bd_campaign_queue(sanitize_key((string)($_POST['edition']??'')),sanitize_key((string)($_POST['language']??'')),$stories);
     bd_audit(0,'campaign:'.$id,'queue','ok');
-    wp_safe_redirect(admin_url('admin.php?page=bd-newsletter&bd=queued_'.$id)); exit;
+    wp_safe_redirect(admin_url('admin.php?page=bd-readers-newsletter&bd=queued_'.$id)); exit;
 });
 add_action('admin_post_bd_newsletter_test',function(){
     check_admin_referer('bd_newsletter_test');
     if(!current_user_can('manage_options')) wp_die('Denied',403);
     $r=bd_newsletter_test_send(['to'=>(string)($_POST['to']??''),'edition'=>sanitize_key((string)($_POST['edition']??'')), 'language'=>sanitize_key((string)($_POST['language']??'')), 'stories'=>array_filter(array_map('intval',(array)($_POST['stories']??[])))]);
-    wp_safe_redirect(admin_url('admin.php?page=bd-newsletter&bd='.($r['ok']?'test_sent':'test_failed'))); exit;
+    wp_safe_redirect(admin_url('admin.php?page=bd-readers-newsletter&bd='.($r['ok']?'test_sent':'test_failed'))); exit;
 });
 
 function bd_admin_retention(): void {

@@ -23,7 +23,7 @@ Every site administrator is added as `network_admin` on every edition at `init` 
 - Success writes the option and one audit row. The public routes read the same option, so a segment change changes URLs on the next request.
 
 ## Health
-- View counts (BD-608) have no screen yet: the numbers are read through `GET /blank-desk/v1/stats` (admin only). A Health block with today, 7 days, 30 days and the top ten stories is an open item.
+- View counts (BD-608) have the Statistics screen now (blank-desk-statdesk, BD-609): edition dropdown, most used edition and language, country table, per-day table, hour-by-day heatmap, most read articles; `GET /blank-desk/v1/statdesk` is the admin REST route. Counts need statistics consent (blank-desk-consent). See `docs/statdesk-plugin.md`.
 - Blank Desk > Health is `manage_options` only. It shows the audit row count, the job count, the schema version, cron mode, the last cron run, the last retention run, the last mail sent, per-kind job health (queued, oldest age, failed, last finished, last error) and the failed-job count with its oldest time.
 - A job kind with no working processor is safe to fail, so it shows as `INFO`, not as `failed`. With no YouTube client the screen shows `INFO YouTube upload (no YouTube client, N old rows hidden)`. The Failed cell reads `0 (hidden)`, the rows stay in `bd_jobs` and their status does not change, the dead letter total counts only kinds that can run, and with `BD_YOUTUBE_MOCK=1` a `youtube_upload` job ends `done`. With a client set, the kind is normal again and a real failure counts.
 - When an audit insert fails, the screen shows a red "Audit write failed at ...: ..." notice. It stays until a write succeeds again. Treat it as an incident: high value changes are not being recorded.
@@ -50,7 +50,7 @@ Every site administrator is added as `network_admin` on every edition at `init` 
 ## Issue register
 - Filter by edition. Add form: edition and language pair, volume, number, date.
 - `bd_issue_create()` checks `manage_issue` on that edition, positive numbers, a real date, and one issue per edition, volume and number. The display string comes from `Issues::display()`, the same function the API uses. A Romanian or Hungarian locale gets its own format.
-- Status is draft or published. `bd_issue_set_status()` rechecks the desk right.
+- Status is draft or published. `bd_issue_set_status()` rechecks the desk right. Hungarian display is `I. évfolyam · N. lapszám`.
 
 ## Bulk preview
 1. Pick stories and an action (approve or publish). The list shows the current approval state.
@@ -59,6 +59,15 @@ Every site administrator is added as `network_admin` on every edition at `init` 
 4. Execute sends job id and digest to `bd_bulk_execute()`. Each item is rechecked: a changed revision is `stale`, a lost right is `denied`, an approval problem is `failed`, the rest run. Results are stored on the job row.
 
 A wrong digest is refused. A plan past its expiry is refused. A repeated execute on a done plan is safe because the revision check runs again.
+
+## Queue decisions and assignments
+- Queue screen: approve, request changes (`bd_return_story`), schedule (`bd_schedule`), correct (`bd_correct`) and retract (`bd_retract`) forms. Every form calls the same service function and the desk/language/section right as REST.
+- The story assignment is `bd_assign_story_writer()`; the membership editor is `bd_assign_membership()`.
+
+## New screens
+- Automation (`bd-automation`, manage_options): runs one mapped command with JSON payload through the same service and permission gate as REST/Cowboy; shows the last result.
+- Distribution (`bd-distribution`): pending social posts with the final URL and Approve/Reject, plus edition newsletter subscriber count and signup shortcode.
+- Podcast (`bd-podcast`): upload audio with duration, description and transcript; episode list shows audio metadata and transcript link.
 
 ## Checks
 ```bash
@@ -71,7 +80,11 @@ python3 plugins/blank-desk-editorial/tests/http-admin.py
 The HTTP test reads the CSRF nonce from each form, posts it back to `admin-post.php`, and then verifies the stored result. It restores the edition label it changes.
 
 ## Limits
-- No drag-and-drop front page and no media screen yet.
+- No drag-and-drop front page. Podcast upload has its own screen; general media library editing stays in WordPress.
 - Issue status is draft or published only; there is no archive or lock.
 - The screens need WordPress admin access. Desk writers are subscribers, so they work through the REST routes, not these pages.
 - English labels only in the UI.
+- Background Jobs screen (blank-desk-scheduler, BD-610): queue runner state, counts, and one row per item with kind, status, attempts, Action Scheduler id and outcome. REST: GET/POST /blank-desk/v1/queue/{items,enqueue,run}, admin only. See docs/jobdesk-plugin.md.
+
+- Directory screen (blank-desk-core): Global desk, country/city table, allowed languages and sections. Slug `bd-directory`. REST `GET /blank-desk/v1/directory`.
+- Presentations screen (blank-desk-presentations): desk and language loader, lead story IDs, carousel order, grids JSON, quote style, drop cap, image placement and animation preset selects. Slug `bd-presentations`. REST `GET/POST /blank-desk/v1/presentations`. See docs/presentations-plugin.md.

@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+use EclecticEdition\BlankDesk\Editions;
 /**
  * Admin screens: Editions and languages, Newsroom queue, Issue register, Bulk preview.
  *
@@ -6,7 +8,6 @@
  * (bd_save_editions, bd_queue_decision, bd_issue_create, bd_bulk_preview, bd_bulk_execute).
  * A screen never decides access by itself.
  */
-declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 add_action('admin_menu',function(){
@@ -34,7 +35,7 @@ function bd_admin_redirect(string $page,string $msg,string $reason='',array $ext
     $args=['page'=>$page,'bd_msg'=>$msg]; if($reason!=='') $args['bd_reason']=$reason;
     wp_safe_redirect(add_query_arg(array_merge($args,$extra),admin_url('admin.php'))); exit;
 }
-function bd_editions_opt(): array { return get_option('bd_editions',[])?:[]; }
+if(!function_exists('bd_editions_opt')){ function bd_editions_opt(): array { return get_option('bd_editions',Editions::seed()); } }
 
 // -------- Story edit screen: one true sentence about saving --------
 /**
@@ -109,6 +110,20 @@ add_action('admin_post_bd_queue_decide',function(){
     $note=(string)($_POST['note']??'');
     $r=bd_queue_decision($id,get_current_user_id(),$decision,$note);
     $r['error']??null ? bd_admin_redirect('bd-queue','error',$r['error']) : bd_admin_redirect('bd-queue',$decision==='approve'?'approved':'changes');
+});
+
+add_action('admin_post_bd_story_workflow',function(){
+    check_admin_referer('bd_story_workflow');
+    $id=(int)($_POST['story']??0); $op=(string)($_POST['op']??''); $arg=(string)($_POST['arg']??'');
+    $uid=get_current_user_id();
+    $r=match($op){
+        'schedule'=>bd_schedule($id,$uid,$arg),
+        'correct'=>bd_correct($id,$uid,$arg),
+        'retract'=>bd_retract($id,$uid,$arg),
+        'return'=>bd_return_story($id,$uid,$arg),
+        default=>['error'=>'bad_op'],
+    };
+    $r['error']??null ? bd_admin_redirect('bd-queue','error',$r['error']) : bd_admin_redirect('bd-queue','saved');
 });
 
 add_action('admin_post_bd_media_rights',function(){

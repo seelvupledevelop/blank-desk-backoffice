@@ -57,9 +57,11 @@ check('blocks-allowlist',count(Blocks::fromHermes([['type'=>'paragraph','text'=>
 check('plans-paid-only-active', Plans::isPaid('digital','active') && !Plans::isPaid('digital','expired') && !Plans::isPaid('free','active'));
 check('plans-label', Plans::label('annual','active')==='paid' && Plans::label('digital','expired')==='expired' && Plans::label('free','none')==='free');
 check('prefs-three-themes', count(Prefs::THEMES)===3 && Prefs::themeName('3')==='dark');
-check('prefs-sanitize-fallbacks', Prefs::sanitize(['theme'=>'9','language'=>'ZZ','edition'=>'Rome!'])===['theme'=>'1','language'=>'zz','edition'=>'']);
+check('prefs-sanitize-fallbacks', Prefs::sanitize(['theme'=>'9','language'=>'ZZ','edition'=>'Rome!'])===['theme'=>'1','language'=>'zz','edition'=>'','mix'=>'balanced']);
 check('prefs-drops-bad-language', Prefs::sanitize(['language'=>'deutsch'])['language']==='');
-check('prefs-roundtrip', Prefs::decode(Prefs::encode(['theme'=>'2','language'=>'it','edition'=>'rome']))===['theme'=>'2','language'=>'it','edition'=>'rome']);
+check('prefs-roundtrip', Prefs::decode(Prefs::encode(['theme'=>'2','language'=>'it','edition'=>'rome','mix'=>'local']))===['theme'=>'2','language'=>'it','edition'=>'rome','mix'=>'local']);
+check('prefs-mix-rules', Prefs::sanitize(['mix'=>'bad'])['mix']==='balanced' && Prefs::sanitize(['mix'=>'global'])['mix']==='global' && count(Prefs::MIXES)===3);
+check('editions-36-roster', Editions::local_count()===36 && count(Editions::seed())===39);
 check('prefs-decode-percent-encoded-legacy', Prefs::decode(rawurlencode('{"theme":"3"}'))['theme']==='3');
 check('prefs-empty-cookie-default', Prefs::decode(null)===Prefs::DEFAULT);
 check('retention-defaults', Retention::policy([])['audit_days']===180 && Retention::policy([])['inactive_anonymize_days']===0);

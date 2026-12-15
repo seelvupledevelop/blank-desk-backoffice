@@ -25,7 +25,7 @@ cd blank-desk-backoffice/blank-desk
 docker compose -f docker-compose.staging.yml up -d --wait
 docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint sh cli /bd-scripts/setup-fresh.sh
 ```
-Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, activates all 16 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice.
+Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, activates all 18 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice.
 
 The `cli` service sits behind the `cli` profile, so `up` starts only `db` and `wp`. Both have health checks; `--wait` returns when the site answers.
 
@@ -33,7 +33,7 @@ The `cli` service sits behind the `cli` profile, so `up` starts only `db` and `w
 See `docs/upgrade-path.md` for the full rules. Short form:
 ```bash
 sh scripts/restore-package.sh                      # prove a restore from the package first
-# replace the 13 plugin folders in wp-content/plugins with the new release
+# replace the 18 plugin folders in wp-content/plugins with the new release
 docker exec NAME-wp sh -c 'wp eval "bd_migrate_run();" --allow-root'   # or wait one cron tick
 sh scripts/install-package.sh --doctor NAME
 ```
@@ -166,11 +166,11 @@ cd ../wordpress-plain && docker compose -f docker-compose.yml down -v
 ## Release artefacts
 ```bash
 cd blank-desk-backoffice/blank-desk && sh scripts/build-zips.sh
-cd dist && sha256sum -c checksums.txt   # 10 zips, all OK
+cd dist && sha256sum -c checksums.txt   # 18 zips, all OK
 ```
 
 ## Migration from legacy
-There is no migration importer in the plugins. `blank-desk-compat` is URL shims only (`change_newspaper_url()`, `change_front_plan()`, plus a `[bd_story]` shortcode). The steps below are the required procedure for work that does not exist yet, not a built feature. Dry run, then apply, then verify, then rollback or export. Map old ids to new ids, keep old URLs or add validated redirects, quarantine unknown desk or language. Never import `blank.sql.gz` into a live site. Never move test payment ids to live. Never run old and new route, billing or sitemap owners at the same time.
+`blank-desk-compat` now has a real migration path: `bd_compat_migration_plan()` (dry run), `bd_compat_migration_apply()` (idempotent draft import with old-id meta and optional redirect), `bd_compat_migration_verify()` and `bd_compat_migration_rollback()`. The last 20 runs are in option `bd_compat_runs`. The legacy helper and shortcode inventory is in `docs/legacy-compatibility.md`. Dry run, then apply, then verify, then rollback or export. Never run this on production without a database backup. Map old ids to new ids, keep old URLs or add validated redirects, quarantine unknown desk or language. Never import `blank.sql.gz` into a live site. Never move test payment ids to live. Never run old and new route, billing or sitemap owners at the same time.
 
 ## Break-glass and lockout
 Admin-only and audited in `bd_audit`. `change-shield` is not reused as a firewall.
@@ -245,8 +245,14 @@ plugin inventory, one line per plugin; the doctor, and with `--both` the doctor 
 Hermes AI setup (6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
 anonymous caller, and the model endpoint — none is configured, by design, because the commands run in-process;
 set `BD_AI_ENDPOINT` to make the run fetch one and FAIL when it does not answer); the unit suite; every test file
-that prints its own count (33 suites, 818 checks on staging, 819 on the plain stack); the release zips with their checksums; and with `--install`
-the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=29 fail=0`).
+that prints its own count (39 suites, 1018 checks on staging, 1019 on the plain stack); the release zips with their checksums; and with `--install`
+the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=42 fail=0`).
+
+One test needs a dev dependency that is not part of the package: `tests/live-action-scheduler.php`
+asserts the real Action Scheduler bridge. The staging stack mounts it from `dev-plugins/action-scheduler`
+(wp, cli, cron) and the plain stack has it in `wordpress-plain/wordpress/wp-content/plugins/action-scheduler`;
+both setup scripts activate it when it is installed. Without it that suite fails (`0 passed, 1 failed`),
+it does not skip.
 
 The report ends with one line per area — `WORKING`, `FAILED` or `SKIPPED` with the reason — then `WHAT WORKS`,
 then `CHECK OK` or `CHECK FAILED`:
@@ -260,8 +266,8 @@ WORKING  doctor (staging) — 62 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 33 suites, 818 passed, 0 failed
-WORKING  zip build and checksums — 16 zips, 16 checksum OK, 16 declared
+WORKING  live suites — 38 suites, 928 passed, 0 failed
+WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
 CHECK OK — nothing failed. 0 item(s) skipped.

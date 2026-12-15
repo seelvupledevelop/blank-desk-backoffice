@@ -18,7 +18,13 @@ else
   echo "SKIP install (already installed)"
 fi
 
-$WP plugin activate blank-desk-core blank-desk-editorial blank-desk-automation blank-desk-seo blank-desk-readers blank-desk-ads blank-desk-distribution blank-desk-media blank-desk-guard blank-desk-compat blank-desk-activity blank-desk-users blank-desk-newsletter
+$WP plugin activate blank-desk-core blank-desk-editorial blank-desk-automation blank-desk-seo blank-desk-readers blank-desk-ads blank-desk-distribution blank-desk-media blank-desk-guard blank-desk-compat blank-desk-activity blank-desk-users blank-desk-newsletter blank-desk-mail blank-desk-consent blank-desk-statdesk blank-desk-scheduler blank-desk-presentations
+# Dev dependency of tests/live-action-scheduler.php: the real Action Scheduler plugin.
+# It is not part of the Blank Desk package; the test fails, it does not skip, without it.
+if $WP plugin is-installed action-scheduler >/dev/null 2>&1; then
+  $WP plugin activate action-scheduler >/dev/null
+fi
+
 $WP rewrite structure '/%postname%/' --hard
 $WP eval-file wp-content/plugins/blank-desk-core/install/htaccess.php
 $WP eval-file wp-content/plugins/blank-desk-core/install/seed.php

@@ -97,6 +97,19 @@ add_action('admin_post_bd_ad_placement_save',function(){
     wp_safe_redirect(add_query_arg(['page'=>'bd-ads','bd_msg'=>'saved'],admin_url('admin.php'))); exit;
 });
 
+add_action('admin_post_bd_ad_placement_approve',function(){
+    check_admin_referer('bd_ad_placement_approve');
+    $r=bd_ad_placement_approve((int)($_POST['id']??0),get_current_user_id());
+    if(isset($r['error'])){ wp_safe_redirect(add_query_arg(['page'=>'bd-ads','bd_msg'=>'error','bd_reason'=>$r['error']],admin_url('admin.php'))); exit; }
+    wp_safe_redirect(add_query_arg(['page'=>'bd-ads','bd_msg'=>'approved'],admin_url('admin.php'))); exit;
+});
+add_action('admin_post_bd_ad_placement_reject',function(){
+    check_admin_referer('bd_ad_placement_reject');
+    $r=bd_ad_placement_reject((int)($_POST['id']??0),get_current_user_id());
+    if(isset($r['error'])){ wp_safe_redirect(add_query_arg(['page'=>'bd-ads','bd_msg'=>'error','bd_reason'=>$r['error']],admin_url('admin.php'))); exit; }
+    wp_safe_redirect(add_query_arg(['page'=>'bd-ads','bd_msg'=>'rejected'],admin_url('admin.php'))); exit;
+});
+
 add_action('admin_post_bd_ad_placement_delete',function(){
     check_admin_referer('bd_ad_placement_delete');
     $r=bd_ad_placement_delete((int)($_POST['id']??0));
@@ -120,6 +133,7 @@ function bd_admin_ads(): void {
     $msg=isset($_GET['bd_msg'])?sanitize_key((string)$_GET['bd_msg']):'';
     if($msg==='saved') echo '<div class="notice notice-success"><p>Saved.</p></div>';
     if($msg==='error') echo '<div class="notice notice-error"><p>Action refused: '.esc_html(sanitize_key((string)($_GET['bd_reason']??''))).'</p></div>';
+    if(in_array($msg,['approved','rejected'],true)) echo '<div class="notice notice-success"><p>'.esc_html(ucfirst($msg)).'.</p></div>';
 
     echo '<h2>Slots</h2>';
     foreach(BD_AD_SLOT_NAMES as $name){
@@ -149,7 +163,10 @@ function bd_admin_ads(): void {
         foreach($rows as $r){
             $start=(string)($r['start_at']??''); $end=(string)($r['end_at']??'');
             $window=($start!==''?esc_html($start):'—').' &rarr; '.($end!==''?esc_html($end):'no end');
-            echo '<tr><td>'.esc_html((string)$r['slot']).'</td><td>'.esc_html((string)$r['edition']).'</td><td>'.esc_html((string)$r['language']).'</td><td>'.esc_html((string)$r['size']).'</td><td>'.esc_html((string)$r['network']).(!empty($r['house'])?' (house)':'').'</td><td>'.esc_html((string)$r['campaign']).'<br><code>'.esc_html((string)$r['unit']).'</code></td><td>'.esc_html((string)$r['weight']).'</td><td>'.$window.'</td><td>'.(!empty($r['active'])?'active':'off').'</td><td>';
+            $approval=(string)($r['approval']??'pending');
+            echo '<tr><td>'.esc_html((string)$r['slot']).'</td><td>'.esc_html((string)$r['edition']).'</td><td>'.esc_html((string)$r['language']).'</td><td>'.esc_html((string)$r['size']).'</td><td>'.esc_html((string)$r['network']).(!empty($r['house'])?' (house)':'').'</td><td>'.esc_html((string)$r['campaign']).'<br><code>'.esc_html((string)$r['unit']).'</code></td><td>'.esc_html((string)$r['weight']).'</td><td>'.$window.'</td><td>'.(!empty($r['active'])?'active':'off').'<br><strong>'.esc_html($approval).'</strong></td><td>';
+            if($approval!=='approved'&&$canWrite){ echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_ad_placement_approve"><input type="hidden" name="id" value="'.esc_attr((string)$r['id']).'">'; wp_nonce_field('bd_ad_placement_approve'); echo '<button class="button button-primary">Approve</button></form>'; }
+            if($approval!=='rejected'&&$canWrite){ echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_ad_placement_reject"><input type="hidden" name="id" value="'.esc_attr((string)$r['id']).'">'; wp_nonce_field('bd_ad_placement_reject'); echo '<button class="button">Reject</button></form>'; }
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_ad_placement_delete"><input type="hidden" name="id" value="'.esc_attr((string)$r['id']).'">';
             wp_nonce_field('bd_ad_placement_delete');
             echo '<button class="button button-link-delete"'.($canWrite?'':' disabled').'>Remove</button></form></td></tr>';

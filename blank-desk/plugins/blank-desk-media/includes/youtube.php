@@ -51,6 +51,14 @@ function bd_youtube_process_job(int $jobId): array {
         return ['ok'=>true,'mock'=>true];
     }
     if(!bd_youtube_configured()) return ['error'=>'not_configured'];
+    // Local mock capture: a filter can return an upload result without a real client.
+    // This mirrors the Stripe adapter pattern (bd_stripe_api_post) and lets smoke
+    // tests exercise the upload path without a built YouTube client.
+    $via=apply_filters('bd_youtube_upload_capture',null,$jobId,$p);
+    if(is_array($via)&&($via['ok']??false)===true){
+        $wpdb->update("{$wpdb->prefix}bd_jobs",['status'=>'done','finished_at'=>current_time('mysql'),'external_id'=>(string)($via['video_id']??'')],['id'=>$jobId]);
+        return ['ok'=>true,'mock'=>true,'captured'=>true,'video_id'=>(string)($via['video_id']??'')];
+    }
     // Credentials alone do not upload: the client is not built, so the job is refused, never failed.
     return ['error'=>'client_not_built'];
 }
@@ -76,4 +84,34 @@ function bd_admin_youtube(): void {
         echo '</tbody></table>';
     }
     echo '<p class="description">Uploads run as private jobs via the cron runner. A job needs a media id and a language.</p></div>';
+}
+
+/**
+ * Request public publication for one uploaded job. This is separate from the
+ * permission to upload: the upload job keeps privacy=private, and only this
+ * operator decision records that the video may be made public later.
+ */
+function bd_youtube_request_public(int $jobId,int $uid): array {
+    global $wpdb;
+    if(!current_user_can('manage_options')) return ['error'=>'denied'];
+    $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_jobs WHERE id=%d AND kind='youtube_upload'",$jobId),ARRAY_A);
+    if(!$row) return ['error'=>'not_found'];
+    $p=json_decode((string)$row['payload'],true)?:[];
+    if(array_key_exists('public_approval',$p)&&($p['public_approval']['decision']??'')==='approved'){ return ['ok'=>true,'job_id'=>$jobId,'public'=>true]; }
+    $p['privacy']='private';
+    $p['public_approval']=['by'=>$uid,'at'=>current_time('mysql',true),'decision'=>'approved'];
+    $wpdb->update("{$wpdb->prefix}bd_jobs",['payload'=>wp_json_encode($p)],['id'=>$jobId]);
+    if(function_exists('bd_audit')) bd_audit($uid,'youtube:'.$jobId,'approve_public','ok');
+    return ['ok'=>true,'job_id'=>$jobId,'public'=>true,'upload_privacy'=>'private'];
+}
+function bd_youtube_public_allowed(int $jobId): bool {
+    global $wpdb;
+    $raw=$wpdb->get_var($wpdb->prepare("SELECT payload FROM {$wpdb->prefix}bd_jobs WHERE id=%d AND kind='youtube_upload'",$jobId));
+    $p=json_decode((string)$raw,true)?:[]; return ($p['public_approval']['decision']??'')==='approved';
+}
+function bd_youtube_public_state(int $jobId): array {
+    global $wpdb;
+    $raw=$wpdb->get_var($wpdb->prepare("SELECT payload FROM {$wpdb->prefix}bd_jobs WHERE id=%d AND kind='youtube_upload'",$jobId));
+    $p=json_decode((string)$raw,true)?:[];
+    return ['privacy'=>(string)($p['privacy']??'private'),'public_allowed'=>($p['public_approval']['decision']??'')==='approved','approval'=>$p['public_approval']??null];
 }

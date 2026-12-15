@@ -56,6 +56,13 @@ services:
       - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
       - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
       - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+      - ./plugins/blank-desk-mail:/var/www/html/wp-content/plugins/blank-desk-mail
+      - ./plugins/blank-desk-consent:/var/www/html/wp-content/plugins/blank-desk-consent
+      - ./plugins/blank-desk-statdesk:/var/www/html/wp-content/plugins/blank-desk-statdesk
+      - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
+      - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
+      # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
 
   cli:
     image: wordpress:cli-php8.3
@@ -90,6 +97,13 @@ services:
       - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
       - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
       - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+      - ./plugins/blank-desk-mail:/var/www/html/wp-content/plugins/blank-desk-mail
+      - ./plugins/blank-desk-consent:/var/www/html/wp-content/plugins/blank-desk-consent
+      - ./plugins/blank-desk-statdesk:/var/www/html/wp-content/plugins/blank-desk-statdesk
+      - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
+      - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
+      # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
       - ./scripts:/bd-scripts:ro
       - ./tests:/bd-tests:ro
     working_dir: /var/www/html
@@ -127,6 +141,13 @@ services:
       - ./plugins/blank-desk-activity:/var/www/html/wp-content/plugins/blank-desk-activity
       - ./plugins/blank-desk-users:/var/www/html/wp-content/plugins/blank-desk-users
       - ./plugins/blank-desk-newsletter:/var/www/html/wp-content/plugins/blank-desk-newsletter
+      - ./plugins/blank-desk-mail:/var/www/html/wp-content/plugins/blank-desk-mail
+      - ./plugins/blank-desk-consent:/var/www/html/wp-content/plugins/blank-desk-consent
+      - ./plugins/blank-desk-statdesk:/var/www/html/wp-content/plugins/blank-desk-statdesk
+      - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
+      - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
+      # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
     working_dir: /var/www/html
 
 volumes:

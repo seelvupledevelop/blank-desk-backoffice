@@ -6,6 +6,8 @@ Date: 2026-12-14
 
 Note: Hermes AI (newspaper automation) is unrelated to hermes-desk (a separate customer support desk project in its own repo).
 
+Agent write authority: decided in `docs/hermes-write-authority.md` (2026-12-15). The agent keeps no desk seat; it gets one scoped command, `stories:create`, draft only. No code yet.
+
 ## 1. Readiness status
 
 All 13 blank-desk plugins are ready at 100%. BD-504 (providers) is blocked on real keys.

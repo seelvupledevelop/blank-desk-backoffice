@@ -1,2 +1,4 @@
-# Timestamped run reports are scratch; the two named proofs are committed.
 reports/check-all-20*.txt
+
+# A downloaded third-party dev dependency (Action Scheduler), not part of the package.
+dev-plugins/

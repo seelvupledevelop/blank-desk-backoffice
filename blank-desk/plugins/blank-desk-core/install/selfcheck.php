@@ -51,7 +51,7 @@ if(function_exists('bd_migrate_status')){
 } else scline('FAIL','schema at target','bd_migrate_status missing');
 
 // ---------- 3. Tables this release needs ----------
-foreach(['bd_jobs','bd_newsletter','bd_idempotency','bd_story_meta','bd_audit','bd_stats','bd_activity','bd_login_log','bd_nl_campaign'] as $table){
+foreach(['bd_jobs','bd_newsletter','bd_idempotency','bd_story_meta','bd_audit','bd_stats','bd_activity','bd_login_log','bd_nl_campaign','bd_mail_log','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_sched_items','bd_redirects','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_consent','bd_newspaper_layout','bd_presentations'] as $table){
     $t=$wpdb->prefix.$table;
     sccheck('table '.$table,(string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$t))===$t);
 }

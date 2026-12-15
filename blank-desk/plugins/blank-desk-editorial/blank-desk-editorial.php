@@ -11,15 +11,15 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+require_once __DIR__.'/includes/core-fallback.php';
 use EclecticEdition\BlankDesk\{Access,Workflow,Issues,BulkPlan,Editions};
 add_action('init',function(){ global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $c=$wpdb->get_charset_collate();
  $wpdb->query("CREATE TABLE IF NOT EXISTS {$wpdb->prefix}bd_memberships (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, user_id BIGINT NOT NULL, edition VARCHAR(64) NOT NULL, role VARCHAR(32) NOT NULL, languages LONGTEXT, sections LONGTEXT, PRIMARY KEY(id), UNIQUE KEY u (user_id,edition)) $c;");
  $wpdb->query("CREATE TABLE IF NOT EXISTS {$wpdb->prefix}bd_placements (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, edition VARCHAR(64) NOT NULL, language VARCHAR(16) NOT NULL, slot VARCHAR(32) NOT NULL, story_ids LONGTEXT, layout_token VARCHAR(32) NOT NULL DEFAULT 'grid', scheduled_at DATETIME NULL, PRIMARY KEY(id), KEY e (edition,language,slot)) $c;");
  $wpdb->query("CREATE TABLE IF NOT EXISTS {$wpdb->prefix}bd_issues (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, edition VARCHAR(64) NOT NULL, volume INT NOT NULL, issue_number INT NOT NULL, issue_date DATE NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'draft', display_string VARCHAR(255) NOT NULL DEFAULT '', PRIMARY KEY(id), UNIQUE KEY u (edition,volume,issue_number)) $c;");
 });
-function bd_memberships_for(int $uid): array { global $wpdb; $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_memberships WHERE user_id=%d",$uid),ARRAY_A)?:[]; $out=[]; foreach($rows as $r) $out[$r['edition']]=['role'=>$r['role'],'languages'=>json_decode($r['languages']?:'[]',true)?:[],'sections'=>json_decode($r['sections']?:'[]',true)?:[]]; return $out; }
-function bd_can(int $uid,string $edition,string $action,string $lang='',string $section=''): bool { $m=bd_memberships_for($uid); return (new Access([$uid=>$m]))->can($uid,$edition,$action,$lang,$section); }
+if(!function_exists('bd_memberships_for')){ function bd_memberships_for(int $uid): array { global $wpdb; $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_memberships WHERE user_id=%d",$uid),ARRAY_A)?:[]; $out=[]; foreach($rows as $r) $out[$r['edition']]=['role'=>$r['role'],'languages'=>json_decode($r['languages']?:'[]',true)?:[],'sections'=>json_decode($r['sections']?:'[]',true)?:[]]; return $out; } }
+if(!function_exists('bd_can')){ function bd_can(int $uid,string $edition,string $action,string $lang='',string $section=''): bool { $m=bd_memberships_for($uid); return (new Access([$uid=>$m]))->can($uid,$edition,$action,$lang,$section); } }
 // Enforce workflow on status transitions; published pins approved revision.
 function bd_workflow_bypass(?bool $set=null): bool { static $b=false; if($set!==null) $b=$set; return $b; }
 add_action('transition_post_status',function($new,$old,$post){ static $busy=false; if($busy||bd_workflow_bypass()||get_post_type($post)!=='bd_story')return;
@@ -241,6 +241,108 @@ function bd_bulk_preview(array $ids,string $action,int $uid): array {
         $plan['items'][$i]['language']=(string)get_post_meta((int)$it['id'],'bd_language',true);
     }
     return $plan;
+}
+
+// --- Newsroom assignments: desk/language/section membership and story writer ---
+/** Assign one user to a desk scope. Only a network_admin on that desk may assign. */
+function bd_assign_membership(int $userId,string $edition,string $role,array $languages,array $sections,int $actor): array {
+    global $wpdb;
+    $u=get_userdata($userId); if(!$u) return ['error'=>'no_user'];
+    if(!bd_can($actor,$edition,'manage_any')) return ['error'=>'denied'];
+    $eds=get_option('bd_editions',Editions::seed());
+    $ed=Editions::find($eds,$edition); if(!$ed) return ['error'=>'no_desk'];
+    $roles=['writer','section_editor','chief_editor','network_admin'];
+    if(!in_array($role,$roles,true)) return ['error'=>'bad_role'];
+    $allowedLangs=array_keys((array)($ed['languages']??[])); $cleanLangs=[];
+    foreach($languages as $l){ $l=sanitize_key((string)$l); if($l==='') continue; if(!in_array($l,$allowedLangs,true)) return ['error'=>'bad_language.'.$l]; if(!in_array($l,$cleanLangs,true)) $cleanLangs[]=$l; }
+    $allowedSecs=array_keys((array)get_option('bd_sections',[])); $cleanSecs=[];
+    foreach($sections as $sec){ $sec=sanitize_key((string)$sec); if($sec==='') continue; if(!in_array($sec,$allowedSecs,true)) return ['error'=>'bad_section.'.$sec]; if(!in_array($sec,$cleanSecs,true)) $cleanSecs[]=$sec; }
+    $wpdb->replace("{$wpdb->prefix}bd_memberships",['user_id'=>$userId,'edition'=>$edition,'role'=>$role,'languages'=>wp_json_encode($cleanLangs),'sections'=>wp_json_encode($cleanSecs)]);
+    bd_audit($actor,"membership:$userId",'assign:'.$edition.':'.$role,'ok');
+    return ['ok'=>true,'user_id'=>$userId,'edition'=>$edition,'role'=>$role,'languages'=>$cleanLangs,'sections'=>$cleanSecs];
+}
+/** Assign a writer to one story. The writer must have edit_own scope on the story desk. */
+function bd_assign_story_writer(int $id,int $writerId,int $actor): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_found'];
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $section=(string)get_post_meta($id,'bd_primary_section',true);
+    if(!bd_can($actor,$edition,'review',$lang,$section)) return ['error'=>'denied'];
+    if(!bd_can($writerId,$edition,'edit_own',$lang,$section)) return ['error'=>'not_eligible'];
+    update_post_meta($id,'bd_assigned_writer',$writerId);
+    bd_audit($actor,"story:$id",'assign_writer:'.$writerId,'ok');
+    return ['ok'=>true,'story_id'=>$id,'writer_id'=>$writerId];
+}
+function bd_assigned_writer(int $id): int { return (int)get_post_meta($id,'bd_assigned_writer',true); }
+
+// --- Workflow decisions: approve, return, schedule, publish, correct, retract ---
+/** Return a queued story to the writer with a required note. */
+function bd_return_story(int $id,int $uid,string $note): array {
+    return bd_queue_decision($id,$uid,'request_changes',$note);
+}
+/** Schedule an approved story for later publication. Needs publish right and valid approval. */
+function bd_schedule(int $id,int $uid,string $when): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_found'];
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $section=(string)get_post_meta($id,'bd_primary_section',true);
+    if(!bd_can($uid,$edition,'publish',$lang,$section)) return ['error'=>'denied'];
+    $ts=strtotime($when); if($ts===false||$ts<time()-60) return ['error'=>'bad_when'];
+    if(!bd_approval_valid($id)) return ['error'=>'not_approved'];
+    $from=(string)get_post_status($id);
+    if(!in_array($from,['approved','pending_review'],true)) return ['error'=>'bad_transition'];
+    if($from==='approved'&&!Workflow::canTransition($from,'scheduled')) return ['error'=>'bad_transition'];
+    $at=gmdate('Y-m-d H:i:s',$ts);
+    update_post_meta($id,'bd_scheduled_at',$at);
+    bd_workflow_bypass(true); wp_update_post(['ID'=>$id,'post_status'=>'scheduled']); bd_workflow_bypass(false);
+    bd_audit($uid,"story:$id",'schedule:'.$at,'ok');
+    return ['ok'=>true,'status'=>'scheduled','scheduled_at'=>$at];
+}
+/** Mark a published story corrected with a correction note. Needs publish right. */
+function bd_correct(int $id,int $uid,string $note=''): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_found'];
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $section=(string)get_post_meta($id,'bd_primary_section',true);
+    if(!bd_can($uid,$edition,'publish',$lang,$section)) return ['error'=>'denied'];
+    $from=(string)get_post_status($id);
+    if($from!=='published'&&$from!=='publish') return ['error'=>'bad_transition'];
+    if(!Workflow::canTransition(published_state($from),'corrected')) return ['error'=>'bad_transition'];
+    update_post_meta($id,'bd_correction',['by'=>$uid,'at'=>time(),'note'=>sanitize_textarea_field(substr($note,0,500))]);
+    bd_workflow_bypass(true); wp_update_post(['ID'=>$id,'post_status'=>'corrected']); bd_workflow_bypass(false);
+    bd_audit($uid,"story:$id",'correct','ok');
+    return ['ok'=>true,'status'=>'corrected','note'=>sanitize_textarea_field(substr($note,0,500))];
+}
+function published_state(string $status): string { return $status==='publish'?'published':$status; }
+/** Retract a published story with a reason. Needs publish right. */
+function bd_retract(int $id,int $uid,string $reason=''): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_found'];
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $section=(string)get_post_meta($id,'bd_primary_section',true);
+    if(!bd_can($uid,$edition,'publish',$lang,$section)) return ['error'=>'denied'];
+    $from=published_state((string)get_post_status($id));
+    if(!Workflow::canTransition($from,'retracted')) return ['error'=>'bad_transition'];
+    update_post_meta($id,'bd_retraction',['by'=>$uid,'at'=>time(),'reason'=>sanitize_textarea_field(substr($reason,0,500))]);
+    bd_workflow_bypass(true); wp_update_post(['ID'=>$id,'post_status'=>'retracted']); bd_workflow_bypass(false);
+    bd_audit($uid,"story:$id",'retract','ok');
+    return ['ok'=>true,'status'=>'retracted','reason'=>sanitize_textarea_field(substr($reason,0,500))];
+}
+/** Move one story to another section; the old route gets a redirect from core. Needs publish right. */
+function bd_move_section(int $id,int $uid,string $section): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_found'];
+    $sections=(array)get_option('bd_sections',[]); $section=sanitize_key($section);
+    if(!isset($sections[$section])) return ['error'=>'bad_section'];
+    $edition=(string)get_post_meta($id,'bd_edition',true); $lang=(string)get_post_meta($id,'bd_language',true); $old=(string)get_post_meta($id,'bd_primary_section',true);
+    if(!bd_can($uid,$edition,'publish',$lang,$old)) return ['error'=>'denied'];
+    if($old===$section) return ['error'=>'same_section'];
+    update_post_meta($id,'bd_primary_section',$section);
+    bd_audit($uid,"story:$id",'move_section:'.$section,'ok');
+    return ['ok'=>true,'id'=>$id,'from'=>$old,'to'=>$section,'url'=>bd_story_url($id)];
+}
+/** Bulk move sections with the same per-story permission check as a single move. */
+function bd_bulk_move_section(array $ids,int $uid,string $section): array {
+    $sections=(array)get_option('bd_sections',[]); $section=sanitize_key($section);
+    if(!isset($sections[$section])) return ['error'=>'bad_section'];
+    $results=[];
+    foreach($ids as $id){
+        $id=(int)$id; $r=bd_move_section($id,$uid,$section);
+        $results[]=['id'=>$id,'status'=>isset($r['error'])?'denied_or_failed':'ok','error'=>$r['error']??null,'from'=>$r['from']??null,'to'=>$r['to']??null];
+    }
+    bd_audit($uid,'stories:bulk','move_section:'.$section.':'.count($results),'ok');
+    return ['ok'=>true,'section'=>$section,'results'=>$results];
 }
 
 // --- Front-page placements: the editor controls what appears on the front page ---

@@ -58,7 +58,130 @@ function bd_landing_title(array $res): string {
     if($lang!=='') $title.=' '.$r->languageLabel($code,$lang);
     return $title;
 }
-function bd_landing_html(array $res): string { $q=['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>20]; if(!empty($res['edition'])) $q['meta_query']=[['key'=>'bd_edition','value'=>$res['edition']]]; if(!empty($res['language'])) $q['meta_query']=[['key'=>'bd_edition','value'=>$res['edition']],['key'=>'bd_language','value'=>$res['language']]]; if(!empty($res['section'])) $q['meta_query']=[['key'=>'bd_edition','value'=>$res['edition']],['key'=>'bd_language','value'=>$res['language']],['key'=>'bd_primary_section','value'=>$res['section']]]; $items=get_posts($q); $h='<main class="bd-landing"><h1>'.esc_html(bd_landing_title($res)).(!empty($res['section'])?' '.esc_html((string)$res['section']):'').'</h1><ul>'; foreach($items as $p) $h.='<li><a href="'.esc_url(bd_story_url($p->ID)).'">'.esc_html($p->post_title).'</a></li>'; return $h.'</ul></main>'; }
+/** All allowed languages across the desk registry: code => label. */
+function bd_allowed_languages(): array {
+    $out=[];
+    foreach((array)get_option('bd_editions',Editions::seed()) as $e){
+        foreach((array)($e['languages']??[]) as $code=>$l){
+            if(!isset($out[$code])) $out[(string)$code]=(string)($l['segment']??$code);
+        }
+    }
+    ksort($out);
+    return $out;
+}
+/** Country/city directory built from the desk registry. No extra table. */
+function bd_directory(): array {
+    $eds=(array)get_option('bd_editions',Editions::seed());
+    $countries=[]; $desks=[]; $global=null;
+    foreach($eds as $e){
+        $code=(string)($e['code']??''); if($code==='') continue;
+        $langs=array_keys((array)($e['languages']??[]));
+        if($code==='global'){
+            $global=['code'=>'global','segment'=>(string)($e['segment']??'Global'),'languages'=>$langs];
+            continue;
+        }
+        $country=trim((string)($e['country']??'')); if($country==='') $country='Other';
+        $city=trim((string)($e['city']??'')); if($city==='') $city=(string)($e['segment']??$code);
+        $countries[$country][$city][]=$code;
+        $desks[]=['code'=>$code,'segment'=>(string)($e['segment']??$code),'country'=>$country,'city'=>$city,'languages'=>$langs,'primary_language'=>(string)($e['primary_language']??'')];
+    }
+    ksort($countries);
+    foreach($countries as &$cities) ksort($cities);
+    unset($cities);
+    usort($desks,fn($a,$b)=>[$a['country'],$a['city']]<=>[$b['country'],$b['city']]);
+    return ['global'=>$global,'countries'=>$countries,'desks'=>$desks,'roster_count'=>Editions::local_count(),'desk_count'=>count($desks),'languages'=>bd_allowed_languages(),'sections'=>(array)get_option('bd_sections',Sections::seed())];
+}
+/** Directory screen under Blank Desk. */
+add_action('admin_menu',function(): void {
+    if(function_exists('add_submenu_page') && function_exists('bd_admin_page')){
+        add_submenu_page('bd','Directory','Directory','edit_posts','bd-directory','bd_directory_admin_page');
+    }
+},20);
+function bd_directory_admin_page(): void {
+    if(!current_user_can('edit_posts')) wp_die(esc_html('Not allowed.'));
+    $d=bd_directory();
+    echo '<div class="wrap"><h1>'.esc_html('Desk Directory').'</h1>';
+    echo '<p>'.esc_html('Global desk: ').esc_html((string)($d['global']['segment']??'Global')).' ('.esc_html(implode(', ', (array)($d['global']['languages']??[]))).')</p>';
+    echo '<p>'.esc_html('Local desks: ').(int)$d['desk_count'].' · '.esc_html('36-city production roster: ').(int)$d['roster_count'].'</p>';
+    echo '<h2>'.esc_html('Countries and cities').'</h2><table class="widefat striped"><thead><tr><th>Country</th><th>City</th><th>Desk</th><th>Languages</th></tr></thead><tbody>';
+    foreach($d['countries'] as $country=>$cities){
+        foreach($cities as $city=>$codes){
+            $langs=[];
+            foreach($d['desks'] as $row) if(in_array($row['code'],$codes,true)) $langs[]=$row['code'].': '.implode(', ',$row['languages']);
+            echo '<tr><td>'.esc_html((string)$country).'</td><td>'.esc_html((string)$city).'</td><td>'.esc_html(implode(', ',$codes)).'</td><td>'.esc_html(implode(' | ',$langs)).'</td></tr>';
+        }
+    }
+    echo '</tbody></table>';
+    echo '<h2>'.esc_html('Allowed languages').'</h2><p>'.esc_html(implode(', ', array_map(fn($c,$l)=>$c.' ('.$l.')', array_keys($d['languages']), $d['languages']))).'</p>';
+    echo '<h2>'.esc_html('Sections').'</h2><p>'.esc_html(implode(', ', array_map(fn($s)=>$s['code'], $d['sections']))).'</p></div>';
+}
+add_action('rest_api_init',function(): void {
+    register_rest_route('blank-desk/v1','/directory',['methods'=>'GET','callback'=>fn()=>bd_directory(),'permission_callback'=>'__return_true']);
+});
+/** Local desks where a story may appear without a copy. Its URL stays on its own desk. */
+function bd_story_local_desks(int $id): array {
+    $v=get_post_meta($id,'bd_local_desks',true);
+    if(is_string($v)){ $d=json_decode($v,true); $v=is_array($d)?$d:[]; }
+    $v=is_array($v)?$v:[];
+    $codes=[]; foreach((array)get_option('bd_editions',Editions::seed()) as $e) $codes[(string)($e['code']??'')]=true;
+    $out=[]; foreach($v as $x){ $c=sanitize_key((string)$x); if($c!=='' && isset($codes[$c]) && !in_array($c,$out,true)) $out[]=$c; }
+    return $out;
+}
+function bd_story_set_local_desks(int $id,array $desks): array {
+    if(get_post_type($id)!=='bd_story') return ['error'=>'not_story'];
+    $codes=[]; foreach((array)get_option('bd_editions',Editions::seed()) as $e) $codes[(string)($e['code']??'')]=true;
+    $clean=[]; foreach($desks as $x){ $c=sanitize_key((string)$x); if($c!=='' && isset($codes[$c]) && !in_array($c,$clean,true)) $clean[]=$c; }
+    if($clean===[]) delete_post_meta($id,'bd_local_desks'); else update_post_meta($id,'bd_local_desks',$clean);
+    if(function_exists('bd_audit')) bd_audit(0,"story:$id",'local_desks:'.implode(',',$clean),'ok');
+    return ['local_desks'=>$clean];
+}
+/** Published translations of a story (same bd_story_group), each with its own language URL. */
+function bd_story_translations(int $id): array {
+    if(get_post_type($id)!=='bd_story') return [];
+    $group=(string)get_post_meta($id,'bd_story_group',true);
+    $ids=[$id];
+    if($group!==''){
+        $q=get_posts(['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>50,'meta_query'=>[['key'=>'bd_story_group','value'=>$group]],'fields'=>'ids']);
+        $ids=array_values(array_unique(array_merge($ids,array_map('intval',(array)$q))));
+    }
+    $out=[];
+    foreach($ids as $sid){
+        if(get_post_type($sid)!=='bd_story') continue;
+        $out[]=['id'=>(int)$sid,'edition'=>(string)get_post_meta($sid,'bd_edition',true),'language'=>(string)get_post_meta($sid,'bd_language',true),'title'=>get_the_title($sid),'url'=>bd_story_url((int)$sid)];
+    }
+    return $out;
+}
+function bd_story_link_translation(int $id,int $sourceId): array {
+    if(get_post_type($id)!=='bd_story'||get_post_type($sourceId)!=='bd_story'||$id===$sourceId) return ['error'=>'bad_story'];
+    $group=(string)get_post_meta($sourceId,'bd_story_group',true);
+    if($group===''){ $group=(string)(get_post_field('post_name',$sourceId)?:('story-'.$sourceId)); update_post_meta($sourceId,'bd_story_group',$group); }
+    update_post_meta($id,'bd_story_group',$group);
+    if(function_exists('bd_audit')) bd_audit(0,"story:$id",'translation_of:'.$sourceId,'ok');
+    return ['group'=>$group,'translations'=>bd_story_translations($sourceId)];
+}
+/** Story ids for a desk landing page: its own stories plus Global stories assigned to the desk. */
+function bd_landing_story_ids(array $res): array {
+    $edition=(string)($res['edition']??'global'); $language=(string)($res['language']??''); $section=(string)($res['section']??'');
+    $args=['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>50,'orderby'=>'date','order'=>'DESC','fields'=>'ids'];
+    $mq=[['key'=>'bd_edition','value'=>$edition]];
+    if($language!=='') $mq[]=['key'=>'bd_language','value'=>$language];
+    if($section!=='') $mq[]=['key'=>'bd_primary_section','value'=>$section];
+    $args['meta_query']=$mq;
+    $ids=array_map('intval',(array)get_posts($args));
+    if($edition!=='global'){
+        $gq=['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>50,'orderby'=>'date','order'=>'DESC','fields'=>'ids',
+            'meta_query'=>[['key'=>'bd_edition','value'=>'global'],['key'=>'bd_local_desks','value'=>'"'.$edition.'"','compare'=>'LIKE']]];
+        if($section!=='') $gq['meta_query'][]=['key'=>'bd_primary_section','value'=>$section];
+        foreach(array_map('intval',(array)get_posts($gq)) as $gid) if(!in_array($gid,$ids,true)) $ids[]=$gid;
+    }
+    return array_values(array_unique(array_filter($ids)));
+}
+function bd_landing_html(array $res): string {
+    $ids=bd_landing_story_ids($res);
+    $h='<main class="bd-landing"><h1>'.esc_html(bd_landing_title($res)).(!empty($res['section'])?' '.esc_html((string)$res['section']):'').'</h1><ul>';
+    foreach($ids as $sid){ $p=get_post($sid); if(!$p) continue; $h.='<li><a href="'.esc_url(bd_story_url($sid)).'">'.esc_html($p->post_title).'</a></li>'; }
+    return $h.'</ul></main>';
+}
 register_activation_hook(__FILE__,function(){ global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php';
  $charset=$wpdb->get_charset_collate();
  $sql="CREATE TABLE {$wpdb->prefix}bd_story_meta (
@@ -134,7 +257,8 @@ add_action('save_post_bd_story',function($id,$post){ static $busy=false; if($bus
  if($post->post_status==='publish'&&bd_canonical_conflict($id)){ $busy=true; wp_update_post(['ID'=>$id,'post_status'=>'draft']); $busy=false; bd_audit(0,"story:$id",'canonical_conflict','denied'); } },10,2);
 add_filter('redirect_canonical',function($r,$u){ return false; },10,2); // keep article no-trailing-slash convention
 add_filter('post_link',function($u,$id){ return get_post_type($id)==='bd_story'?bd_story_url($id):$u; },10,2);
-add_action('admin_menu',function(){ add_menu_page('Blank Desk','Blank Desk','manage_options','bd','bd_admin_page','dashicons-admin-site',26); });
+// Priority 1: register the parent menu before sibling plugins add submenus under 'bd' (BD-620).
+add_action('admin_menu',function(){ add_menu_page('Blank Desk','Blank Desk','manage_options','bd','bd_admin_page','dashicons-admin-site',26); },1);
 function bd_admin_page(){ echo '<div class="wrap"><h1>Blank Desk</h1><p>Editions, sections and health are managed by the core registries. See docs/ in the package. Mutations go through the REST application service, not direct post edits.</p><p>Schema version: '.esc_html(get_option('bd_schema_version','?')).'</p></div>'; }
 
 add_action('plugins_loaded', function () {

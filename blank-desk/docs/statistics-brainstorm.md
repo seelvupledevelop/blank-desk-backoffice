@@ -1,6 +1,6 @@
 # Statistics brainstorm — world map, heatmap, editions
 
-Date: 2026-12-14. Status: proposal, waiting for the operator decision at the end.
+Date: 2026-12-14. Status: **built** — Option A is implemented as `blank-desk-statdesk` 1.0.0 (fantasy name StatDesk, product name WordPress Global Statistics). See `docs/statdesk-plugin.md`.
 
 ## Frame
 

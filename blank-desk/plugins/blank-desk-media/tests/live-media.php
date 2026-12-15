@@ -7,6 +7,7 @@ defined('ABSPATH')||exit;
 $GLOBALS['m_ok']=0; $GLOBALS['m_fail']=0;
 function mcheck(string $name,bool $cond,string $detail=''):void{ $GLOBALS[$cond?'m_ok':'m_fail']++; echo ($cond?'PASS':'FAIL').' '.$name.($detail!==''?' — '.$detail:'')."\n"; }
 global $wpdb; $stamp='media.'.time();
+$adminId=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0); wp_set_current_user($adminId);
 
 // state: not configured in the test stack (or mock only)
 mcheck('youtube-default-mock-or-unconfigured', bd_youtube_mock()===true||bd_youtube_configured()===false);
@@ -27,6 +28,35 @@ if(bd_youtube_mock()){
     mcheck('youtube-unconfigured-safe', ($out['error']??'')!=='ok');
 }
 $wpdb->delete("{$wpdb->prefix}bd_jobs",['id'=>$job]);
+
+// --- Podcast upload, audio metadata, show and episode transcript feeds ---
+$oldEps=get_option('bd_podcast_episodes',null); $oldShows=get_option('bd_podcast_shows',null);
+delete_option('bd_podcast_episodes'); update_option('bd_podcast_shows',['media-test-show'=>['name'=>'Media Test Show','description'=>'']],false);
+$tmp=tempnam(sys_get_temp_dir(),'bdpod'); file_put_contents($tmp,str_repeat("\x00",2048));
+$tmpUpload=sys_get_temp_dir().'/bd-podcast-upload-'.time(); @mkdir($tmpUpload,0777,true);
+$uploadFilter=function($u) use($tmpUpload){ $u['path']=$tmpUpload; $u['basedir']=$tmpUpload; $u['url']=home_url('/bd-podcast-test'); $u['baseurl']=home_url('/bd-podcast-test'); $u['error']=false; return $u; };
+add_filter('upload_dir',$uploadFilter);
+$up=bd_podcast_upload($adminId,['show'=>'media-test-show','title'=>'Episode One','duration'=>95,'description'=>'A test episode.','transcript'=>'Speaker: hello world.','file'=>['name'=>'episode.mp3','tmp_name'=>$tmp,'error'=>0,'size'=>2048,'type'=>'audio/mpeg']]);
+@unlink($tmp);
+$ep=is_array($up['episode']??null)?$up['episode']:[];
+mcheck('podcast-upload-ok', ($up['ok']??false)===true && str_contains((string)($ep['audio_url']??''),'/podcast') || str_contains((string)($up['audio_url']??''),'.mp3'), json_encode($up));
+mcheck('podcast-audio-metadata', ($ep['duration']??0)===95 && (int)($ep['bytes']??0)>=2048 && str_starts_with((string)($ep['mime']??''),'audio/'), json_encode(['duration'=>$ep['duration']??null,'bytes'=>$ep['bytes']??null,'mime'=>$ep['mime']??null]));
+mcheck('podcast-transcript-stored', (string)($ep['transcript_url']??'')!=='' && str_contains((string)$ep['transcript_url'],'podcast-transcript'));
+$showFeed=bd_podcast_rss('media-test-show');
+mcheck('podcast-show-feed-item', str_contains($showFeed,'Episode One') && str_contains($showFeed,'enclosure') && str_contains($showFeed,'<itunes:duration>95</itunes:duration>'));
+mcheck('podcast-transcript-feed', str_contains($showFeed,'podcast:transcript') && str_contains($showFeed,(string)$ep['transcript_url']));
+mcheck('podcast-root-feed', str_contains(bd_podcast_rss(),'Episode One'));
+mcheck('podcast-bad-audio', (bd_podcast_upload($adminId,['show'=>'media-test-show','title'=>'Bad','file'=>['name'=>'x.txt','tmp_name'=>$tmp,'error'=>0]])['error']??'')==='bad_audio');
+remove_filter('upload_dir',$uploadFilter); foreach((array)glob($tmpUpload.'/*') as $tf) @unlink($tf); @rmdir($tmpUpload);
+if($oldEps===null) delete_option('bd_podcast_episodes'); else update_option('bd_podcast_episodes',$oldEps,false);
+if($oldShows===null) delete_option('bd_podcast_shows'); else update_option('bd_podcast_shows',$oldShows,false);
+
+// --- Video embeds: no iframe before consent, safe id after consent ---
+$noConsent=bd_video_embed('dQw4w9WgXcQ',false);
+mcheck('video-consent-link-only', str_contains($noConsent,'Watch on YouTube') && !str_contains($noConsent,'iframe'));
+$withConsent=bd_video_embed('dQw4w9WgXcQ',true);
+mcheck('video-embed-with-consent', str_contains($withConsent,'youtube-nocookie.com/embed/dQw4w9WgXcQ') && str_contains($withConsent,'iframe'));
+mcheck('video-embed-bad-id-empty', bd_video_embed('<script>alert(1)</script>',true)==='');
 
 // --- BD-607: floating picture and floating video window ---
 update_option('bd_float_active','',false); update_option('bd_float_image','',false); update_option('bd_float_video_url','',false);

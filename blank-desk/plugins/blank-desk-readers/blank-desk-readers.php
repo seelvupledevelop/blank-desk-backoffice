@@ -11,12 +11,13 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-require_once dirname(__DIR__).'/blank-desk-core/src/BlankDesk.php';
+require_once __DIR__.'/includes/core-fallback.php';
 use EclecticEdition\BlankDesk\{Paywall,Plans,StripeSignature,StripeEvent};
 
 require_once __DIR__.'/includes/mailer.php';
 require_once __DIR__.'/includes/billing.php';
 require_once __DIR__.'/includes/prefs.php';
+require_once __DIR__.'/includes/saved.php';
 require_once __DIR__.'/includes/newsletter.php';
 require_once __DIR__.'/includes/campaign.php';
 require_once __DIR__.'/includes/retention.php';
