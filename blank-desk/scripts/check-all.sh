@@ -108,6 +108,14 @@ disp(){
 GIT_SHA=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)
 GIT_BRANCH=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+# This run rewrites its own report, so that file is always dirty. Leave it out of the count, or every report
+# would say "1 uncommitted file(s)" about itself.
+case "$REPORT" in
+  "$ROOT"/*)
+    REL_REPORT=${REPORT#"$ROOT"/}
+    GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | grep -v -F -e " $REL_REPORT" | wc -l | tr -d ' ')
+    ;;
+esac
 # A wp-cli container or a small VPS can have a .git folder and no git binary. Read the ref by hand then,
 # so the report still names the commit it measured (the uncommitted count needs git and is left out).
 if [ -z "$GIT_SHA" ] && [ -f "$ROOT/.git/HEAD" ]; then

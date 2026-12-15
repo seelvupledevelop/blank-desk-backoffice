@@ -282,7 +282,8 @@ Reports land in `reports/check-all-<UTC>.txt`, or at the path given with `--repo
 relative, so a committed report does not show the folder of the machine that made it.
 
 The report header names the tree it measured: `tree: <sha> on <branch>, N uncommitted file(s)`. Read that line
-before you compare two reports. A run made while files were uncommitted is not a proof of the commit.
+before you compare two reports. A run made while files were uncommitted is not a proof of the commit. The
+report file itself is not counted, because every run rewrites it.
 
 Two runs at the same time need their own stack and clean room: set `BD_COMPOSE_PROJECT`, `BD_ROOM` and the three
 `BD_ROOM_*_PORT` values (see README "Where the reports land"). Without them, one run's clean-room teardown can

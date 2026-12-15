@@ -141,8 +141,10 @@ The committed proofs are `reports/check-all-staging-v0.1.0.txt` (both stacks and
 `reports/check-all-plain-v0.1.0.txt` (the `--wp` run on the plain stack).
 
 The header of every report names the tree it measured: `tree: <sha> on <branch>, N uncommitted file(s)`. A run
-with uncommitted files says so, so a report can never be read as a proof of a commit it did not measure. On a
-packaged install with no git checkout the line reads `tree: no git checkout beside this script`.
+with uncommitted files says so, so a report can never be read as a proof of a commit it did not measure. The
+report's own file is not counted, since every run rewrites it. On a package with no git checkout the line reads
+`tree: no git checkout beside this script`; with a `.git` folder but no git binary the sha is read from
+`.git/HEAD` and the uncommitted count is left out.
 
 ### The exit code
 
