@@ -19,6 +19,8 @@ Changed:
 - reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt are the byte-for-byte output of the
   two runs (md5 verified after the commit).
 Note:
+- SUPERSEDED history: the 1027 staging figure in this block is from that run. The measured
+  state now is 39 suites, 1028 passed, 0 failed on both stacks on tree a9f0e82 (2026-12-15 02:10).
 - Older entries keep the numbers of their own runs. This entry is the measured state of the tree as of e08a9c5.
 
 MAIN CHANGELOG — 2026-12-14
@@ -3878,6 +3880,9 @@ File: Mainchangelog-2026-12-14.txt
 
 ================================================================================
 2026-12-15 01:34 — BD-710 standalone sale proof, 39-suite green run, docs reconcile
+  SUPERSEDED history: this entry quotes the tree at 1019 checks. The measured state now is 39
+  suites, 1027 passed on staging and 1028 on plain (live-cowboy.php prints 3 there against 4),
+  18 plugins, 18 zips 18 OK, tree 91fd1f8. See the 2026-12-15 01:55 entry.
 ================================================================================
 WHY
   * The operator asked for proof that every mandatory module is shipped as a separate
@@ -3924,6 +3929,9 @@ NOT TESTED
 
 ================================================================================
 2026-12-15 01:39 — BD-710b renamed sale folders detected as active
+  SUPERSEDED history: this entry quotes the 39-suite tree at 1019 checks. The measured state now is
+  39 suites, 1027 passed on staging and 1028 on plain (live-cowboy.php prints 3 there against 4),
+  18 plugins, 18 zips 18 OK, tree 91fd1f8. See the 2026-12-15 01:58 entry.
 ================================================================================
 WHY
   * The sale zips rename the plugin folder, so a fallback that checked the source
@@ -4028,32 +4036,74 @@ LIMIT
 
 
 ================================================================================
-2026-12-15 01:55 — One stable pair for the records: 39 suites, 1028 checks on hash 876d767c
+2026-12-15 01:55 — Records reconciled to the two installed reports: 39 suites, 1027 staging / 1028 plain
+  SUPERSEDED history: this entry describes the 1027 staging / 1028 plain pair. After the readers test
+  file changed, one fresh pair on tree a9f0e82 read 1028 passed, 0 failed on both stacks. See the
+  2026-12-15 02:10 entry.
 ================================================================================
 WHY
-  * The tree kept moving while the last pair was written down, and the report files had collected output
-    from two runs because the script appends to the report path. The records needed one pair measured on
-    one content state, and report files that hold exactly that run.
+  * Two sessions measured the same tree and the records did not agree. One pair read 1028 checks on both
+    stacks; the pair now saved in reports/ reads 1027 on staging and 1028 on plain. The records must state
+    what the two report files hold, so every figure was rebuilt from those files.
 
 CHANGED
-  * Reports replaced with the validated pair: reports/check-all-staging-v0.1.0.txt and
-    reports/check-all-plain-v0.1.0.txt, one header, one "== 4. Test suites", one "CHECK OK" and 39 suite
-    lines each.
-  * docs/architecture/13-acceptance-tests.md: per-suite table rebuilt from the run (39 rows, sum 1028).
-  * Records moved to 39 suites, 1028 passed, 18 plugins, 18 zips and hash 876d767c.
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt kept as measured: tree
+    91fd1f8, 0 uncommitted files at start, same header on both, one "== 4. Test suites" and 39 suite lines
+    each.
+  * docs/architecture/13-acceptance-tests.md and concurrent-working/EVIDENCE/READY-004-closing-gate.md
+    rebuilt from those two reports, row by row: staging 1027, plain 1028, 18 plugins, 18 zips 18 OK.
+  * README, docs/operator-runbook.md, docs/release-report.md, docs/upgrade-path.md and
+    concurrent-working/registry.md state 39 suites, 1027 passed on staging, 1028 on plain, with both
+    report paths.
+  * The one-check difference is named in the records: live-cowboy.php prints 3 on staging and 4 on plain.
+    Every check that runs passes (0 failed on both stacks).
 
 TESTED
-  * Plugin set hash 876d767c33e01cf0e62a8b2c7e6ffad4ab14e4883edbbb145c69900cb877c636, unchanged before and
-    after both runs. The runs used a frozen copy of scripts/check-all.sh (md5
-    da06971f8f14c2622fcffe6bf5643a4d, the same content as the file now); the copy was deleted.
-  * Staging and plain: exit 0, PASS suite totals — 39 suites, 1028 passed, 0 failed, plugin count — 18
-    reported, 18 declared, zips and checksums — 18 zips, 18 OK, identical per-suite names and counts.
-  * live-action-scheduler.php 14 passed, 0 failed on both stacks.
+  * Read back from the two reports: staging exit 0, PASS suite totals — 39 suites, 1027 passed, 0 failed;
+    plain exit 0, PASS suite totals — 39 suites, 1028 passed, 0 failed; plugin count — 18 reported, 18
+    declared on both; zips and checksums — 18 zips, 18 OK on both.
+  * live-action-scheduler.php 14 passed, 0 failed on both stacks. tests/live-acceptance.php absent.
+  * An earlier pair on the same tree read 1028 on both stacks; live-cowboy.php is the only suite that moves
+    between stacks and between runs.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The 39-suite / 1019-check figures, the 38-suite / 928-check figures and the 37-suite / 914-check figures
+    before them.
+File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 02:10 — Fresh pair after the readers test change: 39 suites, 1028 checks on both stacks
+================================================================================
+WHY
+  * One plugin test file changed after the pair that the records quoted, so that pair no longer described
+    the tree. This entry records one fresh staging run and one fresh plain run on the settled content.
+
+CHANGED
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt replaced with this pair.
+  * docs/architecture/13-acceptance-tests.md and concurrent-working/EVIDENCE/READY-004-closing-gate.md
+    rebuilt from the two reports: 39 rows, 1028 passed on each stack.
+  * README, docs/operator-runbook.md, docs/release-report.md, docs/upgrade-path.md and
+    concurrent-working/registry.md state 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins,
+    18 zips 18 OK.
+
+TESTED
+  * Plugin set hash dd2346e70906406e08c9a755cdc39c1bd8219a584162701fef73825f04c7b6aa, unchanged before
+    and after both runs. Frozen copy of scripts/check-all.sh (md5 da06971f8f14c2622fcffe6bf5643a4d, same
+    content as the file now); the copy was deleted.
+  * Staging: exit 0, PASS suite totals — 39 suites, 1028 passed, 0 failed. Plain: exit 0, PASS suite
+    totals — 39 suites, 1028 passed, 0 failed. Both: plugin count — 18 reported, 18 declared; zips and
+    checksums — 18 zips, 18 OK. Identical suite names and counts on both stacks.
+  * live-cowboy.php 4 passed on both stacks; live-action-scheduler.php 14 passed, 0 failed on both.
+  * Both report headers read "tree: a9f0e82 on main, 5 uncommitted file(s)"; the uncommitted files are
+    these docs and this changelog, not plugin code.
   * tests/live-acceptance.php absent; the root-copy skip in check-all.sh still in place.
 
 NOT TESTED
   * No browser run. No push, no deploy.
 
 SUPERSEDES
-  * The 39-suite / 1019-check figures in the 01:45 entry and the 38/928 and 37/914 figures before them.
+  * The 1027 staging figure of the 01:55 entry, the 39/1019 figures and the 38/928 and 37/914 figures.
 File: Mainchangelog-2026-12-14.txt

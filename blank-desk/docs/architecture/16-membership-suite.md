@@ -97,7 +97,7 @@ are not sold individually.
 | REST API for membership | core routes | no public content route; editor routes are gated | keep the smaller surface |
 | Membership-aware cache | PMPro hosting / rules | no shared story cache; `DONOTCACHEPAGE` and `no-cache` | keep |
 | Email marketing integrations | many add-ons | local list and consent | keep one list owner |
-| Price | free core; Standard $499/year | part of this package | no PMPro licence needed now |
+| Price | free core; Standard $49/month or $499/year | part of this package | no PMPro licence needed now |
 
 PMPro is a strong benchmark for **workflow breadth**. It is not a drop-in for this codebase. Installing it
 would create a second owner for plan, status, orders, restriction and webhook state. That is the one thing the
