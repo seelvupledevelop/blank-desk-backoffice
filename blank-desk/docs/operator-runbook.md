@@ -261,15 +261,15 @@ then `CHECK OK` or `CHECK FAILED`:
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 67 PASS, 1 WARN, 0 FAIL
+WORKING  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1028 passed, 0 failed
+WORKING  live suites — 39 suites, 1027 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-CHECK OK — nothing failed. 0 item(s) skipped.
+passed 109, failed 0, skipped 0
 ```
 
 Exit codes: `0` when every area is WORKING or SKIPPED; `1` when one area is FAILED (the report names it);

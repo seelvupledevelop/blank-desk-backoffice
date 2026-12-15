@@ -124,11 +124,11 @@ The real end of the staging run on 2026-12-15 (`--both --install`, exit code 0):
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 67 PASS, 1 WARN, 0 FAIL
+WORKING  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1028 passed, 0 failed
+WORKING  live suites — 39 suites, 1027 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 

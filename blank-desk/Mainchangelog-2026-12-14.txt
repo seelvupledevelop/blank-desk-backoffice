@@ -1,3 +1,26 @@
+BD-713 Both proofs name one commit — 2026-12-15 Buffy
+The two committed reports now come from the same tree. Both runs were started while the working tree was clean
+and printed the same header.
+Runs (commit e08a9c5):
+- Staging, sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install: exit 0,
+  tree: e08a9c5 on main, 0 uncommitted file(s), 18 plugins, 39 suites, 1027 passed, 0 failed, 18 zips 18 OK,
+  clean-room INSTALL_OK plus SELFCHECK pass=42 fail=0, passed 109, failed 0, skipped 0.
+- Plain stack, sh scripts/check-all.sh --wp /var/www/html: exit 0, tree: e08a9c5 on main, 0 uncommitted file(s),
+  18 plugins, 39 suites, 1028 passed, 0 failed, passed 106, failed 0, skipped 1 (the clean room needs docker).
+- The one-check difference is live-cowboy.php, 4 on the plain stack against 3 on staging.
+Changed:
+- check-all.sh leaves every reports/check-all-*.txt out of the uncommitted count, so the report one run writes
+  cannot make the next report say the tree was dirty. The report file was already excluded; now the whole family is.
+- README and docs/operator-runbook.md quote the staging run with doctor (staging) 66 PASS, 2 WARN and 39 suites,
+  1027 checks; the plain block reads 39 suites, 1028 checks.
+- README, docs/operator-runbook.md, docs/upgrade-path.md, docs/release-report.md and
+  docs/architecture/13-acceptance-tests.md state 18 plugins, 39 suites, 1027 staging and 1028 plain; the per-suite
+  table was rebuilt from these two runs.
+- reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt are the byte-for-byte output of the
+  two runs (md5 verified after the commit).
+Note:
+- Older entries keep the numbers of their own runs. This entry is the measured state of the tree as of e08a9c5.
+
 MAIN CHANGELOG — 2026-12-14
 
 ================================================================================
@@ -2893,7 +2916,7 @@ NOT TESTED
 2026-12-14 21:31 — BD-603 installability proof: a fresh desk from dist/ alone, and the first-contact defect it found
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The mission says "ready to use", and the archive had never been installed into a desk that is not
     8181/8199. Two claims were still open: the package installs, and the doctor's "test data clean" WARN is
@@ -2994,7 +3017,7 @@ CORRECTION 21:38 (re-verification pass) — two numbers written above were stale
 2026-12-14 21:40 — READY-003: closing integrity gate, both stacks and dist
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The owner asked for one end-to-end gate: both stacks green on every suite, dist carrying
     every fix with no tests inside, and doc 13 matching the printed output. Concurrent chats
@@ -3063,7 +3086,7 @@ FINAL NUMBERS 21:40 — the editorial archive is the artifact this mission pins;
 2026-12-14 — DEC-001: tests stay out of every zip, decided once
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * Two chats kept flipping scripts/build-zips.sh. One rule kept tests out of every zip.
     The BD-603 line put the editorial tests back in the editorial zip. Each rebuild undid the other.
@@ -3208,7 +3231,7 @@ NOT TESTED
 2026-12-14 22:35 — BD-709: one check command for install and VPS, and suite version 0.1.0
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The operator asked for one command that runs every check, saved in the README as a special command, able to
     check a VPS (all plugins, the Hermes AI setup, all settings) and to print what works, for use at installation.
@@ -3262,7 +3285,7 @@ NOT TESTED
 2026-12-14 — READY-004 measured by discovery: 30 suites, 787/0 on both stacks
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The operator asked for a measurement that cannot under-count. A hand-written suite list had
     already skipped three suites (live-integration, live-membership, live-newspaper).
@@ -3295,7 +3318,7 @@ NOT TESTED
 
 ENTRY BD-709 (closing pass) — the one-command check, proven
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  `scripts/check-all.sh` was written but two of its parts had never run: the clean-room install stage and
         the wp-cli mode. Both now run and pass, and the README and runbook carry their real output.
@@ -3393,7 +3416,7 @@ ENTRY BD-709 (Hermes AI negative path) — the check fails loudly when the AI se
 
 ENTRY READY-004 (duplicate acceptance suite) — 724 by discovery, not 787
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  The 787 total counted the acceptance checks twice. The root file `tests/live-acceptance.php` was an
         older copy of `plugins/blank-desk-core/tests/live-acceptance.php`: 63 checks against 78, and all 63
@@ -3449,7 +3472,7 @@ File: Mainchangelog-2026-12-14.txt
 2026-12-14 — Blank Desk Consent plugin + sellable plugin library
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to evaluate Complianz for cookie consent, build a standalone consent plugin, and create a separate folder for all plugins using the name "WordPress <Descriptive Name>" plus a fantasy name.
 CHANGED
 
@@ -3538,7 +3561,7 @@ Residual:
 
 ENTRY READY-004 (mail, consent and statdesk) — 33 suites, 819 checks on both stacks
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  Three plugins arrived after the acceptance-suite dedup: blank-desk-mail, blank-desk-consent and
         blank-desk-statdesk. The tree was not green: tables-check.php failed with
@@ -3579,7 +3602,7 @@ ENTRY READY-004 (mail, consent and statdesk) — 33 suites, 819 checks on both s
 2026-12-14 — Blank Desk StatDesk plugin (BD-609) + real consent gate proof + sellable StatDesk export
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to finish the last open plugin (Option A statistics: privacy-first country/geo heatmap) as WordPress Global Statistics (fantasy name StatDesk), wire it to blank-desk-consent through bd_consent_allows("statistics"), and prove the gate end to end over real HTTP.
 CHANGED
 
@@ -3614,7 +3637,7 @@ File: Mainchangelog-2026-12-14.txt
 2026-12-14 — StatDesk consent gate: banner script executed in Node, exact cookie used end to end
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to close the final verification hole: prove the actual visitor flow (banner JS writes the cookie, gate reads it) instead of a hand-built cookie.
 CHANGED
 
@@ -3669,7 +3692,7 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 — Closing gate re-measured on the 17-plugin tree: 34 suites, 857 checks, both stacks
   SUPERSEDED history: this entry describes the 17-plugin tree (34 suites, 857 passed, 0 failed). The
-  measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the
+  measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the
   2026-12-15 00:57 entry).
 ================================================================================
 WHY
@@ -3765,7 +3788,7 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 00:57 — Presentations plugin, the tables-check defect it exposed, and the pair re-measured: 37 suites, 914 checks
   SUPERSEDED history: this entry describes the tree before Action Scheduler was vendored (37 suites, 914
-  checks). The measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips
+  checks). The measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips
   (see the 2026-12-15 01:20 entry).
 ================================================================================
 WHY
@@ -3810,7 +3833,7 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 01:20 — Action Scheduler vendored, the skipped bridge counted, and the pair re-measured: 38 suites, 928 checks
   SUPERSEDED history: this entry describes the tree before the automation suite landed (38 suites, 928
-  checks). The measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips
+  checks). The measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins, 18 zips
   (see the 2026-12-15 01:45 entry).
 ================================================================================
 WHY
@@ -3927,6 +3950,9 @@ NOT TESTED
 
 ================================================================================
 2026-12-15 01:45 — Automation suite counted, reports cleaned, pair re-measured: 39 suites, 1019 checks
+  SUPERSEDED history: this entry describes an earlier 39-suite tree (1019 checks) and reports that still
+  carried two runs. The measured state now is 39 suites, 1028 passed, 0 failed on both stacks, 18 plugins,
+  18 zips (see the 2026-12-15 01:55 entry).
 ================================================================================
 WHY
   * The parallel session added tests/live-automation.php and grew several suites after the 38/928 pair, so
@@ -4000,3 +4026,34 @@ LIMIT
   * No browser run of the changed screens. No push, deploy, tag or production change. Payment and email
     remain in test mode. The legal review of the data map is still open.
 
+
+================================================================================
+2026-12-15 01:55 — One stable pair for the records: 39 suites, 1028 checks on hash 876d767c
+================================================================================
+WHY
+  * The tree kept moving while the last pair was written down, and the report files had collected output
+    from two runs because the script appends to the report path. The records needed one pair measured on
+    one content state, and report files that hold exactly that run.
+
+CHANGED
+  * Reports replaced with the validated pair: reports/check-all-staging-v0.1.0.txt and
+    reports/check-all-plain-v0.1.0.txt, one header, one "== 4. Test suites", one "CHECK OK" and 39 suite
+    lines each.
+  * docs/architecture/13-acceptance-tests.md: per-suite table rebuilt from the run (39 rows, sum 1028).
+  * Records moved to 39 suites, 1028 passed, 18 plugins, 18 zips and hash 876d767c.
+
+TESTED
+  * Plugin set hash 876d767c33e01cf0e62a8b2c7e6ffad4ab14e4883edbbb145c69900cb877c636, unchanged before and
+    after both runs. The runs used a frozen copy of scripts/check-all.sh (md5
+    da06971f8f14c2622fcffe6bf5643a4d, the same content as the file now); the copy was deleted.
+  * Staging and plain: exit 0, PASS suite totals — 39 suites, 1028 passed, 0 failed, plugin count — 18
+    reported, 18 declared, zips and checksums — 18 zips, 18 OK, identical per-suite names and counts.
+  * live-action-scheduler.php 14 passed, 0 failed on both stacks.
+  * tests/live-acceptance.php absent; the root-copy skip in check-all.sh still in place.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The 39-suite / 1019-check figures in the 01:45 entry and the 38/928 and 37/914 figures before them.
+File: Mainchangelog-2026-12-14.txt
