@@ -1,7 +1,7 @@
-Blank Desk check — 2026-12-15T00:36:31Z
-mode: compose (../../wordpress-plain/docker-compose.yml)
-tree: 22d1c4b on main, 12 uncommitted file(s)
-plugins: ../../wordpress-plain/wordpress/wp-content/plugins
+Blank Desk check — 2026-12-15T00:40:55Z
+mode: wp (/var/www/html)
+tree: b7e69c2 on main
+plugins: wp-content/plugins
 report: reports/check-all-plain-v0.1.0.txt
 
 == 1. Package, versions and settings ==
@@ -66,9 +66,7 @@ PASS  plugin blank-desk-users — active, 1.0.0
 PASS  plugin count — 18 reported, 18 declared
 
 == 3. Doctor ==
-PASS  doctor (docker-compose) — 67 PASS, 2 WARN, 0 FAIL
-      WARN no default admin password (change it for: deskadmin (local site: WARN))
-      WARN test data clean (552 test row(s): users 218, jobs 244, stories 0, newsletter 90, options 0 (run clean-test-data.php))
+PASS  doctor (wp) — 67 PASS, 2 WARN, 0 FAIL
 
 == 4. Hermes AI setup ==
 PASS  hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter
@@ -128,13 +126,13 @@ PASS  zips and checksums — 18 zips, 18 OK
 PASS  a zip for every plugin — 18 in suite.json, 18 in dist
 
 == 6. Clean-room install ==
-SKIP  clean-room install — pass --install to run it
+SKIP  clean-room install — needs docker and dist/; a wp-cli VPS cannot run it
 
 == Summary ==
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (docker-compose) — 67 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (wp) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
 WORKING  live suites — 39 suites, 1019 passed, 0 failed
@@ -200,7 +198,7 @@ WHAT WORKS
   - plugin blank-desk-statdesk — active, 1.0.0
   - plugin blank-desk-users — active, 1.0.0
   - plugin count — 18 reported, 18 declared
-  - doctor (docker-compose) — 67 PASS, 2 WARN, 0 FAIL
+  - doctor (wp) — 67 PASS, 2 WARN, 0 FAIL
   - hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter
   - hermes ai route — /blank-desk/v1/ai/(?P<command>[a-z-]+)
   - hermes service identity — user 481 with the hermes role
@@ -252,6 +250,6 @@ WHAT WORKS
   - a zip for every plugin — 18 in suite.json, 18 in dist
 
 NOT CHECKED HERE
-  - clean-room install — pass --install to run it
+  - clean-room install — needs docker and dist/; a wp-cli VPS cannot run it
 
 CHECK OK — nothing failed. 1 item(s) skipped. Full report: reports/check-all-plain-v0.1.0.txt.

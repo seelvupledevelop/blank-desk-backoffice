@@ -98,42 +98,41 @@ reads the doc from `/bd-docs`. Both compose `cli` services mount the docs there.
 or copy `docs/` to `/bd-docs` too, or that one suite fails and the live-suite area goes FAILED. That is the honest
 answer: the run cannot prove the doc matches the database without the doc.
 
-The `--wp` run against the plain stack on 2026-12-14 ended like this (exit code 0):
+The `--wp` run against the plain stack on 2026-12-15 ended like this (exit code 0):
 
 ```
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (wp) — 63 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (wp) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
 WORKING  live suites — 39 suites, 1019 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 87, failed 0, skipped 1
+passed 106, failed 0, skipped 1
 ```
 
 The one skip is the clean-room install: it needs docker, and a wp-cli VPS does not run it.
 
 ### What the report looks like
 
-The real end of the staging run on 2026-12-14 (`--both --install`, exit code 0):
+The real end of the staging run on 2026-12-15 (`--both --install`, exit code 0):
 
 ```
 PER-AREA SUMMARY
-PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 62 PASS, 2 WARN, 0 FAIL
-WORKING  doctor (plain) — 63 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1019 passed, 0 failed
+WORKING  live suites — 39 suites, 1018 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 90, failed 0, skipped 0
+passed 109, failed 0, skipped 0
 ```
 
 Above that block the report lists every check on its own line, the doctor warnings, and the whole installer log.

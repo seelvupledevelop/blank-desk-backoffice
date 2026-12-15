@@ -1,8 +1,8 @@
-Blank Desk check — 2026-12-15T00:29:04Z
+Blank Desk check — 2026-12-15T00:36:59Z
 mode: compose (docker-compose.staging.yml)
-tree: cbeedaa on main, 12 uncommitted file(s)
+tree: 22d1c4b on main, 22 uncommitted file(s)
 plugins: plugins
-report: /tmp/check-all-final1.txt
+report: /tmp/check-all-final2.txt
 
 == 1. Package, versions and settings ==
 PASS  package declared — 18 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations
@@ -68,12 +68,12 @@ PASS  plugin count — 18 reported, 18 declared
 == 3. Doctor ==
 PASS  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
       WARN no default admin password (change it for: deskadmin (local site: WARN))
-      WARN test data clean (364 test row(s): users 137, jobs 163, stories 0, newsletter 64, options 0 (run clean-test-data.php))
+      WARN test data clean (419 test row(s): users 157, jobs 188, stories 0, newsletter 74, options 0 (run clean-test-data.php))
 
 == 3b. Doctor on the plain stack ==
 PASS  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
       WARN no default admin password (change it for: deskadmin (local site: WARN))
-      WARN test data clean (541 test row(s): users 214, jobs 239, stories 0, newsletter 88, options 0 (run clean-test-data.php))
+      WARN test data clean (553 test row(s): users 218, jobs 245, stories 0, newsletter 90, options 0 (run clean-test-data.php))
 
 == 4. Hermes AI setup ==
 PASS  hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter
@@ -139,9 +139,8 @@ PASS  clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
          site:    http://127.0.0.1:8491
          mail UI: http://127.0.0.1:8431
          admin:   deskadmin / (random, printed at the end)
-         folder:  bd-install-at3J5t
+         folder:  bd-install-0jSGzQ
          package: ./scripts/../dist
-         building zips from the plugins
          zips: 18 plugin zips, all checksums OK
          downloading WordPress core
          unpacked 18 plugins
@@ -209,7 +208,7 @@ PASS  clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
       PASS hermes ai commands (12: search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter)
       PASS hermes ai route (/blank-desk/v1/ai/(?P<command>[a-z-]+))
       PASS hermes service identity (user 6 with the hermes role)
-      PASS upgrade log (5 recent, last migrated v5 at 2026-12-15 00:30 UTC)
+      PASS upgrade log (5 recent, last migrated v5 at 2026-12-15 00:38 UTC)
       PASS WordPress salts set (8 keys)
       INFO WordPress salts per install (source unknown (wp-config not from this project): check by hand)
       PASS WordPress salts unique (0 duplicate value(s))
@@ -217,7 +216,7 @@ PASS  clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
       PASS no default admin password (matches no local default)
       PASS test data clean (no test rows)
       PASS mail transport (checkall-room-mail:1025)
-      PASS mail delivered to catcher (doctor.probe.1797294632@example.invalid)
+      PASS mail delivered to catcher (doctor.probe.1797295105@example.invalid)
       PASS last mail sent (none yet)
       PASS no Blank Desk WP-Cron event
       PASS cron runner works the queue (job 1)
@@ -233,10 +232,10 @@ PASS  clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
       DOCTOR_OK
       
       INSTALL_OK http://127.0.0.1:8491
-        admin: deskadmin / bd-NdRfZ2EKuz33EnJIIx
+        admin: deskadmin / bd-48cLpNH2i2mFqrcFFT
         doctor again: sh ./scripts/install-package.sh --doctor checkall-room
         stop:  docker rm -f checkall-room-db checkall-room-wp checkall-room-cron checkall-room-mail && docker network rm checkall-room-net
-      == selfcheck on checkall-room (bd-install-at3J5t)
+      == selfcheck on checkall-room (bd-install-0jSGzQ)
       PASS|package declared|18 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations
       PASS|package complete|18 on disk, 18 declared
       PASS|every plugin present|18/18
@@ -409,4 +408,4 @@ WHAT WORKS
   - clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
   - clean-room self-check — SELFCHECK|pass=42 fail=0
 
-CHECK OK — nothing failed. 0 item(s) skipped. Full report: /tmp/check-all-final1.txt.
+CHECK OK — nothing failed. 0 item(s) skipped. Full report: /tmp/check-all-final2.txt.
