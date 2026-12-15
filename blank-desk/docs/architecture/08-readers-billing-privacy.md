@@ -1,6 +1,6 @@
 # 08 Readers, Billing, Privacy
 
-Accounts: WordPress registration, login, reset, dashboard, saved stories and reader preferences.
+Accounts: WordPress registration, email verification, login, reset, dashboard, saved stories, reader preferences and a self-service privacy page.
 
 Plans: Digital, Premium, Annual. Tier is not interval. Price, currency and market are config, not code.
 
@@ -10,7 +10,7 @@ User meta on `wp_usermeta`, never a table:
 - `bd_subscription_status` — `none`, `active`, `expired`.
 - `bd_customer` — provider customer id when a provider is wired.
 
-`bd_apply_entitlement($uid, $plan, $status, $customer)` is the only writer. Access is computed by `Plans::isPaid()` and `bd_reader_access()` from those two meta values.
+`bd_apply_entitlement($uid, $plan, $status, $customer, $reason)` is the only writer; `$reason` is optional and is used by manual grants for one audit row. Access is computed by `Plans::isPaid()` and `bd_reader_access()` from those two meta values. An unverified new reader stays on the teaser at render time; existing readers have no flag and remain verified.
 
 ## Billing: Stripe test-mode adapter (present)
 One contract, two implementations in the pure core library:
@@ -25,7 +25,7 @@ WordPress side, `plugins/blank-desk-readers/includes/billing.php`:
 - Duplicate event id: 200 `replay`, no second write, no second audit row.
 - Out of order: an event older than the stored `bd_stripe_last_event` is 200 `stale` and changes nothing.
 - Access always comes from `bd_apply_entitlement()`, never from a redirect.
-- Customer to user: `bd_stripe_customers` map, else a unique `bd_customer` user meta match. No match queues a `stripe_event` job and returns 200 `unlinked`. Two users with one customer is refused and audited.
+- Customer to user: `bd_customer` user meta is the source of truth (unique match). The old `bd_stripe_customers` option is a read-only fallback after schema v7; linking writes `bd_customer` user meta. No match queues a `stripe_event` job and returns 200 `unlinked`. Two users with one customer is refused and audited.
 
 Configuration, highest first: `BD_STRIPE_*` constants, `BD_STRIPE_*` environment, options `bd_stripe_*` (dev and tests only).
 ```php
@@ -52,4 +52,4 @@ Not implemented: live mode run, refunds, price lookup from the Stripe API. Plan 
 - Legal review is required. Do not claim full compliance.
 
 ## Campaign sending (present)
-`includes/campaign.php` sends a queued newsletter job in batches of `bd_campaign_batch` (default 25). Recipients are confirmed subscribers of one edition and language, minus unsubscribed, bounced and suppressed addresses. Each mail carries `List-Unsubscribe` (RFC 8058 one-click, signed with `wp_salt`). A test send posts one `[TEST]` mail. Bounces come from the `newsletter/bounce` endpoint (HMAC) or from three failed sends. A bounced or unsubscribed address is never mailed again.
+`includes/campaign.php` sends a queued newsletter job in batches of `bd_campaign_batch` (default 25). Recipients are `status='confirmed'` subscribers of one edition and language, paged by keyset (`id > after_id ORDER BY id ASC LIMIT batch+1`); `total` is counted once per job and the payload does not copy the suppression list. Each mail carries `List-Unsubscribe` (RFC 8058 one-click, signed with `wp_salt`). A test send posts one `[TEST]` mail. Bounces come from the `newsletter/bounce` endpoint (HMAC) or from three failed sends. Suppression and bounce state live in `bd_newsletter.status`; `soft_bounce_count` holds soft bounces. A bounced or unsubscribed address is never mailed again.

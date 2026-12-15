@@ -15,6 +15,8 @@ require_once __DIR__.'/includes/mfa.php';
 require_once __DIR__.'/includes/break-glass.php';
 require_once __DIR__.'/includes/admin.php';
 require_once __DIR__.'/includes/perf.php';
+require_once __DIR__.'/includes/headers.php';
+require_once __DIR__.'/includes/cwv.php';
 
 /**
  * Write one audit row. Returns true on success and false on a failed insert.
@@ -52,8 +54,10 @@ function bd_audit_rest_denial($response,$request): bool {
 }
 add_filter('rest_post_dispatch',function($response,$server,$request){ bd_audit_rest_denial($response,$request); return $response; },10,3);
 /** Service-account scopes. A service account is a user with bd_service_account=1 or a hermes/cowboy desk membership. */
-const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive'];
-function bd_guard_default_scopes(): array { return BD_GUARD_SCOPES; }
+const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive','newsletter:draft'];
+/** Default allowlist for a service identity: read and create a draft only. Every other ability fails closed. */
+const BD_GUARD_DEFAULT_SCOPES=['stories:read','stories:create'];
+function bd_guard_default_scopes(): array { return BD_GUARD_DEFAULT_SCOPES; }
 function bd_guard_is_service(int $uid): bool {
     if($uid<1) return false;
     if((int)get_user_meta($uid,'bd_service_account',true)===1) return true;
@@ -115,14 +119,21 @@ function bd_guard_mfa_required(int $uid): bool {
 
 add_action('admin_post_bd_guard_scopes_save',function(){
     check_admin_referer('bd_guard_scopes_save');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
     $r=bd_guard_set_service_scopes((int)($_POST['user_id']??0),(array)($_POST['scopes']??[]),get_current_user_id());
     $q=['page'=>'bd-health','bd_msg'=>isset($r['error'])?'error':'saved']; if(isset($r['error'])) $q['bd_reason']=$r['error'];
     wp_safe_redirect(add_query_arg($q,admin_url('admin.php'))); exit;
 });
 add_action('admin_menu',function(){ add_submenu_page('bd','Health','Health','manage_options','bd-health','bd_health'); });
 function bd_health(){ global $wpdb;
-    $audit=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit");
-    $jobs=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs");
+    if(function_exists('bd_health_totals')){
+        $totals=bd_health_totals();
+        $audit=(int)($totals['audit_rows']??0);
+        $jobs=(int)($totals['jobs']??0);
+    } else {
+        $audit=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit");
+        $jobs=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs");
+    }
     $lc=get_option('bd_cron_last_run',null);
     $lastCron=is_array($lc)&&isset($lc['at'])?(string)$lc['at']:'';
     $ret=get_option('bd_retention_last_run',null);

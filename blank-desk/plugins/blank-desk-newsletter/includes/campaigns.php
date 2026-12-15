@@ -87,6 +87,31 @@ function bd_nl_morning_plan(string $list,int $limit=5): array {
     return ['ok'=>true,'list'=>$list,'stories'=>$out,'count'=>count($out)];
 }
 
+/** Which lists Morning mail covers. Empty means all three. */
+function bd_nl_morning_lists(): array {
+    $saved=get_option('bd_nl_morning_lists',null);
+    if(!is_array($saved)||$saved===[]) return bd_nl_list_keys();
+    return array_values(array_intersect(bd_nl_list_keys(),array_map('strval',$saved)));
+}
+
+/** Build one draft body for Morning mail: headline, lead image of the newest story, and links. */
+function bd_nl_morning_body(string $list): string {
+    $plan=bd_nl_morning_plan($list,5);
+    $stories=(array)($plan['stories']??[]);
+    if($stories===[]) return '';
+    $first=$stories[0];
+    $body='<h2>'.esc_html((string)$first['title']).'</h2>';
+    $img=(int)get_post_thumbnail_id((int)$first['id']);
+    if($img>0){
+        $src=(string)wp_get_attachment_image_url($img,'large');
+        if($src!=='') $body.='<p><img src="'.esc_url($src).'" alt="'.esc_attr((string)get_post_meta($img,'_wp_attachment_image_alt',true)).'" style="max-width:100%;height:auto"></p>';
+    }
+    $lines=[];
+    foreach($stories as $s) $lines[]='<li><a href="'.esc_url((string)$s['link']).'">'.esc_html((string)$s['title']).'</a></li>';
+    $body.='<p>'.esc_html('Today on the desk:').'</p><ul>'.implode('',$lines).'</ul>';
+    return wp_kses_post($body);
+}
+
 /**
  * Queue one Morning mail for a list. Off unless the operator turned it on; then one job, one campaign row.
  *
@@ -102,7 +127,7 @@ function bd_nl_morning_queue(string $list): array {
     if($out['stories']===0){ $out['reason']='no published stories'; return $out; }
     $def=bd_nl_list_defs()[$list];
     $subject=sprintf('Morning mail: %s',(string)$def['label']);
-    $saved=bd_nl_save(['list_key'=>$list,'subject'=>$subject,'body'=>'']);
+    $saved=bd_nl_save(['list_key'=>$list,'subject'=>$subject,'body'=>bd_nl_morning_body($list)]);
     $cid=(int)($saved['id']??0);
     // bd_queue_job() takes a string target. The newsletter worker reads `edition:language`,
     // the same shape bd_queue_newsletter() writes, and the rest of the detail travels in payload.
@@ -118,8 +143,34 @@ function bd_nl_morning_queue(string $list): array {
     return $out;
 }
 
+/**
+ * Daily Morning mail tick. Real cron only: bd_cron_run() fires bd_cron_tick every
+ * minute; this check runs once a day per list. No WP-Cron event is registered.
+ */
+function bd_nl_morning_tick(): void {
+    if(!(bool)get_option('bd_nl_morning_enabled',0)) return;
+    $today=gmdate('Y-m-d');
+    foreach(bd_nl_morning_lists() as $list){
+        if((string)get_option('bd_nl_morning_last_'.$list,'')===$today) continue;
+        $r=bd_nl_morning_queue($list);
+        update_option('bd_nl_morning_last_'.$list,$today,false);
+        if(!empty($r['queued'])) update_option('bd_nl_morning_job_'.$list,(int)$r['job'],false);
+    }
+}
+add_action('bd_cron_tick','bd_nl_morning_tick');
+
 add_action('rest_api_init',function(): void {
     $admin=fn(): bool => current_user_can('manage_options');
+    // Hermes and operators draft through one save path. A save never sends. Admin only:
+    // Hermes reaches this through the automation commands, which check the scope first.
+    register_rest_route('blank-desk/v1','/newsletter/campaigns',[
+        'methods'=>'POST','permission_callback'=>$admin,
+        'callback'=>function(\WP_REST_Request $r): \WP_REST_Response {
+            $d=$r->get_json_params()?:[];
+            $res=bd_nl_save(['id'=>(int)($d['id']??0),'list_key'=>(string)($d['list_key']??''),'subject'=>(string)($d['subject']??''),'body'=>(string)($d['body']??'')]);
+            return new \WP_REST_Response($res,($res['ok']??false)?200:400);
+        },
+    ]);
     register_rest_route('blank-desk/v1','/newsletter/lists',[
         'methods'=>'GET','permission_callback'=>$admin,
         'callback'=>fn(): \WP_REST_Response => new \WP_REST_Response(['lists'=>bd_nl_list_defs(),'counts'=>bd_nl_counts()],200),

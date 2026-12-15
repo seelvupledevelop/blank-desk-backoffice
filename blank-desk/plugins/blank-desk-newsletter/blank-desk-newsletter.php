@@ -16,6 +16,11 @@ define('BD_NEWSLETTER_VERSION','1.0.0');
 require_once __DIR__.'/includes/lists.php';
 require_once __DIR__.'/includes/campaigns.php';
 require_once __DIR__.'/includes/editor.php';
+require_once __DIR__.'/includes/ab.php';
+require_once __DIR__.'/includes/rss.php';
+require_once __DIR__.'/includes/rfc8058.php';
+require_once __DIR__.'/includes/archive.php';
+require_once __DIR__.'/includes/author-newsletters.php';
 
 add_action('plugins_loaded','bd_nl_install',6);
 register_activation_hook(__FILE__,'bd_nl_install');

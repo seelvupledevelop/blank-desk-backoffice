@@ -63,6 +63,33 @@ bd_users_purge(180);
 ucheck('purge-removes-old',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE id=%d",$old))===0);
 ucheck('purge-keeps-new',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE id=%d",(int)($recent[0]['id']??0)))===1);
 
+
+// --- new auth events ---
+$tmp=(int)wp_insert_user(['user_login'=>'newauth.'.$stamp,'user_pass'=>wp_generate_password(16),'user_email'=>'newauth.'.$stamp.'@example.invalid','display_name'=>'New Auth','role'=>'subscriber']);
+$reg=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='registered' AND user_id=%d",$tmp));
+ucheck('registration-logged',$reg===1,'rows='.$reg);
+do_action('bd_email_verified',$tmp);
+$ver=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='verified' AND user_id=%d",$tmp));
+ucheck('verification-logged',$ver===1,'rows='.$ver);
+do_action('bd_mfa_verified',$tmp); do_action('bd_mfa_failed',$tmp);
+$mfaOk=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='mfa_ok' AND user_id=%d",$tmp));
+$mfaFail=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='mfa_fail' AND user_id=%d",$tmp));
+ucheck('mfa-logged',$mfaOk===1&&$mfaFail===1,'ok='.$mfaOk.' fail='.$mfaFail);
+do_action('password_changed',$tmp);
+$pc=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='password_changed' AND user_id=%d",$tmp));
+ucheck('password-change-logged',$pc===1,'rows='.$pc);
+do_action('destroy_user_sessions',$tmp);
+$sr=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE result='session_revoked' AND user_id=%d",$tmp));
+ucheck('session-revoke-logged',$sr===1,'rows='.$sr);
+$bad2=bd_users_record('registered',0,'');
+ucheck('new-result-accepted',$bad2>0,'id='.$bad2);
+$expU=bd_users_export('newauth.'.$stamp.'@example.invalid');
+ucheck('export-own-rows',count($expU['data']??[])>=4,'rows='.count($expU['data']??[]));
+$erU=bd_users_erase('newauth.'.$stamp.'@example.invalid');
+$leftU=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE user_id=%d",$tmp));
+ucheck('erase-anonymises',$leftU===0&&!empty($erU['items_removed']),'left='.$leftU);
+require_once ABSPATH.'wp-admin/includes/user.php'; wp_delete_user($tmp);
+
 // Clean up the probe rows this suite made.
 $wpdb->query($wpdb->prepare('DELETE FROM '.$t.' WHERE login_hash IN (%s,%s) OR user_id=%d AND result IN (%s,%s) AND created_at >= %s',
     hash('sha256','probe.login.'.$stamp),hash('sha256','nobody.'.$stamp.'@example.invalid'),

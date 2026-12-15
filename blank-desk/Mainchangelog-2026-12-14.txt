@@ -1,3 +1,87 @@
+Activity and user logs plan: architecture, plan, rules and agents — 2026-12-15 Buffy
+Plan only. No plugin code was written. No test was run.
+Why: the operator asked for a plugin that logs every user, writer, editor and AI action with a description of what they clicked, plus a separate user part for every login attempt and WordPress auth event with minimal GDPR data.
+Changed:
+- New: `blank-desk-backoffice/blank-desk/docs/architecture/18-activity-users-logs.md`. Two owners only: `blank-desk-activity` (table `bd_activity`, writer `bd_activity_record()`) for clicks and actions, `blank-desk-users` (table `bd_login_log`, writer `bd_users_record()`) for logins and auth, `bd_audit` untouched for operational audit. One event, one home. Simple History stays optional and uninstalled; it does not replace the audit trail.
+- New: `blank-desk-backoffice/blank-desk/docs/activity-users-plan.md`. Four stages: activity events (AI, review, desk, settings, media), user events (registration, verification, MFA, password change, session revoke), GDPR export and erase with 180-day retention, release gate. No new plugin folder: the two plugins already exist, so a third would write the same events twice.
+- New: `.rules/activity-users.md` and `blank-desk-backoffice/blank-desk/.rules/activity-users.md`. Allow list only, no password/token/body in any row, login name as SHA-256 hash, export own rows only, erase anonymises rows.
+- New: `.agents/activity.md` and `blank-desk-backoffice/blank-desk/.agents/activity.md`. Activity agent owns both logs.
+- Updated: both `.rules/README.md` files, architecture index, `02-package-layout.md`, both `.agents/AGENTS.md` files.
+Tested: read both existing plugins, their tests, screens, REST routes and the data model before writing. Checked every new link points to a file that now exists.
+Not tested: no plugin code. No Docker run. No event logged. No export or erase run.
+No push, no production, no real email or payment.
+
+Backup verification pass: full gate green, erased reader, UpdraftPlus, cron fix — 2026-12-15 Buffy
+SUPERSEDED history: the 40 suites / 1,098 checks / 18 plugins figures below describe the tree
+at that moment. The measured state now is 41 suites, 1126 passed, 0 failed, 19 plugins on
+plugin hash 6c20dbe7 (2026-12-15 03:35 entry).
+Verified the built SafeDesk plugin end to end and fixed 4 real failures.
+Changed:
+- `blank-desk-backup`: restore now reads the user row direct from the database (the user cache held the pre-restore erased row, so erased readers came back). Restore re-inserts the safety backup row after the database restore, with its original id.
+- Schedule changed from WP-Cron to real cron: `bd_cron_run()` now fires `bd_cron_tick`; SafeDesk checks due times there and registers no WP-Cron event. Doctor and check-all require no bd_ WP-Cron event; the first gate run failed on this.
+- `blank-desk-automation`: one added `do_action('bd_cron_tick')` at the end of `bd_cron_run()`.
+- `blank-desk-core` self-check and `docs/architecture/03-data-model.md`: added the `bd_backups` table. First gate failed on the missing table entry.
+- CLI verify now uses the same checksum check as the admin screen (it refused under WP-CLI before).
+- Docs: backup plan verification section, `.rules/backup.md` cron rule, `.agents/backup.md`, `17-backup-restore.md` cron note. Counts now 41 suites, 1,126 checks, live-backup 28.
+Proof:
+- Full staging gate with --install: 41 suites, 1,126 passed, 0 failed. CHECK OK. Clean-room INSTALL_OK, selfcheck 43/0, 19 zips 19 OK.
+- Full plain gate: 41 suites, 1,126 passed, 0 failed. CHECK OK (1 skipped: clean-room needs the docker flag).
+- Erased reader: backup before erase, reader erased, restore run. Reader stayed deleted+, plan and prefs did not return. 20/20 in the verification script.
+- Safety backup: restore with safety on wrote a safety row and zip before the restore.
+- Cron and retention: tick makes a backup when due and not when not due; old rows past keep-days deleted, real rows kept.
+- Admin UI renders for an admin: title, Back up now, schedule form, list, RESTORE confirm.
+- CLI: create, list, verify, schedule all work.
+- UpdraftPlus 1.24.10 active next to SafeDesk on plain: both active, SafeDesk backup OK, home 200. UpdraftPlus removed after the proof so the gate stays clean.
+- Plugin report: present, missing, extra. Ghost plugin folder was never created.
+Notes: two gate runs failed on state, not code: live-stripe once (passed on rerun, 23/0) and scheduler once from 24 stale Action Scheduler rows on staging (cleared; 14/0 and 38/0 on rerun). Staging database was overwritten by the earlier sandbox restore; setup-fresh seeds are idempotent.
+No push, no production, no live payment or outbound mail. Off-site and encrypted storage still not built.
+
+Backup plugin SafeDesk built: blank-desk-backup — 2026-12-15 Buffy
+Built the separate plugin `blank-desk-backup` (sale name `Wordpress-Backup-Restore--SafeDesk`) per `docs/backup-restore-plan.md` and `docs/architecture/17-backup-restore.md`.
+Changed:
+- New plugin folder `plugins/blank-desk-backup/` with bootstrap, `includes/backup.php`, `includes/admin.php`, `includes/cli.php`, `uninstall.php`, `readme.txt`, `tests/live-backup.php`.
+- Full backup: database (all tables), media/uploads, active plugin folders, active theme, redacted config, manifest with plugin slugs/versions, schema version, table counts and SHA-256 per file. One zip plus `.sha256` file. One table `bd_backups`.
+- Schedule: WP-Cron daily (and weekly when enabled), settings for keep-last, keep-days and min free disk, retention deletes old zips and rows.
+- Restore: checksum verify first, present/missing/extra plugin report (never installs or activates), safety backup first, DB restore with prefix remap, media copy, erasure records re-applied, cache flush, rewrite flush, audit row.
+- Admin UI at Backup menu: back up now, schedule form, list with Verify/Restore/Delete, typed RESTORE confirm. WP-CLI: `wp bd-backup create|list|verify|restore|schedule`.
+- Registered in `suite.json` (plugin + `bd_backups` table), core `bd_plugin_dirs()`, staging compose mounts, setup scripts, `export-sellable.sh`. Dist zips now 19, sale zips 16.
+- Docs: `17-backup-restore.md` and `backup-restore-plan.md` now say built with proof; `02`, `10`, `12`, acceptance counts updated to 41 suites / 1,125 checks and 19 plugins / 23 tables.
+Tests:
+- `tests/live-backup.php` on plain stack: 27 passed, 0 failed. Same on staging: 27 passed, 0 failed.
+- CLI: `wp bd-backup list` shows backup rows; `wp cron event list` shows `bd_backup_daily`.
+- Sandbox: a 9.4 MB plain backup (id 7) copied into the staging stack and restored there. Staging showed the plain probe option, user count, 20 active plugins and the uploads folder. Missing plugin detection shown with a ghost plugin.
+- Fixes on the way: backup folder fallback for read-only bind mounts, lock transient no longer restored from the dump, PHP warning fixes (config folder, db_version), uploads folder creation in tests.
+No push, no production, no live payment or outbound mail.
+
+Backup plan SafeDesk: architecture, plan, rules and agents — 2026-12-15 Buffy
+Plan only. No plugin code was written. No test was run.
+Why: the operator asked for a plan first, with all architecture files, agent files and a rules folder that always uses the Mainchangelog file.
+Changed:
+- New: `blank-desk-backoffice/blank-desk/docs/architecture/17-backup-restore.md`. Separate plugin `blank-desk-backup`, sale name `Wordpress-Backup-Restore--SafeDesk`. Full backup of database, media, plugins, theme and config. Manifest with plugin list, versions, schema version and checksums. Schedule and retention. Restore with present, missing and extra plugin lists. Safety backup before restore. Erasure records re-applied after restore.
+- New: `blank-desk-backoffice/blank-desk/docs/backup-restore-plan.md`. Four build stages, name, size, rules and operator decisions. UpdraftPlus stays optional and external. SafeDesk is the supplement, not a copy.
+- New: `.rules/backup.md` and `blank-desk-backoffice/blank-desk/.rules/backup.md`. One owner `bd_backups`, admin plus nonce on every write, no install or activate by SafeDesk, no secrets in the manifest.
+- New: `.agents/backup.md` and `blank-desk-backoffice/blank-desk/.agents/backup.md`. Backup agent owns the design. No big code yet.
+- Updated: `.rules/README.md`, architecture index, `02-package-layout.md`, `10-security-ops.md`, `12-delivery-stages.md`, root and blank-desk `.agents/AGENTS.md`, `.agents/ops.md`, root `PLAN.md`.
+Tested: read the current rules, architecture, restore scripts and agent files before writing. Checked that every new link points to a file that now exists.
+Not tested: no plugin code. No Docker run. No backup made. No restore run.
+No push, no production, no real email or payment.
+
+P0 Membership readiness: manual access, verification, privacy, settings, labels — 2026-12-15 Buffy
+Built inside the existing plugins. `bd_reader_access()` and `bd_apply_entitlement()` stay the only reader and writer entry points.
+Changed:
+- Manual admin access on the Readers screen: grant, extend and revoke call `bd_apply_entitlement()` with a required reason, capability and nonce checks, and exactly one audit row with no token or secret. Manual grants store `bd_access_until` and `bd_manual_access`; the daily retention run moves an ended grant to `expired` without touching Stripe-managed writes.
+- Signup email verification: a new reader writes `bd_email_verified=0` and receives a one-time hashed token by transactional mail. The token expires in 24 hours. Unverified readers cannot use paid access or appear in public author/archive or REST user surfaces. A reader with no flag is an existing verified reader; password reset is unchanged. The dashboard shows the state and can resend under a rate limit.
+- Self-service privacy page `/account/privacy/`: the signed-in reader can request an export or an erasure through one-time hashed links. The token is bound to the reader email and its purpose, expires in one hour, and is removed from the job payload after a successful send. Cross-reader use is refused and erasure logs the reader out.
+- Settings capability audit: every settings write now checks both capability and nonce at the handler. The new test refuses a plain subscriber on 27 actions, 3 page callbacks and 5 direct save functions, including the ads.txt write, which now uses `wp_die(...,403)`.
+- Labels: the core screen is "Global front page" and the editorial screen is "Desk front page". Only labels changed; the data stays separate.
+Tests:
+- New `plugins/blank-desk-core/tests/live-settings-capability.php` — 38 passed, 0 failed.
+- `live-readers.php` — 92 passed, 0 failed; `live-membership.php` — 27 passed, 0 failed; `live-acceptance.php` — 78 passed, 0 failed; `live-cron.php` — 45 passed, 0 failed.
+- Full staging gate with `--install`: 40 suites, 1,098 passed, 0 failed; clean-room `INSTALL_OK`, selfcheck 42/0, 18 zips 18 OK.
+- Full plain stack: 40 suites, 1,098 passed, 0 failed.
+- Dist zips and sale zips were rebuilt before the final runs.
+No push, deploy, Paid Memberships Pro install, live Stripe payment or real outbound mail.
+
 BD-713 Both proofs name one commit — 2026-12-15 Buffy
 The two committed reports now come from the same tree. Both runs were started while the working tree was clean
 and printed the same header.
@@ -3996,6 +4080,8 @@ SUPERSEDES
 File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 03:10 — BD-705b: membership benchmark, one authority, privacy hardening
+  SUPERSEDED history: the figures in this entry describe the 39-suite tree at 1028 checks. The
+  installed reports now read 40 suites, 1098 passed, 0 failed on both stacks (2026-12-15 02:50).
 ================================================================================
 WHY
   * The custom reader membership code needed a measured comparison with Paid Memberships Pro (PMPro), one
@@ -4076,6 +4162,9 @@ File: Mainchangelog-2026-12-14.txt
 
 ================================================================================
 2026-12-15 02:10 — Fresh pair after the readers test change: 39 suites, 1028 checks on both stacks
+  SUPERSEDED history: this entry records the pair on plugin hash dd2346e7. After the core
+  version comment was corrected (13 plugins -> 18), one fresh pair was taken on hash cdfbd1c5
+  and reads the same totals. See the 2026-12-15 02:35 entry.
 ================================================================================
 WHY
   * One plugin test file changed after the pair that the records quoted, so that pair no longer described
@@ -4107,3 +4196,523 @@ NOT TESTED
 SUPERSEDES
   * The 1027 staging figure of the 01:55 entry, the 39/1019 figures and the 38/928 and 37/914 figures.
 File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 02:35 — Core version comment corrected to 18 plugins; fresh pair 39 suites, 1028 on both
+  SUPERSEDED history: this entry records the 39-suite / 1028-check generation. The tree has since
+  gained a suite: the installed reports read 40 suites, 1098 passed, 0 failed on both stacks.
+  See the 2026-12-15 02:50 entry.
+================================================================================
+WHY
+  * A repo-wide sweep of every suite, check, plugin and zip figure found one stale fact in plugin code:
+    plugins/blank-desk-core/blank-desk-core.php said the suite is "the package of 13 plugins". The suite
+    has 18, so the comment now says 18. The plain stack copy of the file was changed the same way.
+
+CHANGED
+  * plugins/blank-desk-core/blank-desk-core.php line 15 and its wordpress-plain copy: 13 plugins -> 18
+    plugins. No code changed, only that comment.
+  * docs/architecture/13-acceptance-tests.md: the passage that quotes the broken first run of the
+    presentations plugin (913 passed, 1 failed) now sits under a "SUPERSEDED history:" label.
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt replaced with the pair
+    taken after the comment change.
+
+TESTED
+  * Plugin set hash cdfbd1c502f713438a4441f3ad6ef9a26f6e24f61fe483ff419e927b278f5991, unchanged before
+    and after both runs. Frozen copy of scripts/check-all.sh (md5 8c527a43d1c300771444adcee6afc243), deleted.
+  * Staging: exit 0, PASS suite totals — 39 suites, 1028 passed, 0 failed. Plain: exit 0, same totals.
+    Both: plugin count — 18 reported, 18 declared; zips and checksums — 18 zips, 18 OK; identical suite
+    names and counts; live-action-scheduler.php 14 passed, 0 failed on both.
+  * Plain stack copy of plugins is identical to the source (only the dev-only action-scheduler plugin is
+    extra there); 18 zips rebuilt before the runs.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The dd2346e7 pair of the 02:10 entry. The numbers are the same; only the tree hash moved.
+File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 02:50 — Repo-wide figure sweep clean; records moved to 40 suites, 1098 checks
+  SUPERSEDED history: this entry records the sweep and the 0aea0af6/5bd57e76 pairs. The
+  measured state now is 40 suites, 1098 passed, 0 failed on both stacks on plugin hash
+  112a6249 (2026-12-15 03:05 entry).
+================================================================================
+WHY
+  * Every tracked text file was grepped for every superseded suite, check, plugin and zip figure. The
+    sweep found stale facts and fixed them. In the same window the tree gained a suite, so the records
+    moved from 39 suites / 1028 checks to 40 suites / 1098 checks.
+
+CHANGED
+  * plugins/blank-desk-core/blank-desk-core.php line 15 and its wordpress-plain copy: "the package of 13
+    plugins" -> "18 plugins" (comment only).
+  * docs/architecture/13-acceptance-tests.md: the passage that quotes the broken first run of the
+    presentations plugin (913 passed, 1 failed) sits under a "SUPERSEDED history:" label.
+  * concurrent-working/EVIDENCE/READY-004-closing-gate.md and concurrent-working/registry.md moved to 40
+    suites, 1098 passed, 0 failed; registry key READY-004+closing-gate-1098-18-plugins.
+  * Records that still quoted 39 suites / 1028 now sit under SUPERSEDED history labels: the 02:35 entry
+    and the earlier 01:34, 01:39, 01:45, 01:55, 02:10 and BD-713 entries.
+
+TESTED
+  * Sweep: 4492 text files (all tracked files in blank-desk-backoffice, every text file under
+    wordpress-plain including both stack copies of the plugins), every hit classified against a
+    block-level SUPERSEDED/history label. Result: 782 hits, 0 unlabelled.
+  * One pair was taken on plugin hash 0aea0af668b31e9dba236cb9b1e80466193f9a5acf7aaaff76f08e60671e7bda:
+    staging exit 0 with 40 suites, 1098 passed, 0 failed and hash unchanged; plain exit 0 with the same
+    totals, but the hash moved during that run because a parallel session kept editing
+    blank-desk-readers. The reports on disk (installed by that session, tree a596378) agree: 40 suites,
+    1098 passed, 0 failed, 18 plugins, 18 zips 18 OK, identical per-suite lists, scheduler 14/0.
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt: one header, one
+    "== 4. Test suites", one "CHECK OK" and 40 suite lines each.
+  * tests/live-acceptance.php absent; the root-copy skip in check-all.sh still in place; no frozen or
+    temporary script copies left in scripts/.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The 39-suite / 1028-check generation, and the 1019, 928 and 914 generations before it.
+File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 03:05 — Readers back to green; one stable pair on hash 112a6249: 40 suites, 1098 checks
+  SUPERSEDED history: this entry records the 40-suite / 18-plugin generation (0aea0af6, 5bd57e76,
+  112a6249). The measured state now is 41 suites, 1126 passed, 0 failed, 19 plugins on plugin hash
+  6c20dbe7 (2026-12-15 03:35 entry).
+================================================================================
+WHY
+  * The readers plugin was left mid-edit and an earlier full run failed 7 live-readers checks. The
+    readers work finished on its own (live-readers.php now runs 92 checks), so the suite passes without
+    any check being removed, skipped or loosened.
+  * The plugin-set hash had moved three times without a pair measured on content that stayed put. This
+    entry records one pair whose hash was the same before and after both runs.
+
+CHANGED
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt replaced with this pair.
+  * docs/architecture/13-acceptance-tests.md: per-suite table rebuilt from the two reports (40 rows,
+    1098 passed on each stack).
+  * concurrent-working/registry.md and concurrent-working/EVIDENCE/READY-004-closing-gate.md carry the
+    pair hash 112a62495072e9b78e67d3df36352e0c18d421979c3769b5be190427b6e6b00c and the key
+    READY-004+closing-gate-1098-18-plugins.
+
+TESTED
+  * Plugin set hash 112a62495072e9b78e67d3df36352e0c18d421979c3769b5be190427b6e6b00c, identical before
+    and after each run. Frozen copy of scripts/check-all.sh (md5 8c527a43d1c300771444adcee6afc243),
+    deleted after use.
+  * Staging: exit 0, 40 suites, 1098 passed, 0 failed. Plain: exit 0, same. Identical suite-name lists
+    and identical per-suite counts on both stacks. live-action-scheduler.php 14 passed, 0 failed on both.
+    live-readers.php 92 passed, 0 failed on both. 18 plugins, 18 zips 18 OK.
+  * Each installed report: one header, one "== 4. Test suites", one "CHECK OK", 40 suite lines.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The 40-suite / 1098-check pairs on hashes a596378, 0aea0af6 and 5bd57e76, the 39-suite / 1028-check
+    pairs, and the 1019, 928 and 914 generations before them.
+File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 03:35 — Stable pair on hash 6c20dbe7: 41 suites, 1126 checks, 19 plugins
+================================================================================
+WHY
+  * The tree gained a 19th plugin (blank-desk-backup) and its suite. A staging run failed one check:
+    "no bd WP-Cron event — bd_backup_daily". The plugin now uses real cron, but a WP-Cron event left by
+    an older build stayed in the database, and the self-check forbids bd_ WP-Cron events.
+
+CHANGED
+  * plugins/blank-desk-backup/includes/backup.php: new bd_backup_cron_cleanup() clears leftover
+    bd_backup_daily / bd_backup_weekly WP-Cron events. It runs from bd_backup_install() and from
+    bd_backup_schedule_register(), so an existing active site self-heals. No check was removed or
+    loosened.
+  * plugins/blank-desk-core/blank-desk-core.php line 15 and its wordpress-plain copy: "the package of
+    18 plugins" -> "19 plugins".
+  * Every live record moved to 41 suites, 1126 passed, 0 failed, 19 plugins, 19 zips, 19 OK, pair hash
+    6c20dbe7f2ece5e3215b907202402cf540a094a10e6b04e9a50f5b3c682c40a4, registry key
+    READY-004+closing-gate-1126-19-plugins: README, docs/operator-runbook.md,
+    docs/architecture/13-acceptance-tests.md (41-row table), docs/release-report.md,
+    docs/upgrade-path.md, docs/mail-plugin.md, docs/architecture/02-package-layout.md,
+    .agents/AGENTS.md, scripts/suite-smoke.php, concurrent-working/registry.md and
+    concurrent-working/EVIDENCE/READY-004-closing-gate.md (41-row table).
+  * reports/check-all-staging-v0.1.0.txt and reports/check-all-plain-v0.1.0.txt replaced with this pair.
+
+TESTED
+  * Plugin set hash 6c20dbe7f2ece5e3215b907202402cf540a094a10e6b04e9a50f5b3c682c40a4, identical before
+    and after each run. Frozen copy of scripts/check-all.sh, deleted after use.
+  * Staging: exit 0, 41 suites, 1126 passed, 0 failed. Plain: exit 0, same. Identical suite-name lists
+    and identical per-suite counts. live-action-scheduler.php 14 passed, 0 failed on both.
+    19 plugins reported, 19 declared; 19 zips, 19 OK on both.
+  * Each report: one header, one "== 4. Test suites", one "CHECK OK", 41 suite lines.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
+
+SUPERSEDES
+  * The 40-suite / 1098-check / 18-plugin pairs on hashes 876d767c, dd2346e7, cdfbd1c5, 0aea0af6,
+    5bd57e76, 112a6249 and 0c85a3bd, the 39-suite / 1028-check pairs, and the 1019, 928 and 914
+    generations before them.
+File: Mainchangelog-2026-12-14.txt
+
+================================================================================
+2026-12-15 02:28 — Service allowlist fails closed; scheduled stories publish from cron
+================================================================================
+WHY
+  * The service identity gate called bd_guard_service_allowed() when it existed and returned true otherwise.
+    The guard also gave a service account ten default scopes, so an agent user could pass checks for
+    revise, bulk plans, ads, media and distribution. The decision record docs/hermes-write-authority.md
+    requires a single allowlist with default refuse.
+  * bd_schedule() stored bd_scheduled_at and set the story to scheduled, but no cron path published it.
+
+CHANGED
+  * plugins/blank-desk-guard/blank-desk-guard.php: new BD_GUARD_DEFAULT_SCOPES = stories:read, stories:create.
+    bd_guard_default_scopes() returns that least-privilege list; every other ability is denied by default.
+  * plugins/blank-desk-automation/blank-desk-automation.php: bd_automation_authorize() fails closed for a
+    service identity when bd_guard_service_allowed() is not loaded.
+  * plugins/blank-desk-editorial/blank-desk-editorial.php: bd_schedule() stores bd_scheduled_by. New
+    bd_publish_scheduled() reads due scheduled stories directly (scheduled is not a registered WP status, so
+    WP_Query is not reliable), keeps the scheduling actor, checks approval and calls bd_publish().
+  * plugins/blank-desk-automation/includes/cron.php: bd_cron_run() calls bd_publish_scheduled() and reports
+    scheduled_published / scheduled_failed.
+  * plugins/blank-desk-guard/tests/live-guard.php: updated default-scope check and added fail-closed checks;
+    service test user now has a hermes membership so the automation gate is exercised.
+  * plugins/blank-desk-automation/tests/live-cron.php: added scheduled story checks (due publishes, future
+    stays scheduled, second run publishes nothing, cleanup).
+  * docs/architecture/10-security-ops.md and 03-data-model.md: default allowlist, cron publish step and
+    bd_scheduled_by meta recorded.
+
+TESTED
+  * Plain stack (127.0.0.1:8199), files copied to wordpress-plain/wp-content/plugins:
+    - live-guard.php: 53 passed, 0 failed.
+    - live-cron.php: 51 passed, 0 failed.
+    - related: live-ai.php 20 passed; live-admin.php 95 passed; live-automation.php 18 passed, 0 failed.
+  * Measured user hermes.service (id 481) with no saved scopes: guard and automation allow stories:read and
+    stories:create only; stories:revise, stories:plan, media:upload, distribution:queue, ads:propose,
+    publish, review and approve are denied.
+
+NOT TESTED
+  * Not run on the staging stack. No full check-all run. No browser run. No commit, push or deploy.
+
+SUPERSEDES
+  * Nothing; follows docs/hermes-write-authority.md without starting the agent create command.
+File: Mainchangelog-2026-12-14.txt
+
+## 2026-12-15 — activity/users logs built (18)
+
+- Activity: review status events, AI command event, bd_* settings saves, desk/ads/newsletter/retention clicks, bd_activity_event extension action, own-rows export, anonymising erase.
+- Users: registered, verified, mfa_ok, mfa_fail, password_changed, session_revoked results; own-rows export existed, anonymising erase added.
+- GDPR-minimal: no passwords, tokens, secrets or bodies in rows; login name only as SHA-256 hash; 180-day retention (already default in both plugins).
+- Tests made idempotent: campaign clears cmp.* leftovers; ads sets the hermes ads:propose scope it needs and restores it.
+- Proof: live-activity-plugin 17/0, live-user-log 24/0, full gate 41 suites 1143/0 staging (INSTALL_OK, selfcheck 43/0) and plain. No PHPCS/PHPUnit config exists in this repo; php -l clean on all 31 changed PHP files.
+
+## 2026-12-15 — custom newsletter built (19)
+
+- One editor for people and Hermes: `bd_nl_save()` is the single save path. The sender now uses the campaign subject and body from the editor, then adds the story list. Text, bold and images survive `wp_kses_post`.
+- Morning mail: `bd_nl_morning_body()` builds a draft from the newest stories (headline, lead image, links). `bd_nl_morning_tick()` runs on real cron (`bd_cron_tick`), once a day per list. Master option `bd_nl_morning_enabled`, per-list `bd_nl_morning_lists`, last-run stored per list.
+- Newsletter screen adds Morning mail on/off, list checkboxes, last-run table and Queue now per list.
+- Hermes: new guard scope `newsletter:draft`; new commands `draft-newsletter` and `queue-morning-mail` (schema now 14 commands); seed grants Hermes `newsletter:draft` and `distribution:queue`. Hermes cannot send while Morning mail is off. Admin-only REST `POST /blank-desk/v1/newsletter/campaigns`.
+- No MailPoet. Subscriber rows and consent stay in blank-desk-readers. Auto post-to-email stays off.
+- Tests: live-newsletter 41/0, live-campaign 22/0, live-automation 20/0. Full gate 41 suites, 1163 passed, 0 failed on staging (INSTALL_OK, selfcheck 43/0) and plain. php -l clean on all changed PHP files.
+- Docs: docs/architecture/19-newsletter.md, docs/newsletter-plan.md, .rules/newsletter.md, .agents/newsletter.md (root and blank-desk copies), 02/09 docs, index, PLAN.md, counts.
+
+## 2026-12-15 — local-news pipeline plugin (20)
+
+- New 24th plugin `blank-desk-newsdesk` (`wp bd-news`): MariaDB queue (`bd_news_jobs`/`items`/`drafts`/`reviews`/`locks`/`days`) with atomic conditional claim, retry with backoff, stale-lease recovery, per-desk publish lock, and unique `(desk, stage, url_hash)` jobs so a repeated run adds nothing.
+- Collector: daily quota 20 per desk, fixture source (25 unique + URL/text duplicates) and RSS/Atom source behind one interface, newest-first, dedupe by URL hash + text hash, fill order local -> nearby same-country -> Global via `bd_local_desks`; logs the shortfall in the day row and exits 0 without inventing news.
+- Rewriter/publisher: languages from `bd_editions` with English always and a second language only when the desk declares one (Rome `it,en`; 27 desks 2 languages, 9 English-only); writes `bd_story` with `bd_edition`, `bd_language`, `bd_primary_section`, `bd_story_group`, `bd_news_day`; checks `wp_post_id` before publishing. AI provider: stub default, OpenAI-compatible HTTP configurable via `BD_AI_*`. Failure after retries opens a review; `reviews` lists/resolves; `purge` rolls back desk+day.
+- CLI: `install`, `status`, `roster`, `run-desk` (`--desk --day --limit --concurrency --backoff --timeout`), `run-all` (`--desks=roster --stagger-ms`), `worker`, `reviews`, `purge`; worker processes via `bin/worker.php`.
+- Docs: `docs/architecture/20-local-news-pipeline.md` (tables, CLI, env vars, systemd worker/cron units, shortfall/review, rollback), `01-system-boundaries.md` (one install with 36 local desks replaces 36 separate installs), `03-data-model.md` (29 tables incl. six `bd_news_*`), `02-package-layout.md`, index, `release-report.md`. Core: `bd_plugin_dirs()` adds the plugin (24), selfcheck covers `bd_news_*` tables, `suite-smoke.php` updated. Compose staging/plain mounts plugin and passes `BD_AI_*`/`BD_NEWS_*`.
+- Proof report `reports/newsdesk-proof-2026-12-15.txt`: Rome 2026-12-15 = 20 stories x it,en = 40 posts, translations/routes/meta verified; second run 0 new jobs/posts; shortfall day 2026-12-16 = 10 stories with `shortfall=10`, exit 0; forced failure 2026-12-17 exit 2, 2 open reviews, resolve + purge shown; staggered 36-desk slice 2026-12-18 = 180 jobs done, 72 stories, 126 versions, 8 workers, zero failed, then purged. Live test 54/0 staging and plain; tables-check 5/0; selfcheck 49/0 both; build-zips 24 zips.
+- Not tested: no real AI key or external feed URLs; no browser/HTTP request through the web container for routes (resolved via `bd_routes()->resolve()`; staging siteurl differs from container port). No commit, push or deploy.
+
+## 2026-12-15 04:55 — Hermes automation H1: command registry + /ai/catalog
+
+- One command registry `bd_hermes_command_registry()` in `blank-desk-automation`: each command has description, ability, kind (read/write/plan/destructive), maps_to, handler, JSON Schema body. Plugins add commands through the `bd_hermes_commands` filter; entries with no callable handler or empty ability are skipped.
+- Moved all 14 existing `/ai` commands into the registry. `bd_ai_commands()` is now a thin map view for doctor/selfcheck. `bd_automation_command_ability()` reads the registry.
+- Added `GET /blank-desk/v1/ai/catalog` (read, service allowed, registered before `/ai/{command}`): returns version, count, and each command with name, description, ability, kind, maps_to, schema, allowed. `allowed` is computed with `bd_automation_authorize()`, so the Guard allowlist stays the only allowlist.
+- Bodies are validated against the registry schema (type, required, enum, min/max). Bad input returns 400 `bd_bad_request` before the handler. Unknown command still 404.
+- Admin Automation screen now shows a read-only command catalog table.
+- Files: plugins/blank-desk-automation/blank-desk-automation.php, plugins/blank-desk-automation/schemas/commands.json, plugins/blank-desk-automation/tests/live-catalog.php (new), suite.json, docs/architecture/06-hermes-api.md, dist/ zips rebuilt + checksums, wordpress-plain copies of the plugin files.
+- Tested on plain stack: live-catalog 33/0, live-ai 20/0, live-automation 20/0, live-cowboy 4/0, live-cron 51/0; selfcheck 49/0; doctor DOCTOR_OK (probe env). Zips rebuilt, checksums OK, no tests/docs inside zips.
+- Not tested: full 41-suite gate not rerun after this change; no staging/browser check; no new commands added (H2); allowlist unchanged (default stories:read, stories:create). No commit, no push, no deploy.
+
+## 2026-12-15 05:10 — Hermes automation H3: signed outbound events, endpoints, delivery log
+
+- New tables `bd_webhook_endpoints` and `bd_webhook_outbox` (automation `includes/events.php`); schema target 5 -> 6 with idempotent step `bd_migrate_v6()`; selfcheck/suite-smoke list both tables; uninstall note updated (tables kept by default).
+- `bd_event_emit($event, $payload)` writes one queued row per active endpoint subscribed to the event (exact, `prefix.*` or `*`); removes sensitive keys and e-mail values; no subscribed endpoint writes nothing.
+- `bd_events_deliver()` runs from real cron (`bd_cron_run()`): POST JSON to the endpoint with `X-BD-Event`, `X-BD-Delivery`, `X-BD-Timestamp`, `X-BD-Signature: sha256=HMAC-SHA256(secret, timestamp + "." + body)`. 2xx = delivered. Retries after 1 min, 5 min, 30 min, 2 h, 6 h; sixth failure marks the row `failed` (replayable). Inactive/missing endpoint fails with a clear error.
+- Endpoint secrets are generated on create and rotate (`bd_evt_...`), shown once in the admin screen and never listed or audited. Admin Automation screen now has Webhook endpoints (add/edit/active/rotate/delete) and Outbound delivery log (newest 50, Replay), admin only.
+- Event emit calls added in REST service paths (story.created, story.revised, story.bulk_moved, social.queued, newsletter.queued, newsletter.drafted, newsletter.morning_queued, youtube.queued, ad.placement_proposed) and editorial `bd_approve()` / `bd_publish()` (story.approved, story.published).
+- Files: plugins/blank-desk-automation/blank-desk-automation.php, plugins/blank-desk-automation/includes/events.php (new), includes/cron.php, uninstall.php, tests/live-events.php (new), suite.json; plugins/blank-desk-core/includes/migrate.php, install/selfcheck.php, tests/live-global-desk.php; plugins/blank-desk-editorial/blank-desk-editorial.php; scripts/suite-smoke.php; docs/architecture/03-data-model.md, docs/webhooks.md, docs/architecture/06-hermes-api.md; dist/ zips rebuilt; wordpress-plain copies of changed plugin files.
+- Tested on plain stack: live-events 37/0, live-cron 51/0, live-ai 20/0, live-automation 20/0, live-catalog 33/0, live-cowboy 4/0, live-upgrade 26/0, live-global-desk 21/0, live-guard 53/0; selfcheck 51/0; doctor DOCTOR_OK (probe env); schema version on plain is 6. Zips rebuilt, checksums OK, no tests/docs inside zips.
+- Not tested: full 41-suite gate not rerun; no staging run; no real external endpoint received an event (HTTP is mocked in the test); H4 inbound provider map/`hermes` trigger not built. No commit, no push, no deploy.
+
+## 2026-12-15 — newsdesk full gate, HTTP routing proof, test isolation (21)
+
+- Staging host/port fix: WordPress options `siteurl`, `home` and `bd_home_url` changed from the plain URL `http://127.0.0.1:8199` to the staging port `http://127.0.0.1:8181`.
+- Real HTTP proof through the staging web container: Rome 2026-12-15 story `news-rome-c426472d507d` returns 200 at both `/Rome/English/Global%20Politics/...` and `/Rome/Italian/Global%20Politics/...`; each body carries its own language title and lead marker and not the other language's.
+- Same day second run `wp bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6` returns exit 0 with `enqueued_collect=existing`, all workers complete 0, and counts before/after equal (40 posts, 20 items, 40 drafts, 41 jobs, same max post id and max job id). HTTP 200 and language checks hold after the rerun.
+- Full check-all on staging (now also runs `scripts/suite-smoke.php` as the "suite smoke" area): 44 suites, 1296 passed, 0 failed; passed 127, failed 0, skipped 1 (clean-room `--install` not requested); suite smoke 158/0; tables-check 5/0; newsdesk live test 54/0; newsletter 50/0; backup 28/0; activity 17/0; selfcheck 49/0; zips 24/24 OK. Plain-stack check-all is also green: 44 suites, 1296 passed, 0 failed.
+- Fixes: `blank-desk-newsletter/tests/live-newsletter.php` creates and deletes its own newest Rome Italian probe story for Morning mail checks (no reliance on "Test Article" being in the newest five after newsdesk publishes real Rome stories); `blank-desk-activity/tests/live-activity-plugin.php` records an activity event between the two `bd_audit` counts so `no-double-audit-write` really tests that no audit row is written; `scripts/setup-fresh.sh` activates all 24 plugins; `wordpress-plain/docker-compose.yml` mounts scripts at `/bd-scripts`; cleared a stalled `bd_backup_lock` transient and `.tmp` stage dir from an interrupted backup run. Dist zips rebuilt (24, checksums OK). Plain copies of the two changed tests synced.
+- Evidence: appended section 8 to `reports/newsdesk-proof-2026-12-15.txt`; full check-all report `reports/check-all-staging-newsdesk-2026-12-15.txt`; `docs/architecture/20-local-news-pipeline.md` documents the staging URL requirement and the full gate command.
+- Not tested: clean-room `--install` in this run; no real AI key or external RSS URLs; no commit, push or deploy.
+
+## 2026-12-15 05:25 — UI phase 1: shared shell, grouped Blank Desk menu, dashboard
+
+- New shared assets `plugins/blank-desk-core/assets/admin.css` and `admin.js` (prefix `bd-ui-`, no CDN, no build step). Loaded only on Blank Desk screens: `toplevel_page_bd`, `blank-desk_page_*`, and the three Change screens.
+- New `plugins/blank-desk-core/includes/admin-ui.php`: menu map/order, screen detection, top bar, edition/language preference save, stack badge, health chip, dashboard data and render.
+- One Blank Desk top menu. Mail, Consent, Backup, Background Jobs and Statistics moved under Blank Desk as submenus; Layout blocks, Series order and Markets moved under Blank Desk > Content. Slugs and capabilities are unchanged (`bd-mail`, `bd-mail-log`, `bd-consent`, `bd-backup`, `bd-jobdesk`, `bd-statdesk`, `change-blocks`, `change-series`, `change-market`). Change screens now redirect to `admin.php` and their asset hooks accept the new `blank-desk_page_*` hook.
+- Top bar: brand, page title, edition/language selectors saved in user meta `bd_ui_edition` / `bd_ui_language`, stack badge (`PLAIN` on 8199, `STAGING` on 8181), health chip (Healthy/Warning/Attention).
+- Home dashboard replaces the old paragraph: queue, changes, failed jobs, last backup, readers, paid readers, newsletter subscribers, views today, cron, Hermes identity, last AI call, failed deliveries, and a "What needs attention" list. Cards link to the screens that own the numbers.
+- `admin.js` adds visual group headings in the submenu and submits the preference form on change; the menu works without JavaScript.
+- Files: plugins/blank-desk-core/blank-desk-core.php, plugins/blank-desk-core/includes/admin-ui.php (new), plugins/blank-desk-core/assets/admin.css (new), plugins/blank-desk-core/assets/admin.js (new), plugins/blank-desk-core/tests/live-ui.php (new); plugins/blank-desk-mail/includes/admin.php, plugins/blank-desk-consent/includes/admin.php, plugins/blank-desk-backup/includes/admin.php, plugins/blank-desk-scheduler/includes/admin.php, plugins/blank-desk-statdesk/includes/admin.php, plugins/blank-desk-blocks/inc/screen.php, plugins/blank-desk-series/inc/screen.php, plugins/blank-desk-market/inc/settings.php; scripts/suite-smoke.php; suite.json (live-ui test, schema_target 6); docs/architecture/15-admin-screens.md, docs/ui-and-hermes-automation-brainstorm.md; dist/ zips rebuilt; wordpress-plain copies of changed plugin files.
+- Tested on plain stack: full `check-all` report `reports/check-all-plain-ui-2026-12-15.txt` — CHECK OK, 45 suites, 1319 passed, 0 failed; doctor 79 PASS / 2 WARN / 0 FAIL; suite smoke 161/0; selfcheck 46 package lines + 5 Hermes lines; 24 zips, 24 checksums OK. `live-ui.php` 23/0; `live-admin.php` 95/0.
+- Not tested: no browser or visual check of the top bar, menu headings or dashboard layout; no staging run; clean-room install skipped (`--install` not given); no commit, push or deploy.
+
+## 2026-12-15 — durable staging URL provisioning + final green gate (22)
+
+- Staging URL is now written by the repo provisioning path, not only by live option edits: `scripts/setup-fresh.sh` updates `siteurl`, `home` and `bd_home_url` from `BD_SITE_URL` on every run (fresh and rerun) and prints `SITE_URL`; `docker-compose.staging.yml` cli sets `BD_SITE_URL: "http://127.0.0.1:${BD_WP_PORT:-8181}"`.
+- Plain stack kept in sync: `wordpress-plain/setup.sh` writes the same three options from its own port (`8199` default) and activates all 24 plugins (market, wire, series, blocks, newsdesk added); `wordpress-plain/docker-compose.yml` passes `BD_SITE_URL` on wp/cli/cron. Docs `operator-runbook.md` and `20-local-news-pipeline.md` updated.
+- Re-provisioning proof on staging: stale options set to `http://127.0.0.1:8199`, then compose-run `setup-fresh.sh` printed `SITE_URL http://127.0.0.1:8181`, `SEED_OK`, `DOCTOR_OK`, `SETUP_OK http://127.0.0.1:8181`; options ended at 8181. `docker compose config` shows cli `BD_SITE_URL: http://127.0.0.1:8181` and wp published port 8181.
+- Final check-all on staging: 45 suites, 1319 passed, 0 failed; 128 passed, 0 failed, 1 skipped (clean-room install not requested); suite smoke 161/0; tables-check 5/0; live-newsdesk 54/0; live-newsletter 50/0; live-backup 28/0; live-activity-plugin 17/0; live-ui 23/0; 24 plugins, 24 declared; 24 zips, 24 checksums OK. No repo file changed after the report started; no shipped file newer than `dist/checksums.txt`.
+- HTTP/rerun proof after durable changes: Rome 2026-12-15 story `news-rome-c426472d507d` returns 200 on the English and Italian paths with the correct-language H1 and body marker; `wp bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6` leaves counts equal (40 posts, 20 items, 40 drafts, 41 jobs, same max post/job IDs) and both routes still answer 200 afterwards.
+- Evidence: section 9 appended to `reports/newsdesk-proof-2026-12-15.txt`; full report `reports/check-all-staging-newsdesk-2026-12-15.txt`. No commit, push or deploy; no real external AI/RSS endpoints used.
+
+## 2026-12-15 — deterministic gates, Morning mail end-to-end proof, backup memory fix (23)
+
+- `scripts/check-all.sh`: per-stack `flock` lock (`/tmp/bd-check-all-<md5>.lock`) taken before report creation and database work. Two gate runs on one stack now wait instead of sharing its database.
+- `plugins/blank-desk-compat/tests/live-compat.php`: `compat-retired-shortcode-empty` now runs `[change_advert slot="no_such_slot"]`, so an approved active `front_grid` ad cannot make it flaky. Intermittent cause: concurrent gate runs on one stack plus the ad-state dependency.
+- `plugins/blank-desk-newsletter/tests/live-newsletter.php`: +9 checks (50 total). Real cron Morning mail proof: one `bd_cron_run` tick queues one draft and one job for the list, `bd_nl_save` edits subject and body, the next tick sends exactly one mail with the edited subject and body, and a third tick the same day queues and sends nothing.
+- `plugins/blank-desk-backup/includes/backup.php`: verify reads `db.json` without decoding the whole dump; create and restore raise `memory_limit` to 512M when lower, then restore it. Fixes the 128M fatal on the larger staging database.
+- Proof on one content state (24 plugins, 24 zips, plugin tree hash f719107ef20b11f6): plain check-all twice CHECK OK 45 suites, 1319 passed, 0 failed; staging check-all --install twice CHECK OK 45 suites, 1319 passed, 0 failed, INSTALL_OK, SELFCHECK|pass=51 fail=0; live-compat alone 26/0 on both stacks and 26/0 in both gates; live-newsletter 50/0; live-backup 28/0.
+- Reports: `reports/check-all-plain-v0.1.0.txt`, `reports/check-all-staging-v0.1.0.txt`, `reports/check-all-plain-gate-stability-{1,2}-2026-12-15.txt`, `reports/check-all-staging-gate-stability-{1,2}-2026-12-15.txt`.
+- Docs updated: `docs/architecture/13-acceptance-tests.md`, `docs/architecture/19-newsletter.md`, `docs/operator-runbook.md`, `docs/release-report.md`, `README.md`. No commit, push or deploy.
+
+## 2026-12-15 04:55 — JSON story intake via CLI, REST and Blank Desk upload form (24)
+
+- Added shared importer `bd_news_intake_import()` in `plugins/blank-desk-newsdesk/includes/intake.php`: validates desk/language/section/date/source URL/title/lead/body/quotes/tags and hash; strips tags and cleans all text; keeps quotes as structured objects (text, speaker, role, source); checks every quote against an existing collected source item for the same desk+URL and rejects with `quote_not_in_source` when a quote is missing; stores exact `raw_json`, content hash and optional unique `job_key` in new MariaDB table `bd_news_intake`; stores an `origin=intake` item; enqueues normal rewrite then publish jobs; supports `['process'=>false]` queue-only mode.
+- Schema version 2 (`BD_NEWS_DB_VERSION=2`): new `bd_news_intake` table (unique keys `(desk,content_hash)` and `(desk,job_key)`) plus `quotes_json` and `tags_json` columns on `bd_news_drafts`. `bd_news_enqueue()` and `bd_news_claim()` take an optional source key so intake identity keys do not collide with collected URLs; purge also removes intake rows.
+- Pipeline: `bd_news_stage_rewrite()` detects intake jobs and calls `bd_news_stage_rewrite_intake()` (one draft for declared language, provider `intake-json`, re-checks quotes, queues publish); `bd_news_stage_publish()` adds structured quote blocks and `bd_news_quotes`/`bd_news_tags` meta, sets the normal edition/language/section/story_group/news_day meta, and marks the intake published. `bd_render_blocks()` in blank-desk-automation now renders `quote`/`pullquote` blocks with `esc_html()` text and attribution.
+- Front doors: `wp bd-news intake --file=<story.json> [--job-key=<key>] [--no-run]`; capability-checked `POST /wp-json/blank-desk/v1/newsdesk/intake` (`edit_posts`); Blank Desk submenu `Newsdesk intake` (`bd-newsdesk-intake`) with multipart upload form, paste box, optional job key, nonce and `edit_posts`. All call the one shared importer. Duplicate hash/job key returns `status=already_imported` with original ids and creates no new job, draft or post; terminal job failures use the normal review list.
+- Files: plugins/blank-desk-newsdesk/includes/intake.php (new), includes/admin.php (new), includes/schema.php, includes/queue.php, includes/pipeline.php, includes/cli.php, blank-desk-newsdesk.php, readme.txt, tests/live-intake.php (new); plugins/blank-desk-automation/blank-desk-automation.php; plugins/blank-desk-core/install/selfcheck.php; scripts/suite-smoke.php; suite.json; docs/architecture/03-data-model.md, docs/architecture/20-local-news-pipeline.md; wordpress-plain copies of changed newsdesk and automation files; dist/ rebuilt (24 zips, 24 checksums OK).
+- Tested: `live-intake.php` 42 passed, 0 failed on staging and plain stacks (valid import job/draft/post/meta/route/raw+hash, duplicate hash and job-key no-op, invalid/missing fields, quote-in-source pass and rejection, unsafe HTML cleaned and escaped output, queue-only then worker publish, CLI import + duplicate, anonymous REST refused, admin REST import + duplicate + invalid 400, upload form render + handler import + duplicate + empty rejected, terminal failure open review, cleanup); `live-newsdesk.php` 54/0; full staging check-all `reports/check-all-staging-newsdesk-intake-2026-12-15.txt` CHECK OK — 46 suites, 1361 passed, 0 failed; doctor 78 PASS/2 WARN/0 FAIL; suite smoke 163/0; tables-check 5/0; 24 zips/24 OK; clean-room install skipped (no `--install`); no repo file newer than the report; no shipped file newer than `dist/checksums.txt`.
+- Not tested: no real browser upload submission against a logged-in admin session (form render, nonce field and handler function tested directly); no real external AI provider or RSS feed used; no commit, push or deploy.
+
+## 2026-12-15 05:08 — clean activation, v1->v2 upgrade, and real admin upload POST proof (25)
+
+- Added `plugins/blank-desk-newsdesk/tests/live-intake-install.php` (31 checks). It creates an isolated temporary table prefix in the same MariaDB (copies WP/Blank Desk tables, no newsdesk tables), runs the real activation hook `activate_blank-desk-newsdesk/blank-desk-newsdesk.php` with no prior `bd_news_*` tables and no `bd_news_db_version`, verifies all seven tables plus `bd_news_intake` unique keys `(desk,content_hash)` / `(desk,job_key)` and draft `quotes_json`/`tags_json`, then imports story JSON and checks the published `bd_story` post, normal meta, quote blocks, jobs and raw JSON/hash.
+- Upgrade coverage builds the legacy v1 six-table schema with a v1 job and draft row, sets `bd_news_db_version=1`, runs `bd_news_install()`, verifies version 2, the new table/unique keys/draft columns, preserved v1 rows (new columns null), and a published import after upgrade.
+- Real admin request coverage: creates a temporary administrator, logs in through real HTTP `wp-login.php` with cookies, GETs `wp-admin/admin.php?page=bd-newsdesk-intake`, parses `_wpnonce` from the rendered multipart form, and POSTs a real file upload to `wp-admin/admin-post.php` with action `bd_news_intake_upload`. Asserts 302 redirect with `bd_msg=imported`/`bd_post`, intake row published, rewrite+publish jobs done, published `bd_story` with normal meta, raw JSON/hash, and the exact uploaded file. Then asserts an anonymous POST and a logged-in POST with a wrong nonce are refused and leave zero intake/job/draft/post rows. Cleans up the temp user, test days, cookie jar and temp files.
+- `tests/live-intake-install.php` supports `BD_INTAKE_HTTP_CONNECT` (default `wp:80`) so the same real HTTP test runs inside the clean-room container network (`bdintakefresh-wp:80`). Synced to the plain plugin copy. `docs/architecture/20-local-news-pipeline.md` and plugin `readme.txt` updated; release zips rebuilt after the readme change (24 zips, 24 checksums OK). No shipped plugin PHP code changed.
+- Tested: `live-intake-install.php` 31 passed, 0 failed on staging, plain, and the real clean-room install; `live-intake.php` 42/0 on clean-room too; actual clean-room install from `dist/` (`install-package.sh bdintakefresh`, ports 8493/3493/8433) printed `DOCTOR_OK` and `INSTALL_OK http://127.0.0.1:8493`, then ran both intake tests green inside that fresh stack; clean-room containers removed. Full staging check-all report `reports/check-all-staging-newsdesk-intake-install-2026-12-15.txt`: CHECK OK, 48 suites, 1417 passed, 0 failed; 24 zips/24 OK. No shipped file newer than `dist/checksums.txt`.
+- Not tested: no browser UI click-through (HTTP login/form nonce/upload tested with real HTTP cookies and multipart file); no commit, push or deploy.
+
+## 2026-12-15 06:16 — FIX-ADMIN-SEED: live-admin membership cache and test drift
+
+- Fixed `blank-desk-editorial` `bd_desk_seed_admin_memberships()` to call `bd_memberships_invalidate()` before reading rows. The memo cache hid direct deletes, so the seed skipped missing memberships.
+- Fixed `plugins/blank-desk-editorial/tests/live-admin.php`: repair prior drift at start, invalidate the cache after the direct deletes in the seed-guard test, and restore the deleted `global` and `rome` rows after the checks.
+- Synced to `wordpress-plain` and rebuilt `dist/blank-desk-editorial.zip` (fix present in the zip).
+- Verified `live-admin.php` 95/0 twice on plain and twice on staging. Final gate reports on disk (`reports/check-all-plain-qm-2026-12-15.txt`, `reports/check-all-staging-qm-2026-12-15.txt`): both CHECK OK, 48 suites, 1417 passed, 0 failed, 24 plugins, 24 zips 24 OK, staging clean-room INSTALL_OK and selfcheck 52/0.
+- Not tested: no full gate rerun in this session after the fix; the reports are from the concurrent QM-PERF run. No browser, VPS, commit, push or deploy.
+
+## 2026-12-15 06:17 — Query Monitor on dev/staging and database performance fixes (25)
+
+- Query Monitor 4.2.0 installed for development and staging only: gitignored `dev-plugins/query-monitor/`, mounted by `docker-compose.staging.yml` (wp, cli, cron), copied to the plain dev stack; both setup scripts activate it when present. Never in `suite.json`, `plugins/`, `dist/` or sale copies; `scripts/check-all.sh` now fails if it leaks.
+- Editorial front-page fallback HTML now calls `wp_head()`/`wp_footer()`, so QM shows for an administrator on the custom homepage (anonymous has no QM markup). REST responses carry 8 `X-QM-*` headers for authenticated calls.
+- Performance (staging, 72 stories / 1,535 jobs): desk search default 48 -> 10 queries (DB 21.6 -> 3.0 ms); edition+language 45 -> 9; keywords 45 -> 9; front pair 18 -> 3; front-page HTML 8 queries for 2 or 10 real stories (constant); bulk preview 20 ids 64 -> 8 queries and 50 ids 154 -> 7; cron `bd_jobs` claim uses `key=status_id` with no filesort.
+- Code: `plugins/blank-desk-core/blank-desk-core.php` (translation cache/preload + `bd_story_prime_rows`); `plugins/blank-desk-automation/blank-desk-automation.php` (`bd_story_rows`, SQL/order/cursor search with batched permission filter, cached `bd_has_service`); `plugins/blank-desk-editorial/blank-desk-editorial.php` (memberships/front-plan memos with invalidation, single-query `bd_front_pair`, primed front page and bulk preview/execute/move, `wp_head`/`wp_footer`); `plugins/blank-desk-distribution/blank-desk-distribution.php` (`bd_jobs` v4 `KEY status_id (status,id)`); `plugins/blank-desk-scheduler/includes/queue.php` (`bd_sched_items` `KEY status_id (status,id)`, `bd_sched_schema=2`).
+- Test: new `tests/live-perf-db.php` (25 checks) covers QM active/admin homepage/anon hidden/REST headers, search budgets, parity with pure `Search::filter`, cursor pagination, front pair + front-page HTML budgets, admin homepage HTTP, bulk preview items/budget, and both `status_id` indexes. Passed 25/0 on staging and plain; focused suites live-perf 13/0, live-frontpage 7/0, live-acceptance 78/0, live-admin 95/0, live-cron 51/0, tables-check 5/0 both stacks.
+- Release: zips rebuilt (24 zips, 24 checksums OK, no QM), sale copies refreshed, plain plugin copies synced. Full gates on final tree: plain CHECK OK 48 suites, 1417 passed, 0 failed (1 clean-room skipped); staging `--install` CHECK OK 48 suites, 1417 passed, 0 failed, INSTALL_OK, SELFCHECK|pass=52 fail=0.
+- Docs/rules/agents: new `docs/query-monitor.md`; updated `docs/perf-log.md`, `docs/architecture/03-data-model.md`, `10-security-ops.md`, `13-acceptance-tests.md`, `docs/architecture/README.md`, `docs/operator-runbook.md`, root and repo `README.md`, `.rules/performance.md` (new), `.rules/README.md`, `.rules/security.md`, `.agents/qa.md`, `.agents/ops.md`, `.agents/AGENTS.md` (both root and repo copies where present). Reports: `reports/query-monitor-perf-2026-12-15.txt`, `reports/check-all-plain-qm-2026-12-15.txt`, `reports/check-all-staging-qm-2026-12-15.txt`.
+- Not tested: no production stack, no commit/push/deploy, no manual browser click-through beyond HTTP admin/anonymous requests. QM stays dev/staging only.
+
+## 2026-12-15 06:21 — Scale-up plan: optional Redis, search and logging (26)
+
+- Added `docs/scale-up-plan.md` (SCALE-UP-PLAN, plan only): measured triggers and baseline (QM-PERF 2026-12-15), default-off rule, optional Redis object-cache design (fallback when Redis is down, invalidation, env-only config), improved public search in two tiers (Tier 0 base MariaDB `/search`; Tier 1 optional external engine only when p95 > 250 ms or 5,000 published stories), optional supplemental logging sink (copy only, existing BD-708 event owners, bounded queue, redaction), opt-in packaging outside suite.json/dist, tests, rollout order, acceptance and rollback. No Redis, search engine, log agent, plugin or dependency is added now.
+- Updated `docs/architecture/10-security-ops.md` with the QM-PERF baseline and a link to the plan; added `docs/architecture/README.md` index row; claimed and closed `SCALE-UP-PLAN` in `concurrent-working/registry.md` and `LOG.md`.
+- Tested: read the rules and existing scale-up triggers; checked the plan links and entries; no code, service, compose, schema or zip changed. Not tested: no implementation exists yet; no Redis/search/log service was installed or measured; no commit, push or deploy.
+
+## 2026-12-15 05:30 UTC — real per-desk RSS feeds, live HTTP AI provider, Rome real-data run (27)
+
+- `plugins/blank-desk-newsdesk/includes/sources.php`: added `bd_news_default_feeds()` with one real HTTPS RSS URL for every edition desk (39 total: Global, 36 local cities, Italy, Monaco). Local desks use Google News RSS search for the city with its country/language locale and `when:1d`; Global uses the Google News WORLD topic feed. `bd_news_feeds_for()` now uses the default per desk, lets option `bd_news_feeds` override that desk, appends env `BD_NEWS_FEEDS`, and supports the `bd_news_default_feeds` filter. `auto` source selection now picks RSS unless `BD_NEWS_SOURCE=fixture` / option `bd_news_source=fixture` is set.
+- `plugins/blank-desk-newsdesk/includes/ai.php`: `bd_news_ai_config()` now reads env first, then WordPress options `bd_ai_provider`, `bd_ai_base_url`, `bd_ai_model`, `bd_ai_api_key`, `bd_ai_timeout`, then the `bd_ai_config` filter. `auto` with base URL, model and key resolves to `BdNewsHttpAiProvider`.
+- Staging options set: `bd_ai_provider=http`, `bd_ai_base_url=https://api.apiaifree.com/v1`, `bd_ai_model=free-ai`, `bd_ai_api_key=free` (public keyless endpoint accepts the placeholder), `bd_ai_timeout=45`. Direct plugin provider check printed `provider=http:free-ai` and returned a real Italian rewrite JSON. No paid key is committed or shipped.
+- Feed validation on staging 2026-12-15: 39 desks, 39 unique HTTPS URLs, all 39 returned HTTP 200 valid RSS (`FEEDS_SUMMARY desks=39 unique_https_urls=39 ok=39 fail=0 raw_items=3049 today_items=613 day=2026-12-15`).
+- Rome real-data run on staging: purged the previous fixture 2026-12-15 day (40 posts/40 drafts/20 items/41 jobs), then ran `wp bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=2 --backoff=3 --timeout=600`: `fetched=4 dup_url=0 dup_text=0 unique=4 kept_local=4 from_nearby=5 from_global=0 over_quota=0 shortfall=11`, `status=shortfall`, `exit=0`, `items=9 drafts=18 stories_published=9 versions_published=18`, `jobs total=19 done=19 failed=0 pending=0 stale_leases=0 workers_seen=2 reviews_open=0 locks_held=0`. Shortfall stayed 11 with no invented stories; nearby fill came from Milan (5 items) using the same real feed path. All 18 drafts have provider `http:free-ai` (en=9, it=9). Sample published routes resolved and returned HTTP 200 with real rewritten titles/bodies (e.g. `/Rome/Italian/Global%20Politics/pubblicato-il-bando-di-gara-per-i-servizi-presso-il-liceo-b-da-norcia-di-roma-b2b4adfd`). Evidence: `reports/newsdesk-rome-real-2026-12-15.txt`.
+- Tests: `live-newsdesk.php` grew 54 -> 60 checks (default one-URL-per-desk map + shape, Rome default URL, option override, auto selects RSS, AI option fallback, option-cleared stub) and now forces fixture/stub for deterministic sections while saving/restoring staging env/options; 60/0 on staging and plain. `live-intake.php` 42/0 and `live-intake-install.php` 31/0 on staging with live AI options present. Synced changed newsdesk files/tests/readme to `wordpress-plain`. Docs updated: `20-local-news-pipeline.md`, `02-package-layout.md`, `03-data-model.md`, `release-report.md`. Rebuilt dist: 24 zips, 24 checksums OK; verified `blank-desk-newsdesk.zip` contains current `sources.php`, `ai.php`, `readme.txt` hashes. Full staging gate `reports/check-all-staging-newsdesk-real-2026-12-15.txt`: CHECK OK, 48 suites, 1423 passed, 0 failed; doctor 78 PASS/2 WARN/0 FAIL, suite smoke 163/0; no plugins/scripts/docs/suite.json file newer than the report.
+- Note: a concurrent UI session changed 8 unrelated admin/plugin files after our zip build (scheduler/statdesk/core/readers/newsletter/blocks/series/market); they are not part of this change and will need their own zip rebuild.
+- Not tested: no paid production AI key or production RSS proxy; real feed and free keyless AI endpoint were called from staging only; no browser UI click-through; no commit, push or deploy.
+
+## 2026-12-15 05:34 UTC — dist rebuilt from current source and full staging gate re-proved (28)
+
+- Rebuilt all 24 `dist/` zips and `dist/checksums.txt` from the current `plugins/` tree after concurrent UI edits (scheduler, statdesk, core/admin.css, readers, newsletter, blocks, series, market).
+- Verified every zip entry set and SHA-256 matches the current plugin files on disk (tests/docs excluded per DEC-001); 24/24 checksums OK; `blank-desk-newsdesk.zip` matches final `sources.php`, `ai.php`, `readme.txt`; 0 plugin files newer than `dist/checksums.txt`.
+- Full staging gate `reports/check-all-staging-final-artifacts-2026-12-15.txt`: CHECK OK, 48 suites, 1443 passed, 0 failed; doctor (staging) 78 PASS / 2 WARN / 0 FAIL; suite smoke 163/0; zips and checksums 24/24.
+- Confirmed staging still has HTTP provider `http:free-ai` (`bd_ai_provider=http`, `bd_ai_base_url=https://api.apiaifree.com/v1`, `bd_ai_model=free-ai`) and Rome source `rss` using its default Google News feed.
+- Not tested: no clean-room install rerun; no commit, push or deploy.
+
+## 2026-12-15 05:40 UTC — UI phase 2 screens and global selector
+
+- `plugins/blank-desk-core/includes/admin-ui.php`: added shared helpers (`bd_ui_page_open`, `bd_ui_page_close`, `bd_ui_header`, `bd_ui_notice`, `bd_ui_table_open`, `bd_ui_table_close`, `bd_ui_empty`, `bd_ui_badge`, `bd_ui_pref_edition`, `bd_ui_pref_language`). Top bar selector now has `bd-ui-global-selector`, `data-bd-ui-global-selector="1"`, `aria-label` and visible `View` label.
+- `plugins/blank-desk-core/assets/admin.css` and `assets/admin.js`: phase 2 shell/page/header/notice/toolbar/tabs/table/stat/badge/empty/form-section styles and responsive rules; selector submits on change and binds all `.bd-ui-global-selector` forms.
+- Applied shared components to all 12 requested screens without changing slugs, capabilities, nonces, form actions or service calls: Queue/Issues/Bulk preview (`blank-desk-editorial`), Ads (`blank-desk-ads`, placement form prefilled from global prefs), Readers (`blank-desk-readers`, main screen plus form-section wrappers), Newsletter campaigns (`blank-desk-newsletter`, new draft list defaults from global prefs), Backup/Restore (`blank-desk-backup`), Background Jobs (`blank-desk-scheduler`), Statistics (`blank-desk-statdesk`), Layout blocks (`blank-desk-blocks`), Series order (`blank-desk-series`, empty state added), Markets (`blank-desk-market`).
+- `plugins/blank-desk-core/tests/live-ui.php`: grew 23 -> 43 checks; renders all 12 screens and checks shared classes, global selector markup, pref helpers and Ads/Newsletter prefill.
+- Synced changed plugin files/tests to `wordpress-plain/wordpress/wp-content/plugins/`. Updated `docs/architecture/13-acceptance-tests.md`, `docs/architecture/15-admin-screens.md` and `docs/ui-and-hermes-automation-brainstorm.md` (U2 screens + selector built; Automation command form list pending).
+- Tests: targeted live-ui 43/0; live-admin 95/0, live-ads 51/0, live-readers 92/0, live-campaign 22/0, live-newsletter 50/0, live-backup 28/0, live-jobdesk 38/0, live-statdesk 30/0 on plain. Full plain gate `reports/check-all-plain-u2-2026-12-15.txt` and staging gate `reports/check-all-staging-u2-2026-12-15.txt`: CHECK OK, 0 skipped, 48 suites, 1443 passed, 0 failed, 24 plugins, 24 zips/checksums OK, INSTALL_OK, SELFCHECK 52/0.
+- Not tested: no browser click-through of the screens or selector (HTTP admin flow not verified); Automation command form list is not in this pass; no commit, push or deploy.
+
+## 2026-12-15 05:57 UTC — production newsdesk systemd units, timer, alerting and cron wrapper (30)
+
+- Added production deployment files under `deploy/`: `systemd/bd-news-worker@.service` (stage worker, `Restart=always`, `RestartSec=5`, start limit, journald logging, `OnFailure` alert), `systemd/bd-news-daily.service` (roster `run-all`, 2h timeout, journald logging, `OnFailure` alert), `systemd/bd-news-daily.timer` (05:00, persistent), `systemd/bd-news-alert@.service` (runs wrapper `alert %i`), `default/bd-news` env template (`BD_WP_ROOT`, WP-CLI, log file, roster defaults, `BD_NEWS_ALERT_WEBHOOK`, AI settings comments), `cron/bd-news` (`/etc/cron.d` daily 05:00 cron alternative, `MAILTO=""`), `logrotate/bd-news` (weekly rotation for `/var/log/bd-news.log`).
+- Added `scripts/bd-news-cron.sh`: modes `daily` (default), `worker <stage>` and `alert <unit>`; loads `/etc/default/bd-news` with a non-executing `KEY=VALUE` parser (caller env wins); runs the documented `wp bd-news run-all --desks=roster --limit=20 --concurrency=12 --stagger-ms=30000 --allow-root --path=/var/www/html` (optional `BD_NEWS_DAY`); timestamps every output line in UTC to stdout and `/var/log/bd-news.log`; preserves command exit code; logs `ALERT` and POSTs JSON (`source`, `event`, `host`, `service`, `status`, `exit_code`, `duration_seconds`, `message`, `log`, `timestamp`, `text`, `content`) to `BD_NEWS_ALERT_WEBHOOK` on failure; logs only when no webhook; alert webhook failure logged without hiding command exit code; accepts `WP_CLI` and `BD_ALERT_WEBHOOK` as fallback env names.
+- Updated `docs/architecture/20-local-news-pipeline.md` section 8 from raw snippets to the checked-in production files, install commands, env file, units, cron alternative, logging/journal commands and failure-alert behavior; updated `docs/operator-runbook.md` with a Newsdesk production schedule section.
+- Added offline test `tests/bd-news-ops.sh` covering all files, unit directives, `systemd-analyze verify` (with executable paths substituted to `/bin/true`), wrapper `bash -n`, daily/worker args, timestamped log file, exit-code preservation, webhook JSON fields on daily failure and alert mode, and no-webhook log-only path. Also copied the concurrent 05:40 UTC UI phase 2 changelog entry from the workspace-root copy into the repo and plain copies so all three changelogs match.
+- Tests: `bash tests/bd-news-ops.sh` 30 passed, 0 failed; `systemd-analyze verify` 0 warnings/errors on all four units with temp executable substitution; `bash -n scripts/bd-news-cron.sh` OK; wrapper manual mock run confirmed exact args and webhook payload. Did not touch shipped plugin files, so no zip rebuild or staging/plain sync for this change; full staging gate not re-run. Not tested: live systemd start/timer on VPS, real webhook endpoint, actual WP-CLI run from cron; no commit, push or deploy.
+
+## 2026-12-15 06:05 UTC — Editor access to Layout blocks and Series order under Blank Desk
+
+- Checked with a real editor user before the change: `admin.php?page=change-blocks` and `admin.php?page=change-series` returned 200 and both menu items showed under Blank Desk. The top-level `bd` menu item still had `manage_options`, and the editor parent link pointed to the first child, so `admin.js` group headings missed the menu; the Home dashboard returned 403. The submenu capabilities were already `edit_posts` and `edit_others_posts`.
+- `plugins/blank-desk-core/blank-desk-core.php`: top-level Blank Desk menu container cap changed to `edit_posts`; dashboard still requires `manage_options` via `load-toplevel_page_bd` guard and `bd_admin_page()` guard, both returning HTTP 403 for other roles.
+- `plugins/blank-desk-core/includes/admin-ui.php`: `bd_ui_order_menu()` removes the Home submenu item for users who lack `manage_options`.
+- `plugins/blank-desk-core/assets/admin.js`: group menu lookup now finds the top menu by `toplevel_page_bd` as well as `page=bd`, so editors get group headings.
+- `plugins/blank-desk-core/tests/live-ui.php`: grew 43 -> 48 checks. New editor-user test checks editor role has `edit_posts` and `edit_others_posts` but not `manage_options`, direct access via `user_can_access_admin_page()` for both screens, both screens render, dashboard is denied, and the editor menu shows Blank Desk, Layout blocks and Series order without Home.
+- HTTP check after fix on plain: editor login; `change-blocks` 200, `change-series` 200; top-menu id and top bar present; Layout blocks and Series order in menu; no Home item; `admin.php?page=bd` returned 403 "Sorry, you are not allowed to access this page."
+- Synced changed core files/tests to `wordpress-plain/wordpress/wp-content/plugins/`. Updated `docs/architecture/15-admin-screens.md`, `docs/architecture/13-acceptance-tests.md` and `docs/ui-and-hermes-automation-brainstorm.md`.
+- Full plain gate `reports/check-all-plain-editor-menu-2026-12-15.txt` and staging gate `reports/check-all-staging-editor-menu-2026-12-15.txt`: CHECK OK, 0 skipped, 48 suites, 1448 passed, 0 failed, 24 plugins, 24 zips/checksums OK, INSTALL_OK, SELFCHECK 52/0.
+- Not tested: no browser visual click-through; no commit, push or deploy.
+
+## 2026-12-15 06:24 UTC — Cache dashboard and health chip counts briefly
+
+- `plugins/blank-desk-core/includes/admin-ui.php`: added three 60-second transient helpers: `bd_ui_failed_jobs_count()` (`bd_ui_count_failed_jobs`), `bd_ui_failed_deliveries_count()` (`bd_ui_count_failed_deliveries`) and `bd_ui_user_counts()` (`bd_ui_count_users`, stores readers, paid readers and confirmed newsletter subscribers).
+- `bd_ui_health()` now reads the cached failed job and failed delivery counts instead of running `bd_job_health()` and the outbox count query on every Blank Desk screen.
+- `bd_ui_dashboard_data()` now reads the same cached failed job/delivery counts and cached reader/paid/newsletter counts instead of running `count_users()`, the paid usermeta count query and the newsletter count query on every dashboard load.
+- `plugins/blank-desk-core/tests/live-ui.php`: grew 48 -> 51 checks. Added checks that the health chip uses cached failed job/delivery values, dashboard uses cached reader/paid/newsletter and job/delivery values, and fresh helper calls set the transients.
+- Synced changed files/tests to `wordpress-plain/wordpress/wp-content/plugins/`. Updated `docs/architecture/15-admin-screens.md`, `docs/architecture/13-acceptance-tests.md` and `docs/ui-and-hermes-automation-brainstorm.md`.
+- Tests: targeted `live-ui.php` 51/0. Full plain gate `reports/check-all-plain-count-cache-2026-12-15.txt` and staging gate `reports/check-all-staging-count-cache-2026-12-15.txt`: CHECK OK, 0 skipped, 48 suites, 1451 passed, 0 failed, 24 plugins, 24 zips/checksums OK, INSTALL_OK, SELFCHECK 52/0.
+- Not tested: no benchmark or query count on a database with millions of readers (only cache behaviour proved); no browser click-through; no commit, push or deploy.
+
+## 2026-12-15 06:31 UTC — dist rebuilt from source and full staging gate green after stale core files (31)
+
+- Cause of the three dist mismatches: `plugins/blank-desk-core/blank-desk-core.php`, `assets/admin.js` and `includes/admin-ui.php` were edited after `dist/blank-desk-core.zip` was built (intentional editor/UI source changes); the `wordpress-plain` copies agreed with source, so the dist archive was stale. A later concurrent `admin-ui.php` cache-count edit was also present before the final rebuild.
+- Rebuilt all 24 zips and `dist/checksums.txt` with the documented `sh scripts/build-zips.sh` (DEC-001 OK: no `tests/` or `docs/` paths). `cd dist && sha256sum -c checksums.txt` is 24/24 OK; disk-vs-zip verification reports `plugins=24 zips=24 manifest=24 errors=0`; no plugin file is newer than `dist/checksums.txt`.
+- Ran the full documented staging gate `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install` with a dedicated clean room (`checkall-ops-final-2026-12-15`, ports 8591/3591/8531). Report `reports/check-all-staging-ops-final-2026-12-15.txt`: CHECK OK, 0 skipped; 24 active plugins, doctor staging 78 PASS/2 WARN/0 FAIL, doctor plain 79 PASS/2 WARN/0 FAIL, suite smoke 163/0, unit suite 73/0, 48 live suites 1451 passed/0 failed, 24 zips/24 checksum OK, clean-room `INSTALL_OK`, `SELFCHECK|pass=52 fail=0`.
+- The ops files added earlier (`deploy/systemd`, `deploy/cron`, `deploy/default`, `deploy/logrotate`, `scripts/bd-news-cron.sh`, `tests/bd-news-ops.sh`) caused no gate failure and were not changed by this pass; `bash tests/bd-news-ops.sh` still passes 30/0.
+- Synced the concurrent workspace-root changelog entries (editor menu, count cache) into the repo and `wordpress-plain` copies; all three changelog copies match.
+- Not tested: no live VPS systemd/cron/webhook run; no commit, push or deploy.
+
+## 2026-12-15 11:15 UTC — whole-repo performance review (PERF-REVIEW)
+
+- Read-only review of all 24 suite plugins for performance options like the `count_users()` example. No runtime code changed.
+- New report `blank-desk-backoffice/blank-desk/docs/performance-review-2026-12-15.md`: ranked P1-P4 findings with function/file evidence, fix prompts, risk notes and verification steps. Top items: per-request plugin version file reads (`bd_versions_stamp()`), per-request `bd_perf_record()` option writes plus two activity inserts through `updated_option`, unguarded `dbDelta` in `bd_newsletter_table()`, three `CREATE TABLE IF NOT EXISTS` on editorial `init`, `count_users()` on the UI count cache miss, O(n2) campaign recipient loading, growing option maps (`bd_newsletter_suppression`, `bd_newsletter_soft_bounce`, `bd_stripe_customers`), Readers screen N+1 newsletter query, unbounded `bd_job_health()` error query, Health `COUNT(*)` calls and unbounded Layout blocks usage scans.
+- `blank-desk-backoffice/blank-desk/docs/perf-log.md` links the review.
+- Tested: static code review and existing QM-PERF report `reports/query-monitor-perf-2026-12-15.txt`. Stacks were stopped, so no new query counts or runtime tests were run. No commit, push or deploy.
+
+## 2026-12-15 11:32 UTC — cheap subscriber count for the UI count cache (PERF-SUBSCRIBER-SQL)
+
+- `plugins/blank-desk-core/includes/admin-ui.php`: `bd_ui_user_counts()` now counts subscribers with one SQL query on `wp_usermeta` capabilities joined to `wp_users` (`meta_value LIKE '%"subscriber";b:1%'`) instead of `count_users()`. The 60-second transient `bd_ui_count_users` and the `readers`/`paid`/`newsletter` return keys stay the same.
+- `plugins/blank-desk-core/tests/live-ui.php`: 51 -> 52 checks. New check `ui-user-count-sql-matches-core` compares the fresh helper count with `count_users()['avail_roles']['subscriber']` (sql=271 core=271 on plain).
+- Measured on plain (271 subscribers, 30 CLI runs): `count_users()` avg 1.367 ms vs the new subscriber SQL count avg 0.871 ms; both return 271.
+- Docs updated: `docs/performance-review-2026-12-15.md` (P2-06 applied), `docs/perf-log.md` measurement note, `docs/architecture/15-admin-screens.md`, `docs/architecture/13-acceptance-tests.md` (live-ui 52, total 1452), README, operator-runbook, release-report, UI brainstorm and activity-log counts.
+- Synced `wordpress-plain/wordpress/wp-content/plugins/blank-desk-core/includes/admin-ui.php` and `tests/live-ui.php`; diff clean.
+- Tested: `live-ui.php` 52 passed, 0 failed on plain; `php -l` OK on both files. No full gate run, no dist zip rebuild, no commit, push or deploy.
+
+## 2026-12-15 11:46 UTC — campaign keyset and indexed maps (PERF-CAMPAIGN-STORAGE)
+
+- `plugins/blank-desk-readers/includes/campaign.php`: campaign batches now use keyset paging (`bd_campaign_recipient_rows()` with `id > after_id ORDER BY id ASC LIMIT batch+1`); payload carries `after_id`; `total` is counted once per job via `bd_campaign_recipient_count()`; `bd_campaign_recipients()` no longer filters via option map. `bd_newsletter_bounce()` increments `bd_newsletter.soft_bounce_count` with one upsert and sets `status='bounced'` on hard bounce or 3 soft bounces; no option writes.
+- `plugins/blank-desk-readers/includes/newsletter.php`: `bd_newsletter` has `soft_bounce_count` and `KEY status_edition_language_id (status,edition,language,id)`. Subscribe reads suppression from row status (legacy `bd_newsletter_suppression` read-only fallback). Unsubscribe sets `status='unsubscribed'` only.
+- `plugins/blank-desk-readers/includes/billing.php` and `admin.php`: Stripe customer links use `bd_customer` user meta as source of truth; `bd_stripe_user_for()` queries meta first and keeps the old map option as read-only fallback; `bd_stripe_link_customer()` writes user meta, not the option. Admin linked check uses the meta helper.
+- `plugins/blank-desk-distribution/blank-desk-distribution.php`: `bd_queue_newsletter()` no longer copies suppression addresses into the payload; it starts progress fields with `after_id` 0.
+- `plugins/blank-desk-core/includes/migrate.php`: schema target 7, new `bd_migrate_v7()` copies `bd_newsletter_suppression`, `bd_newsletter_soft_bounce` and `bd_stripe_customers` option maps once into `bd_newsletter` rows and user meta; old options remain read-only fallback; `bd_migrate_v2()` also stops writing the Stripe map option.
+- Tests: `live-campaign.php` 26/0 (keyset page, after_id, option maps not written); `live-upgrade.php` 31/0 (v7 migrations, idempotent); `live-stripe.php` 25/0; `live-distribution.php` 28/0 (no suppression payload); `live-readers.php` 92/0; `live-global-desk.php` 21/0 (schema v7); `live-acceptance.php` 78/0; `live-newsletter.php` 50/0; `live-recon.php` 20/0; `live-checkout.php` 15/0; `live-cron.php` 51/0; `live-settings-capability.php` 38/0; `/bd-tests/live-perf-db.php` 25/0; `tables-check.php` 5/0. `php -l` OK on changed PHP.
+- Measured on plain (WP-CLI fixture: 5,000 confirmed rows, 2,000-entry option maps, batch 25): payload 64,957 -> 108 bytes (2,000 -> 0 suppressed); keyset page 26 rows 0.367 ms vs full list 5,000 rows 6.938 ms; batch 19.4 -> 14.5 ms; 100 soft bounces 560.5 -> 167.0 ms; 100 hard bounces 1,367.8 -> 266.2 ms; 100 Stripe links 501.9 -> 138.2 ms; lookup 0.311 -> 0.116 ms; option maps 0 growth (were +9,580 / +5,690 / +2,790 bytes).
+- Docs updated: `docs/performance-review-2026-12-15.md` (P3-12/P3-13 applied), `docs/perf-log.md`, `docs/upgrade-path.md` (v7), `docs/architecture/03-data-model.md`, `08-readers-billing-privacy.md`, `14-readers-accounts-gdpr.md`, `19-newsletter.md`, `13-acceptance-tests.md`, `README.md`, `docs/operator-runbook.md`, `docs/ui-and-hermes-automation-brainstorm.md`, `.agents/AGENTS.md`.
+- Synced the 13 changed plugin files to `wordpress-plain/wordpress/wp-content/plugins/`; `cmp` clean. No full two-stack gate rerun, no dist zip rebuild, no commit, push or deploy.
+
+## 2026-12-15 07:12 UTC — Consent retention policy, data collection levels and privacy policy (BD-609)
+
+- `plugins/blank-desk-consent/includes/choice.php`: added constants BD_CONSENT_DATA_LEVELS and BD_CONSENT_DATA_LEVEL_DEFAULT; added bd_retention_days() (shared policy, default 90, floor 1, cap 3650) and bd_data_level() (minimal/standard/full, default full for backward compatibility). Consent log keeps its own 365-day retention.
+- `plugins/blank-desk-consent/includes/gate.php`: added bd_data_level_includes(string $feature) mapping features to levels (minimal = country+day; standard = +desk+language; full = +hour heatmap).
+- `plugins/blank-desk-consent/includes/admin.php`: added retention + data level save handler and purge-now handler; added form with retention days, level selector, purge button.
+- `plugins/blank-desk-statdesk/includes/geo.php`: bd_statdesk_record() now gates desk/language/hour writes by data level; bd_statdesk_purge_old() uses bd_retention_days().
+- `plugins/blank-desk-core/includes/stats.php`: bd_stats_purge_old() uses bd_retention_days().
+- `docs/privacy-policy.md` (new): cookie categories, data levels, retention, what is not stored, consent flow.
+- Tests: lint passed on 5 PHP files. Stacks were down, so live tests were not run. Existing tests expected to pass with default level 'full'.
+- Not tested: live runs on 8181/8199, admin screen visual, end-to-end data level gating, cross-plugin missing-consent-plugin guard. No commit, push or deploy.
+
+## 2026-12-15 11:20 UTC — Local CI/CD environment, GitHub Actions job and CI/CD tests
+
+- New local CI/CD environment `blank-desk-backoffice/blank-desk/scripts/ci-local.sh` (rule `.rules/ci-cd.md`: only this one is used). It runs the CI/CD file checks, starts private staging and plain stacks on private ports, runs `scripts/check-all.sh --compose docker-compose.staging.yml --both --install`, writes one report under `reports/`, and tears the stacks down; one exit code. Options `--report`, `--work`, `--keep`, `--dry-run`, `--help`.
+- New CI/CD tests `blank-desk-backoffice/blank-desk/scripts/ci-test.sh`: checks the one-workflow rule, the rule file and README row, script syntax, help/bad-option exit codes, and that `--dry-run` prints every step without calling docker.
+- New GitHub Actions workflow `blank-desk-backoffice/.github/workflows/ci.yml` on `push`: it only calls `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt` and uploads the report artifact.
+- New rule files `.rules/ci-cd.md` (workspace root and `blank-desk-backoffice/blank-desk/.rules/`), added to both `.rules/README.md` tables.
+- `scripts/check-all.sh`: `--both` honors `BD_PLAIN_DIR` for an isolated plain stack (default search unchanged). `README.md`: Special commands lists the CI/CD commands and the `BD_PLAIN_DIR` note.
+- Tested: `bash -n` on the three scripts; `bash scripts/ci-test.sh` gave `CI_CD_TEST pass=32 fail=0`; full local CI run `bash scripts/ci-local.sh --report reports/check-all-ci-local-2026-12-15.txt` (result recorded in that report).
+- Not tested: a real GitHub Actions cloud run (the workflow calls the locally proven script); no commit, push or deploy.
+
+## 2026-12-15 11:25 UTC — CI/CD environment result
+
+- `scripts/ci-local.sh`: fresh staging stack needed a writable `wp-content/uploads` folder for the media probes in `live-backup.php`; added the `staging-uploads` step (root creates the folder, mode 777). `scripts/ci-test.sh` checks that dry-run prints that step.
+- Tested: full local CI run `bash scripts/ci-local.sh --report reports/check-all-ci-local-2026-12-15.txt` exited 0: `CHECK OK`, 0 skipped, 24 plugins, doctor staging 79 PASS / 1 WARN / 0 FAIL, doctor plain 79 PASS / 1 WARN / 0 FAIL, suite smoke 163/0, unit suite 73/0, 48 live suites 1450 passed / 0 failed, 24 zips / 24 checksum OK, clean-room `INSTALL_OK`, `SELFCHECK|pass=52 fail=0`; both private stacks and the clean room were removed. `bash scripts/ci-test.sh`: 32 passed, 0 failed.
+- Not tested: no real GitHub Actions cloud run; no commit, push or deploy.
+
+## 2026-12-15 11:35 UTC — CI workflow runnable on a fresh GitHub Actions runner
+
+- `.github/workflows/ci.yml`: quoted `"on":` so YAML 1.1 parsers read the push trigger; added a comment that the repo is self-contained (no second repository, submodule or token) and that `ci-local.sh` downloads the gitignored dev plugins and WordPress core itself. Still one job and one run step calling `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt`.
+- `scripts/ci-local.sh`: new `dev-plugins` step downloads Action Scheduler 4.2.0 and Query Monitor 4.2.0 from downloads.wordpress.org into `dev-plugins/` when missing (the folder is gitignored, so a fresh checkout has none); preflight requires curl and unzip; dry-run lists the step. The plain stack already downloads its own WordPress core when no workspace `wordpress-plain/` exists.
+- `scripts/ci-test.sh`: 56 checks now. Added parsed-YAML validation of the workflow (push trigger, one job, one run step, entry script exists, checkout step, report path equals uploaded artifact path), repo-path existence + not-gitignored checks for every script and path the workflow and local environment use, dev-plugins gitignore proof, and checks that ci-local provisions the dev plugins, WordPress core and plain stack itself.
+- `.rules/ci-cd.md` (both copies) and `README.md` Special commands state that a fresh checkout needs no extra token or submodule.
+- Fresh-checkout proof: copied only `git ls-files -co --exclude-standard` files (no `.git`, no `dev-plugins/`, no `wordpress-plain/`) to `/tmp` and ran the exact workflow command `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt`: exit 0, `CHECK OK`, 0 skipped, 24 plugins, doctor staging/plain 79 PASS / 1 WARN / 0 FAIL, 48 suites 1451 passed / 0 failed, 24 zips / 24 checksum OK, clean-room `INSTALL_OK`, `SELFCHECK|pass=52 fail=0`; report kept as `reports/check-all-ci-fresh-2026-12-15.txt`; the script downloaded the dev plugins; temp tree deleted, no leftover stacks or work folders.
+- Local run `bash scripts/ci-local.sh --report reports/check-all-ci-local-2026-12-15.txt`: exit 0, `CHECK OK`, same totals; `bash scripts/ci-test.sh`: `CI_CD_TEST pass=56 fail=0`.
+- Not tested: no run on the real GitHub Actions service (no push); no commit or push.
+
+2026-12-15 H2-CORE (Hermes command registry: core slice)
+- Added one H2 slice only, not the whole H2 table.
+- Added blank-desk-automation/includes/h2-command-slice.php as the slice helper.
+- Added blank-desk-automation/includes/h2-handlers.php with bd_rest_get_editions and bd_rest_save_editions.
+- get-editions reads the edition registry through bd_editions_opt().
+- save-editions writes the edition registry through bd_save_editions() with the same validation and audit row the admin screen uses.
+- Added REST routes /ai/get-editions and /ai/save-editions using the same permission callbacks as the existing /ai/{command} route.
+- Updated blank-desk-automation/schemas/commands.json to list the new commands, so the catalog now lists 16 commands.
+- Added blank-desk-automation/tests/live-h2-core.php for the slice only.
+- Negative cases covered in the test: missing required key returns 400, wrong ability path returns 403, idempotent replay returns 409.
+- Files copied to wordpress-plain/wordpress/wp-content/plugins/blank-desk-automation/.
+- No other H2 plugin started. No provider keys invented. No commit, push, or deploy.
+
+## 2026-12-15 12:10 UTC — P2 admin, health and blocks caches (PERF-P2-CACHE)
+
+- Readers: `bd_newsletter_rows_for_emails()` loads the 100 listed reader newsletter rows in one query keyed by lowercase email; `bd_admin_readers()` uses the map. Paid/Free/Expired cards use cached global `bd_ui_reader_role_counts()` instead of counting only the listed page.
+- `bd_job_health(bool $fresh=false)`: 60-second transient and a bounded error query that joins on `MAX(id)` per kind, so it loads one error row per kind (3 on plain instead of 120). `bd_cron_run()` invalidates the cache; Health, `/health` REST and the top-bar chip use the cached result.
+- Health totals: shared `bd_health_totals()` 60-second transient for `bd_audit` and `bd_jobs` counts; `/health` returns `cached_at`; guard Health screen uses the same cached totals.
+- Dashboard queue counts: `bd_queue_count()` reads only `bd_story` IDs and desk meta, bounded to 200 rows, and checks `bd_can()` review rights; `bd_ui_queue_counts()` caches pending/changes counts 60 seconds per user; `bd_ui_dashboard_data()` uses it.
+- Layout blocks: `usage_counts()` scans published posts/pages once for all blocks and shortcodes, caches 5 minutes in `change_blocks_usage_v1` and clears on save/delete/screen save; `screen_usage()`, `screen_pages_with_block()` and `command_pages_with_block()` use it.
+- Tests on plain: `live-readers.php` 96/0 (preload map, one newsletter query, global/cached cards), `live-ui.php` 61/0 (queue helper/rights/cache, blocks fixture/cache/save clear), `live-cron.php` 54/0 (job health cache, REST health cache, shared Health totals), `live-guard.php` 53/0, `live-admin.php` 95/0, `tests/live-perf-db.php` 25/0; `php -l` clean on changed files.
+- Measured with the same plain WP-CLI fixture before/after (query counts include transient writes on misses): Readers 110/102 -> 22/3 cold/warm; `bd_job_health()` error rows 120 -> 3, warm queries 2 -> 0; `/health` warm 4 -> 0; Health warm 6 -> 2; dashboard cold/warm 25/3 -> 27/3 with queue helper 6 -> 1 query per status (IDs + meta only); blocks screen cold/warm 4/0 -> 6/0 for a 3-item fixture (one pass + cache). Details in `docs/perf-log.md`; P2-07..P2-11 status in `docs/performance-review-2026-12-15.md`.
+- Not tested: full two-stack gate, real browser, million-row fixture; no dist zip rebuild; no commit, push or deploy.
+
+## 2026-12-15 12:28 UTC — P1 version scan, perf writes and schema guards (PERF-P1-FIX)
+
+- `bd_versions_stamp()` uses a 10-minute `bd_versions_scan` transient keyed by `bd_versions_signature()` (stat mtime + size of the 24 plugin main files); admin, cron, WP-CLI and `bd_migrate_run()` always scan, and a changed file or expired cache rescans the headers.
+- `bd_perf_record()` records only `bd_perf_probe` requests, signed-in admins (`manage_options`), or a 1-in-100 anonymous sample (`bd_perf_sample_rate` filter; loopback skipped for deterministic local checks); activity `updated_option` ignores `bd_perf_ring` and `bd_perf_last`.
+- `bd_newsletter_table()` is guarded by `bd_newsletter_schema` (`BD_NEWSLETTER_SCHEMA='1'`) and stamps only after both `bd_newsletter` and `bd_consent` exist. New `bd_editorial_install()` is guarded by `bd_editorial_schema` (`BD_EDITORIAL_SCHEMA='1'`), hooked on `plugins_loaded` priority 19 before the seed guard and on activation.
+- Plain fresh front request before/after: pre-shutdown queries 47 -> 41; post-shutdown 55 -> 41; shutdown perf queries 8 -> 0; activity rows added by one anonymous view 2 -> 0; warm `bd_newsletter_table()` queries 4 -> 0 (guard hit), editorial DDL 3 -> 0; 20 warm `bd_versions_stamp()` calls 8.601 -> 2.213 ms. Details in `docs/perf-log.md`; P1-01..P1-04 status in `docs/performance-review-2026-12-15.md`.
+- Focused plain tests: `tests/live-perf.php` 16/0, `live-upgrade.php` 34/0, `live-admin.php` 95/0, `live-acceptance.php` 78/0, `live-readers.php` 96/0, `live-newsletter.php` 50/0, `tests/live-activity.php` 11/0, `live-activity-plugin.php` 17/0, `tests/live-perf-db.php` 25/0; `php -l` clean.
+- Full gate `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install`: exit 1, 147 passed / 4 failed / 0 skipped. Staging doctor (78 PASS, 2 WARN, 0 FAIL), all P1-focused live suites, zips/checksums and clean-room install (`INSTALL_OK`, `SELFCHECK|pass=52 fail=0`) passed. Failures are outside this change: plain has an untracked `blank-desk-sessions` plugin (doctor plain + missing `live-sessions.php` suite), and `tables-check.php` reports undocumented `bd_conversions`, `bd_nl_ab`, `bd_session_stats` from concurrent feature work. Report: `reports/check-all-p1-fix-2026-12-15.txt`.
+- Limits: single plain front-request measurement, not a loaded web server; admin/cron still scan plugin headers by design; no commit, push or deploy.
+
+## 2026-12-15 13:07 UTC — Front article/landing QM budgets and P1-05 fixes (PERF-FRONT-BUDGETS)
+
+- Added redirect map cache (`bd_redirect_map`, `bd_redirect_invalidate`, compressed option 17,291 bytes for 1,474 rows), read only for article/404 routes with a direct-table fallback on article misses and 404s; kept redirect order, draft 404 behavior and table redirect semantics.
+- Cached `bd_front_pair()` in `bd_front_pair_v1` and cleared it in `bd_front_plan_invalidate()`; primed landing IDs with `bd_story_prime_rows()`; SEO hreflang now uses `bd_story_translations($id,true)` with the same 20-row limit, language skip, x-default and exact output order.
+- Measurements: plain article QM total 78 -> 77 warm (redirect SQL rows 1 -> 0); landing 10 stories 24 -> 6 queries both stacks; front pair warm 3 -> 0; SEO hreflang 5 variants 3 SQL first / 0 repeat with identical lines; blocks usage one scan pass with fresh/cached budgets.
+- Live budgets in `tests/live-perf-db.php` (25 -> 40 checks) for redirect map/fallback, 404/draft semantics, article QM total/redirect/SEO rows, landing N+1, front pair cache, SEO hreflang order/cache and blocks usage; focused tests pass on plain/staging, `php -l` clean.
+- Full gate `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install`: exit 0, CHECK OK — 92 suites, 1,746 passed, 0 failed; 24 zips/24 OK; clean-room INSTALL_OK, SELFCHECK pass=52 fail=0. Reports: `reports/query-monitor-front-budgets-2026-12-15.txt`, `reports/check-all-front-budgets-2026-12-15.txt`. Details in `docs/query-monitor.md`, `docs/perf-log.md`, `docs/performance-review-2026-12-15.md`.
+- Limits: landing counts use the query counter (raw landing HTML has no QM panel); fixtures removed; no commit, push or deploy.
+
+
+## 2026-12-15 13:14 UTC — Performance fix worker plan and task cards (PERF-FIX-PLAN)
+
+- Added worker plan at `blank-desk-backoffice/blank-desk/docs/performance-fix-plan-2026-12-15.md` and index `concurrent-working/PERF-FIX-PLAN.md` for the open findings in `docs/performance-review-2026-12-15.md`.
+- Added 8 open task cards in `concurrent-working/AI/`: `PERF-FIX-01` P4-16 scheduler health cache, `PERF-FIX-02` P4-17 login log hash index, `PERF-FIX-03` P4-18 fallback membership memo, `PERF-FIX-04` P4-19 admin table existence cache, `PERF-FIX-05` P4-20 activity internal option filter, `PERF-FIX-06` P4-22 newsletter installer name, `PERF-SCALE-01` P3-14 meta scan trigger, `PERF-SCALE-02` P3-15 per-view write trigger.
+- Recorded that P1-01..P1-05, P2-06..P2-11, P3-12, P3-13 and P4-21 are already applied by earlier tasks; workers must not repeat them. Added open rows to `concurrent-working/registry.md` and plan lines to `concurrent-working/LOG.md`; linked the plan from `docs/perf-log.md`.
+- Files: plan doc, perf-log, concurrent-working plan index, 8 task cards, registry, LOG, and this changelog (all 3 copies).
+- Tested: read rules, review and code paths; checked registry/LOG conventions and git state. Not tested: no runtime code changed; no query counts, live suites or full gate run for this plan pass.
+- Local commit includes all ready workspace changes; no push, no deploy, no production change.

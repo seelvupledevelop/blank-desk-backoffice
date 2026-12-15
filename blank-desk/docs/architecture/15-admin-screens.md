@@ -1,15 +1,30 @@
 # 15 Desk admin screens
 
-Four screens sit under the Blank Desk menu. They are thin forms over the same desk service functions the REST routes call. A screen never makes its own access decision.
+Blank Desk is one top-level menu. Its submenus are grouped as Home, Content, Desk, Audience, Operations and Automation (UI phase 1). Mail, Consent, Backup, Background Jobs and Statistics keep their old slugs (`bd-mail`, `bd-consent`, `bd-backup`, `bd-jobdesk`, `bd-statdesk`) and moved under Blank Desk. Layout blocks, Series order and Markets keep `change-blocks`, `change-series` and `change-market` and moved under Blank Desk > Content. No capability changed. The Readers screen has its own manual access form and is documented in `14-readers-accounts-gdpr.md`. Screens are thin forms over the same desk service functions the REST routes call. A screen never makes its own access decision.
+
+## Screen components (UI phase 2)
+- Shared helpers in `plugins/blank-desk-core/includes/admin-ui.php`: `bd_ui_page_open()`, `bd_ui_header()`, `bd_ui_notice()`, `bd_ui_table_open()`, `bd_ui_table_close()`, `bd_ui_badge()`, `bd_ui_empty()`, `bd_ui_pref_edition()`, `bd_ui_pref_language()`.
+- Applied to Queue, Issues, Bulk preview, Ads, Readers, Newsletter campaigns, Backup, Background Jobs, Statistics, Layout blocks, Series order and Markets. They now use `bd-ui-page`, page header, notice, table scroll, form section, stat cards, badge and empty-state classes while keeping their old slugs, fields, nonces and capability checks.
+- The top-bar edition/language selector is the global selector (`data-bd-ui-global-selector`). It saves in user meta and is pre-filled in the Ads placement form and the new Newsletter draft list. Queue, Issues and Statistics show the current global choice in their toolbar.
+- `assets/admin.css` carries the shared classes; `assets/admin.js` auto-submits the global selector on change. No jQuery required.
+- Test: `plugins/blank-desk-core/tests/live-ui.php` (now 52 checks) renders all 12 screens and checks the phase 2 classes and global selector behaviour.
+
+## Admin shell (UI phase 1)
+- Shared files: `plugins/blank-desk-core/assets/admin.css` and `admin.js`, loaded only on Blank Desk screens (`toplevel_page_bd`, `blank-desk_page_*`, and the three Change screens). No CDN, no build step, no jQuery for the new behaviour.
+- Top bar on every Blank Desk screen: brand, page title, edition and language choice (saved in user meta `bd_ui_edition` / `bd_ui_language`), stack badge (`PLAIN` on port 8199, `STAGING` on 8181) and a health chip (Healthy / Warning / Attention).
+- Home dashboard (`admin.php?page=bd`): cards for queue, changes, failed jobs, last backup, readers, paid readers, newsletter subscribers and views today, plus cron, Hermes identity, last AI call and failed deliveries. Every card links to the screen that owns the number. "What needs attention" lists changes, failed jobs, failed deliveries, a missing recent backup and a stale cron. Heavy reader, paid reader, newsletter and failed-job/delivery counts use 60-second transients (`bd_ui_count_users`, `bd_ui_count_failed_jobs`, `bd_ui_count_failed_deliveries`) through `bd_ui_user_counts()`, `bd_ui_failed_jobs_count()` and `bd_ui_failed_deliveries_count()`; the top-bar health chip uses the same cached failed job and delivery counts so no full `bd_jobs` or user count runs on every Blank Desk screen. On a cache miss, `bd_ui_user_counts()` counts subscribers with one SQL count on `wp_usermeta` capabilities joined to `wp_users` (serialized `"subscriber";b:1`), not `count_users()`; `live-ui.php` checks the value equals `count_users()['avail_roles']['subscriber']`.
+- Menu order and visual group headings come from `bd_ui_nav_map()` and `bd_ui_order_menu()` in `plugins/blank-desk-core/includes/admin-ui.php`. Submenu slugs and screen capabilities are unchanged. The Blank Desk top-level container uses `edit_posts`, so editors and authors still see Layout blocks (`edit_posts`) and Series order (`edit_others_posts`) after the move under Blank Desk. The Home dashboard callback still requires `manage_options`, returns 403 to other roles, and `bd_ui_order_menu()` hides the Home submenu item when the user lacks `manage_options`. `admin.js` adds the group headings in the browser (it finds the menu by `toplevel_page_bd` or `page=bd`); the menu works without JavaScript.
+- Test: `plugins/blank-desk-core/tests/live-ui.php` (assets, screen detection, one top menu, slugs and capabilities, group order, top bar, dashboard, and an editor user with `edit_posts`/`edit_others_posts` and no `manage_options` who sees and opens Layout blocks and Series order; Dashboard stays denied).
 
 | Page | Slug | Who sees it | Action function |
 |---|---|---|---|
 | Editions and languages | `bd-editions` | administrator (`manage_options`) | `bd_save_editions()` |
+| Global front page | `bd-front-page` | administrator (`manage_options`) | `bd_front_page_set()` |
 | Newsroom queue | `bd-queue` | editor (`edit_posts`) | `bd_queue_decision()`, `bd_submit_for_review()` |
 | Issue register | `bd-issues` | editor | `bd_issue_create()`, `bd_issue_set_status()` |
 | Bulk preview | `bd-bulk` | editor | `bd_bulk_preview()`, `bd_bulk_execute()` |
 
-The REST layer uses the same functions: `/stories/{id}/review` calls `bd_queue_decision()` or `bd_submit_for_review()`, `/stories/{id}/approve` calls `bd_approve()`, `/commands/plan` and `/commands/execute` call `bd_bulk_plan()` and `bd_bulk_execute()`.
+The Desk front page screen (`bd-front`) is separate from the global list and uses the per-desk plan. The REST layer uses the same functions: `/stories/{id}/review` calls `bd_queue_decision()` or `bd_submit_for_review()`, `/stories/{id}/approve` calls `bd_approve()`, `/commands/plan` and `/commands/execute` call `bd_bulk_plan()` and `bd_bulk_execute()`.
 
 ## Who is a desk member
 Desk rights come from `bd_memberships` (edition, role, languages, sections). `bd_can()` is the only check.

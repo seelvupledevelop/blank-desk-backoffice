@@ -2,7 +2,7 @@
 - Suite version: 0.1.0
 
 ## What exists and is tested
-- 18 plugins, PHP 8.2+, no theme dependency. Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST `blank-desk/v1`.
+- 24 plugins, PHP 8.2+, no theme dependency. Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST `blank-desk/v1`.
 - Core: edition and section registries, one URL builder and resolver, `bd_story` type, article routing, redirects on route change, canonical conflict guard, audit schema.
 - Editorial: desk memberships, role checks, workflow guard, approval bound to a revision hash, issues, stored bulk plan and execute, and the four desk screens (Editions, Queue, Issues, Bulk preview).
 - Automation: scoped REST (search, story, revise, review, approve, publish, plan, execute, job, health, webhook, `/ai` alias list), persisted idempotency keys.
@@ -12,7 +12,7 @@
 - Newsletter campaigns: queue from the Newsletter screen, send in batches by the cron runner, `List-Unsubscribe` one-click header on every mail, test send with `[TEST]`, bounces by endpoint or three strikes, suppressed addresses never mailed again. Verified to Mailpit over HTTP.
 - Real cron: `bd_cron_run()` every minute from system cron or the compose `cron` service. Retention runs at most once a day from it; queued mail, webhook and other jobs are worked oldest first with attempts, timestamps and the last error recorded. No job depends on WP-Cron or page views. The Health screen and REST health show cron mode, last cron run, last retention run, last mail sent and per kind queue age and failures.
 - Stripe reconciliation: a daily job lists events newer than a cursor and applies them; a manual backfill does one customer. Both use the Stripe API transport; a live key in test mode is refused. Tested with fixtures and a fake transport, no Stripe account.
-- Install package: `scripts/install-package.sh` builds a clean WordPress from the 18 dist ZIPs alone — no repo checkout, no Docker Compose file, and no other script. The seed, `.htaccess` and doctor steps ship inside `blank-desk-core.zip` as `blank-desk-core/install/`. The seed gives the site administrator a `network_admin` seat on every edition, behind a guard that waits for the editions, so a fresh desk passes the desk access checks on its first load (not only after an admin page view). Each zip holds one top-level plugin folder, so it unpacks with `unzip -d wp-content/plugins`. By DEC-001 every zip leaves out `tests/` and `docs/`, so an installed release copy holds no test files; run suites from the repo copy or copy the test files beside the plugin. The script verifies every checksum (18/18 today, the count comes from `dist/checksums.txt`), checks that the package declares as many plugins as are unzipped, installs, activates every plugin of the package in order, sets `/%postname%/`, writes `.htaccess` and seeds from the installed core plugin, flushes rewrites, starts the site and a cron loop, waits for the site, then runs `scripts/doctor.php`: PHP version, plugins, tables, salts, default admin password, mail send to the catcher, cron queue probe, `bd_jobs` age, health route, pretty `/wp-json/` 200 and `/wp-json/blank-desk/v1/stories` 401 (not 404), and the Stripe webhook secret shape (`whsec_` prefix; `FAIL` on a wrong value, `INFO` when unset). Ran in a clean room that holds only `install-package.sh` and `dist/`, on a fresh WordPress core and an empty database: `INSTALL_OK`, `DOCTOR_OK`, random admin password printed and accepted at `wp-login.php` (dashboard 200). `/` 200, `/wp-json/` 200, `/wp-json/blank-desk/v1/stories` 401, `/?rest_route=/blank-desk/v1/stories` 401, `/account/` 200, 39 desks seeded (Global, 36-city local roster, Italy and Monaco). A wrong webhook secret gives `FAIL` + `DOCTOR_FAIL`; after removal, `INFO` + `DOCTOR_OK`. `sh install-package.sh --doctor NAME` repeats the check on a running desk.
+- Install package: `scripts/install-package.sh` builds a clean WordPress from the 24 dist ZIPs alone — no repo checkout, no Docker Compose file, and no other script. The seed, `.htaccess` and doctor steps ship inside `blank-desk-core.zip` as `blank-desk-core/install/`. The seed gives the site administrator a `network_admin` seat on every edition, behind a guard that waits for the editions, so a fresh desk passes the desk access checks on its first load (not only after an admin page view). Each zip holds one top-level plugin folder, so it unpacks with `unzip -d wp-content/plugins`. By DEC-001 every zip leaves out `tests/` and `docs/`, so an installed release copy holds no test files; run suites from the repo copy or copy the test files beside the plugin. The script verifies every checksum (18/18 today, the count comes from `dist/checksums.txt`), checks that the package declares as many plugins as are unzipped, installs, activates every plugin of the package in order, sets `/%postname%/`, writes `.htaccess` and seeds from the installed core plugin, flushes rewrites, starts the site and a cron loop, waits for the site, then runs `scripts/doctor.php`: PHP version, plugins, tables, salts, default admin password, mail send to the catcher, cron queue probe, `bd_jobs` age, health route, pretty `/wp-json/` 200 and `/wp-json/blank-desk/v1/stories` 401 (not 404), and the Stripe webhook secret shape (`whsec_` prefix; `FAIL` on a wrong value, `INFO` when unset). Ran in a clean room that holds only `install-package.sh` and `dist/`, on a fresh WordPress core and an empty database: `INSTALL_OK`, `DOCTOR_OK`, random admin password printed and accepted at `wp-login.php` (dashboard 200). `/` 200, `/wp-json/` 200, `/wp-json/blank-desk/v1/stories` 401, `/?rest_route=/blank-desk/v1/stories` 401, `/account/` 200, 39 desks seeded (Global, 36-city local roster, Italy and Monaco). A wrong webhook secret gives `FAIL` + `DOCTOR_FAIL`; after removal, `INFO` + `DOCTOR_OK`. `sh install-package.sh --doctor NAME` repeats the check on a running desk.
 - Release upgrade path: every plugin carries a `Version:` header, and `bd_versions_stamp()` records the set on the site in `bd_plugin_versions` plus a bounded `bd_upgrade_log`. `bd_migrate_run()` applies ordered, idempotent steps from `bd_migrate_steps()` when `bd_schema_version` is behind `BD_SCHEMA_TARGET`; it runs from `plugins_loaded` (shutdown), the cron runner, and the installer seed. The current step v2 fills a missing subscription status, normalises plan values, links a carried Stripe customer id into the map, and fills late options only when unset. `tests/live-upgrade.php` proves a paid reader's plan, status, customer and reader-since survive a v1→v2 run, along with newsletter, consent, job and audit rows, and that a second and a forced run change nothing: `26 passed, 0 failed` on both stacks. `scripts/restore-package.sh` builds a desk from the installer and `dist/` only, loads a dump of the staging desk into it, runs the migration, and checks paid readers (158), stories (96), editions and HTTP: `RESTORE_PACKAGE_OK` with `DOCTOR_OK`. Docs: `docs/upgrade-path.md`.
 - Desk seeding: administrator desk memberships are seeded once per version on plugin load/activation (plus for new or promoted administrators), not on every request.
 - Failed mail: the Readers admin screen lists failed reader mail with its reason; the Newsletter screen lists failed campaign sends per address (a bounded log), matching the reader-mail visibility.
@@ -31,30 +31,14 @@
 
 ### Measured run of this state, both installs
 
-`bash scripts/check-all.sh` on staging and on the plain stack, from the same tree content
-(plugin set hash `876d767c33e01cf0e62a8b2c7e6ffad4ab14e4883edbbb145c69900cb877c636`, unchanged during
-each run): exit 0, `PASS  suite totals — 39 suites, 1028 passed, 0 failed on both stacks`; staging and on the plain stack
-per-suite names and counts, `plugin count — 18 reported, 18 declared`, `zips and checksums — 18 zips,
-18 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
-`reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`.
+`bash scripts/check-all.sh` on staging and on the plain stack, from the same tree content:
+exit 0 on both, `48 suites, 1464 passed, 0 failed` on staging and `48 suites, 1464 passed, 0 failed` on the
+plain stack, with the same per-suite names and counts, `plugin count — 24 reported, 24 declared`, `zips and checksums — 24 zips,
+24 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
+`reports/check-all-staging-docs-sync-2026-12-15.txt` and `reports/check-all-plain-docs-sync-2026-12-15.txt`.
 
-### Earlier per-area numbers (history, superseded by the run above)
-| Check | Staging 8181 | Plain 8199 |
-|---|---|---|
-| Pure (`tests/run.php`) | 63 passed, 0 failed | — |
-| Core acceptance | 63 passed | 63 passed |
-| Reader logic | 41 passed | 41 passed |
-| Reader HTTP flow | 17 passed | 17 passed |
-| Reader mail flow (Mailpit inbox) | 22 passed | 22 passed |
-| Stripe adapter logic | 22 passed | 22 passed |
-| Stripe webhook over HTTP | 12 passed | 12 passed |
-| Real cron runner | 20 passed | 20 passed |
-| Campaign sender logic | 17 passed | 17 passed |
-| Stripe reconciliation and backfill | 19 passed | 19 passed |
-| Checkout and Portal sessions | 15 passed | 15 passed |
-| Campaign over HTTP (headers) | 12 checks | 12 checks |
-| Desk admin services | 33 passed | 33 passed |
-| Desk admin screens over HTTP | 28 passed | 28 passed |
+### Per-suite numbers
+Every suite and its count on staging and plain is in `docs/architecture/13-acceptance-tests.md` (48 suites, 1,464 passed, 0 failed on each stack; changed suites from focused plain runs after `PERF-CAMPAIGN-STORAGE`, full gate not rerun).
 
 Clean-state evidence earlier on this package: `setup-fresh.sh` printed `SEED_OK`, `editions=6 sections=9 stories=4 memberships=5`, `SETUP_OK`; the plain path printed `UNPACKED`, `COPIED`, `INSTALLED`, `WROTE wordpress/.htaccess`, `PLAIN_SETUP_OK`; HTTP 200 on `/`, `/Editions/`, every desk/language landing page, articles, `/wp-sitemap.xml`, `/feed/podcast/`, `/bd-news-sitemap.xml`; 301 for a lowercase route; 404 for an unknown language.
 Backup and restore: 155,913 byte dump restored into a second clean stack, `VERIFY_OK` with `stories=5 published=4 memberships=5 jobs=5 audit=10 redirects=9 episodes=1 billing_rows=1 assets=0`. `billing_rows=1` means one user meta `bd_plan` row; there is no billing table.
@@ -78,7 +62,7 @@ Do not describe these as untested features. They are not built:
 - Ad slots block-boundary insertion and `ads.txt`.
 - Saved stories: the `bd_saved` key is deleted on erase but nothing writes it.
 - Edge rate limits.
-- 36-desk production roster: manifest only.
+- 36-desk production roster: all 36 desks are proven on staging through `wp bd-news`. One real default RSS feed URL per edition desk (39 desks, Google News RSS) is shipped in `bd_news_default_feeds()` and 39/39 returned valid RSS on staging on 2026-12-15. Staging also runs the HTTP AI provider through options (`bd_ai_provider=http`, `bd_ai_base_url=https://api.apiaifree.com/v1`, `bd_ai_model=free-ai`, free keyless tier); Rome ran real RSS data on 2026-12-15 with 9 stories / 18 versions published, 11-item shortfall recorded and exit 0. No paid production API key is shipped; production should set its own `BD_AI_*` vars.
 - Production deployment, TLS and the external VPS.
 
 ## Fixed when the documented path did not work
@@ -109,4 +93,13 @@ Each release states how to undo the change:
 - Core schema 5: Global desk + 36 local city desks + Italy/Monaco dev desks, `country`/`city`, directory, translations, local appearance meta `bd_local_desks`; Global story on local landing keeps its Global URL with no copy.
 - Readers: saved articles (`bd_saved`, dashboard and `/saved` REST) and local-to-Global `mix` preference (balanced/local/global).
 - SEO: social preview metadata (og + twitter) and paywall markup (`isAccessibleForFree`, `hasPart`, `bd-paywall`).
-- Proofs: install-package two clean rooms (INSTALL_OK, DOCTOR_OK, 133 smoke checks each, 26 admin screens HTTP 200 each, selfcheck 42/0), check-all --both 39 suites 1028/0 staging and 1028/0 plain, dist 18 zips, sale 15 zips.
+- Proofs: install-package two clean rooms (`INSTALL_OK`, `DOCTOR_OK`), check-all `--both`, dist zips and sale zips at that release. (The current measured state is 24 plugins, 24 zips, 48 suites, 1,464 passed, 0 failed; see the measured run above.)
+
+## 2026-12-15 Gate stability, Morning mail end-to-end proof, backup memory fix
+
+- `scripts/check-all.sh`: per-stack `flock` lock (`/tmp/bd-check-all-<md5>.lock`) taken before report creation and database work, so two gate runs on one stack wait instead of sharing its database.
+- `plugins/blank-desk-compat/tests/live-compat.php`: `compat-retired-shortcode-empty` uses `[change_advert slot="no_such_slot"]`. The cause of the intermittent failure was concurrent gate runs on one stack plus an ad-state dependency in the old shortcode call.
+- `plugins/blank-desk-newsletter/tests/live-newsletter.php`: 50 checks (was 41). New real-cron Morning mail end-to-end block: one `bd_cron_run` tick queues one draft and one `newsletter` job, `bd_nl_save` edits subject and body, the next tick sends exactly one mail with the edited subject and body, and a third tick the same day queues and sends nothing. Lists, consent and the automatic post-to-email off switch are unchanged.
+- `plugins/blank-desk-backup/includes/backup.php`: verify checks the dump file without decoding it; create and restore raise `memory_limit` to 512M when lower. Fixes the 128M memory fatal on the larger staging database.
+- Measured on one content state (24 plugins, 24 zips): plain `check-all --both --install` `CHECK OK`, 48 suites, 1,451 passed, 0 failed, `INSTALL_OK`, `SELFCHECK|pass=52 fail=0`; staging `check-all --both --install` `CHECK OK`, 48 suites, 1,451 passed, 0 failed, `INSTALL_OK`, `SELFCHECK|pass=52 fail=0`; `live-compat.php` alone 26/0 on both stacks; `live-newsletter.php` 50/0; `live-backup.php` 28/0; 24/24 plugins present, 24/24 zips.
+- Reports: `reports/check-all-staging-docs-sync-2026-12-15.txt` and `reports/check-all-plain-docs-sync-2026-12-15.txt` (both `--both --install`). No commit, push or deploy.

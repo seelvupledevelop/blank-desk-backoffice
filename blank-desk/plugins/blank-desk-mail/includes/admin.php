@@ -7,8 +7,9 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 add_action('admin_menu',function(){
-    add_menu_page('Blank Desk Mail','Mail','manage_options','bd-mail','bd_mail_admin_page','dashicons-email',30);
-    add_submenu_page('bd-mail','Delivery log','Delivery log','manage_options','bd-mail-log','bd_mail_log_page');
+    // UI phase 1: Mail and its delivery log are submenus of Blank Desk. The slugs and capabilities do not change.
+    add_submenu_page('bd','Mail','Mail','manage_options','bd-mail','bd_mail_admin_page');
+    add_submenu_page('bd','Delivery log','Delivery log','manage_options','bd-mail-log','bd_mail_log_page');
 },20);
 
 function bd_mail_admin_page(): void {

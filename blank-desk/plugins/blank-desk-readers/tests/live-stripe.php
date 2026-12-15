@@ -66,6 +66,8 @@ $out=bd_rest_webhook(srequest($ev,$secret));
 scheck('stripe-checkout-applied', is_array($out) && ($out['applied']??false)===true && get_user_meta($uid,'bd_plan',true)==='digital' && get_user_meta($uid,'bd_subscription_status',true)==='active', json_encode($out));
 scheck('stripe-checkout-paid-access', bd_is_paid($uid)===true);
 scheck('stripe-customer-stored', get_user_meta($uid,'bd_customer',true)===$customer);
+scheck('stripe-customer-not-option-map', !isset((get_option('bd_stripe_customers',[])?:[])[$customer]));
+scheck('stripe-customer-meta-map', (bd_stripe_customers()[$customer]??0)===$uid);
 
 // --- duplicate ---
 $auditBefore=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s",'stripe:'.$ev['id']));

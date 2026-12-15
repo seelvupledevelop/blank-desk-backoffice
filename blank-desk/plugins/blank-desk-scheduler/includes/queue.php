@@ -26,7 +26,7 @@ function bd_sched_table(): string {
 /** Create the item table. Safe on every load: dbDelta only adds what is missing. */
 function bd_sched_install(): void {
     global $wpdb;
-    if((string)get_option('bd_sched_schema','')==='1') return;
+    if((string)get_option('bd_sched_schema','')==='2') return;
     require_once ABSPATH.'wp-admin/includes/upgrade.php';
     $charset=$wpdb->get_charset_collate();
     $table=bd_sched_table();
@@ -48,9 +48,10 @@ function bd_sched_install(): void {
         PRIMARY KEY (id),
         UNIQUE KEY item_key (item_key),
         KEY status_next (status,next_run_at),
-        KEY kind_status (kind,status)
+        KEY kind_status (kind,status),
+        KEY status_id (status,id)
     ) {$charset};");
-    update_option('bd_sched_schema','1',false);
+    update_option('bd_sched_schema','2',false);
 }
 
 /** Is Action Scheduler installed and callable? It is the queue runner when it is. */

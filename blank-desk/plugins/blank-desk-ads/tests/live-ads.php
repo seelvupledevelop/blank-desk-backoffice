@@ -165,7 +165,13 @@ adcheck('ads-txt-empty-404-again', bd_ads_txt_body()==='');
 // Service proposal: Hermes proposes a third-party creative, which waits for an operator.
 if(function_exists('bd_seed')) bd_seed();
 $hermes=get_user_by('login','hermes.service');
+if($hermes && function_exists('bd_guard_set_service_scopes')){
+    bd_guard_set_service_scopes((int)$hermes->ID,['stories:read','ads:propose'],$adminId);
+}
 if($hermes){
+    // The proposal needs the ads:propose scope. Set it as an operator would, restore after.
+    $prevScopes=get_user_meta((int)$hermes->ID,'bd_service_scopes',true);
+    if(function_exists('bd_guard_set_service_scopes')) bd_guard_set_service_scopes((int)$hermes->ID,['stories:read','ads:propose'],$adminId);
     $prop=bd_ad_placement_propose((int)$hermes->ID,['slot'=>'front_grid','size'=>'300x250','unit'=>'ca-pub-HERMES','campaign'=>'adstest-hermes','active'=>1,'weight'=>80]);
     $clearMemo();
     adcheck('approval-service-proposal-pending', ($prop['ok']??false)===true && ($prop['approval']??'')==='pending' && !str_contains(bd_ad_slot_html('front_grid',[]),'ca-pub-HERMES'));
@@ -174,6 +180,7 @@ if($hermes){
     wp_set_current_user($adminId);
     bd_ad_placement_approve((int)$prop['id'],$adminId); $clearMemo();
     adcheck('approval-service-proposal-approved', str_contains(bd_ad_slot_html('front_grid',[]),'ca-pub-HERMES'));
+    if(function_exists('bd_guard_set_service_scopes')){ if(is_array($prevScopes)) bd_guard_set_service_scopes((int)$hermes->ID,$prevScopes,$adminId); else delete_user_meta((int)$hermes->ID,'bd_service_scopes'); }
 } else { adcheck('approval-service-proposal-pending', false, 'hermes.service missing'); }
 
 // --- permission checks ---

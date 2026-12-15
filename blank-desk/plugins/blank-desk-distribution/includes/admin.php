@@ -12,6 +12,7 @@ add_action('admin_menu',function(): void {
 
 add_action('admin_post_bd_social_decide',function(){
     check_admin_referer('bd_social_decide');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
     $id=(int)($_POST['job']??0); $decision=(string)($_POST['decision']??'');
     $r=$decision==='approve'?bd_social_approve($id,get_current_user_id()):bd_social_reject($id,get_current_user_id());
     $q=['page'=>'bd-distribution','bd_msg'=>isset($r['error'])?'error':'saved'];

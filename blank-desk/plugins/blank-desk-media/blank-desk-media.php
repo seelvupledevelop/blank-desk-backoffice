@@ -104,3 +104,5 @@ function bd_queue_youtube_upload(int $mediaId,string $language): int { return bd
 // Legacy episode GUIDs are never overwritten on migration.
 function bd_import_episode(array $ep): string { $all=bd_episodes(); $existing=array_column($all,'guid'); if(in_array($ep['guid'],$existing,true)) return 'skipped'; $all[]=$ep; update_option('bd_podcast_episodes',$all,false); return 'added'; }
 require_once __DIR__.'/includes/podcast-admin.php';
+require_once __DIR__.'/includes/rights.php';
+require_once __DIR__.'/includes/rights-auto.php';

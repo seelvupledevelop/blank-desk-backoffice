@@ -30,6 +30,29 @@ rcheck('register-needs-consent', (bd_register_reader(['email'=>"y.$stamp@example
 $anonReg=bd_register_reader(['email'=>"anon.$stamp@example.invalid",'password'=>'longenough1','consent'=>'1']);
 $anonUser=(int)($anonReg['user_id']??0);
 rcheck('register-display-name-not-email', $anonUser>0 && get_userdata($anonUser)->display_name!=="anon.$stamp@example.invalid", json_encode($anonReg));
+// --- signup email verification ---
+$anonEmail="anon.$stamp@example.invalid";
+rcheck('signup-unverified', $anonUser>0 && bd_email_verified($anonUser)===false && bd_reader_public($anonUser)===false);
+$vlink=(string)($anonReg['verification']['link']??'');
+parse_str((string)parse_url($vlink,PHP_URL_QUERY),$vq);
+rcheck('signup-verification-link-issued', $vlink!=='' && strlen((string)($vq['bd_token']??''))===64, $vlink);
+rcheck('signup-verification-wrong-token', (bd_email_verify($anonEmail,'deadbeef')['status']??'')==='bad_token');
+update_user_meta($anonUser,'bd_email_verify_expires',time()-10);
+rcheck('signup-verification-expired', (bd_email_verify($anonEmail,(string)($vq['bd_token']??''))['status']??'')==='expired');
+$resent=bd_email_verification_send($anonUser);
+parse_str((string)parse_url((string)($resent['link']??''),PHP_URL_QUERY),$rq);
+rcheck('signup-verification-resend', ($resent['status']??'')==='sent' && strlen((string)($rq['bd_token']??''))===64, json_encode($resent));
+rcheck('signup-verification-verifies', (bd_email_verify($anonEmail,(string)($rq['bd_token']??''))['status']??'')==='verified' && bd_email_verified($anonUser)===true && bd_reader_public($anonUser)===true);
+rcheck('signup-verification-reused', (bd_email_verify($anonEmail,(string)($rq['bd_token']??''))['status']??'')==='already');
+// A reader created before this feature has no flag, so remains verified.
+$legacyId=(int)wp_insert_user(['user_login'=>'legacy.'.$stamp,'user_pass'=>wp_generate_password(20),'user_email'=>'legacy.'.$stamp.'@example.invalid','role'=>'subscriber']);
+rcheck('legacy-reader-stays-verified', $legacyId>0 && bd_email_verified($legacyId)===true && bd_reader_public($legacyId)===true);
+// The queued verification link is redacted after a successful send.
+bd_cron_run();
+$vjob=(int)($resent['job_id']??0);
+$vrow=$wpdb->get_row($wpdb->prepare("SELECT status,payload FROM {$wpdb->prefix}bd_jobs WHERE id=%d",$vjob),ARRAY_A)?:[];
+rcheck('verification-link-not-persisted', ($vrow['status']??'')==='sent' && !str_contains((string)($vrow['payload']??''),'bd_token'), json_encode($vrow));
+
 
 // --- login ---
 $ok=bd_login_reader($email,'longenough1');
@@ -47,6 +70,38 @@ bd_apply_entitlement($uid,'digital','expired','cus_test');
 rcheck('expired-is-not-paid', bd_is_paid($uid)===false && bd_reader_access($uid)['access']==='expired');
 bd_apply_entitlement($uid,'annual','active','cus_test');
 rcheck('annual-is-paid', bd_is_paid($uid)===true);
+// --- manual grant, extend and revoke (admin only) ---
+$admins=get_users(['role'=>'administrator','number'=>1]);
+$adminId=(int)($admins[0]->ID??0);
+wp_set_current_user($adminId);
+$accessOf=function(int $id) use($adminId): array { wp_set_current_user(0); $a=bd_reader_access($id); wp_set_current_user($adminId); return $a; };
+update_user_meta($uid,'bd_email_verified',1);
+$auditTarget='reader:'.$uid;
+$auditCount=fn()=> (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s",$auditTarget));
+$beforeAudit=$auditCount();
+$grant=bd_manual_entitlement_change($uid,'grant','digital',30,'annual invoice paid');
+rcheck('manual-grant-ok', ($grant['ok']??false)===true && ($grant['plan']??'')==='digital' && ($accessOf($uid)['access']??'')==='paid', json_encode($grant));
+rcheck('manual-grant-until', (string)get_user_meta($uid,'bd_access_until',true)!=='' && strtotime((string)get_user_meta($uid,'bd_access_until',true))>time());
+rcheck('manual-grant-one-audit', $auditCount()===$beforeAudit+1);
+$grantAction=(string)$wpdb->get_var($wpdb->prepare("SELECT action FROM {$wpdb->prefix}bd_audit WHERE target=%s ORDER BY id DESC LIMIT 1",$auditTarget));
+rcheck('manual-grant-reason-audit', str_contains($grantAction,'manual_grant') && str_contains($grantAction,'annualinvoicepaid') && !str_contains($grantAction,'token'), $grantAction);
+$oldUntil=(string)get_user_meta($uid,'bd_access_until',true);
+$extend=bd_manual_entitlement_change($uid,'extend','digital',10,'support extension');
+rcheck('manual-extend-ok', ($extend['ok']??false)===true && strtotime((string)get_user_meta($uid,'bd_access_until',true))>strtotime($oldUntil), json_encode($extend));
+rcheck('manual-extend-one-audit', $auditCount()===$beforeAudit+2);
+update_user_meta($uid,'bd_access_until',gmdate('Y-m-d H:i:s',time()-60));
+$expired=bd_manual_entitlements_expire();
+rcheck('manual-expiry', $expired>=1 && ($accessOf($uid)['access']??'')==='expired', (string)$expired);
+rcheck('manual-expiry-one-audit', $auditCount()===$beforeAudit+3);
+$revoke=bd_manual_entitlement_change($uid,'revoke','digital',0,'chargeback');
+rcheck('manual-revoke-ok', ($revoke['ok']??false)===true && ($accessOf($uid)['access']??'')==='free' && (string)get_user_meta($uid,'bd_access_until',true)==='', json_encode($revoke));
+rcheck('manual-revoke-one-audit', $auditCount()===$beforeAudit+4);
+rcheck('manual-reason-required', (bd_manual_entitlement_change($uid,'grant','digital',30,'')['error']??'')==='reason_required' && $auditCount()===$beforeAudit+4);
+wp_set_current_user($uid);
+rcheck('manual-subscriber-denied', (bd_manual_entitlement_change($uid,'grant','digital',30,'self grant')['error']??'')==='denied' && $auditCount()===$beforeAudit+4);
+wp_set_current_user($adminId);
+update_user_meta($uid,'bd_email_verified',1);
+
 
 // --- cookie preferences ---
 $p=bd_prefs_save(['theme'=>'3','language'=>'fr','edition'=>'brussels'],$uid);
@@ -74,7 +129,7 @@ rcheck('newsletter-unsubscribe-needs-token', ($noTok['status']??'')==='bad_token
 $un=bd_newsletter_unsubscribe($email,(string)($q['bd_token']??''));
 rcheck('newsletter-unsubscribe-works', ($un['status']??'')==='unsubscribed', json_encode($un));
 rcheck('unsubscribe-keeps-account', get_userdata($uid)!==false);
-rcheck('unsubscribe-adds-suppression', isset((get_option('bd_newsletter_suppression',[])?:[])[$email]));
+rcheck('unsubscribe-adds-suppression', bd_newsletter_row($email)['status']==='unsubscribed' && bd_newsletter_is_suppressed($email) && !isset((get_option('bd_newsletter_suppression',[])?:[])[$email]));
 rcheck('resubscribe-after-unsubscribe-blocked', (bd_newsletter_subscribe($email)['status']??'')==='suppressed');
 
 // --- retention ---
@@ -103,6 +158,35 @@ $plainC=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}
 $plainP=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_consent WHERE email=%s","idle.$stamp@example.invalid"));
 rcheck('retention-anonymise-clears-newsletter-email', $plainC===0);
 rcheck('retention-anonymise-clears-consent-email', $plainP===0);
+
+
+// --- self-service privacy page and one-time token ---
+$privEmail="priv.$stamp@example.invalid";
+$priv=bd_register_reader(['email'=>$privEmail,'password'=>'longenough1','consent'=>'1']);
+$privId=(int)($priv['user_id']??0);
+update_user_meta($privId,'bd_email_verified',1);
+wp_set_current_user($privId);
+$pmail=bd_privacy_request_mail($privId,'export');
+parse_str((string)parse_url((string)($pmail['link']??''),PHP_URL_QUERY),$pq);
+rcheck('privacy-mail-queued', ($pmail['ok']??false)===true && strlen((string)($pq['bd_token']??''))===64, json_encode($pmail));
+bd_cron_run();
+$pjob=$wpdb->get_row($wpdb->prepare("SELECT status,payload FROM {$wpdb->prefix}bd_jobs WHERE id=%d",(int)($pmail['job_id']??0)),ARRAY_A)?:[];
+rcheck('privacy-link-not-persisted', ($pjob['status']??'')==='sent' && !str_contains((string)($pjob['payload']??''),'bd_token'), json_encode($pjob));
+$_GET=['bd_email'=>'someone.else@example.invalid','bd_token'=>(string)($pq['bd_token']??'')];
+rcheck('privacy-cross-reader-refused', str_contains(bd_account_render('privacy'),'data-bd-privacy="wrong_reader"'));
+$_GET=['bd_email'=>$privEmail,'bd_token'=>(string)($pq['bd_token']??'')];
+$exportPage=bd_account_render('privacy');
+rcheck('privacy-export-page', str_contains($exportPage,'data-bd-privacy="export"') && !str_contains($exportPage,'data-bd-privacy="erase_confirm"') && !str_contains($exportPage,(string)($pq['bd_token']??'x')));
+$pmail2=bd_privacy_request_mail($privId,'erase');
+parse_str((string)parse_url((string)($pmail2['link']??''),PHP_URL_QUERY),$pq2);
+$_GET=['bd_email'=>$privEmail,'bd_token'=>(string)($pq2['bd_token']??'')];
+$erasePage=bd_account_render('privacy');
+rcheck('privacy-erase-confirm', str_contains($erasePage,'data-bd-privacy="erase_confirm"') && str_contains($erasePage,'bd_privacy_erase'));
+rcheck('privacy-other-reader-cannot-erase', strcasecmp(wp_get_current_user()->user_email,$privEmail)===0);
+$_GET=[];
+$erased=bd_erase_reader($privEmail);
+rcheck('privacy-self-erase', ($erased['items_removed']??false)===true && str_contains((string)get_userdata($privId)->user_email,'deleted+'));
+wp_set_current_user($adminId);
 
 // --- privacy (kept working) ---
 rcheck('privacy-email-only-retained', (bd_erase_reader($email)['items_removed']??true)===false);
@@ -170,6 +254,29 @@ wp_set_current_user((int)get_user_by('login','deskadmin')->ID);
 ob_start(); bd_admin_readers(); $shot=(string)ob_get_clean();
 rcheck('failed-mail-screen', str_contains($shot,'Failed mail')&&str_contains($shot,'deskadmin@example.invalid')&&str_contains($shot,'SMTP down'));
 rcheck('mail-failed-message', (bd_account_messages()['mail_failed']??'')!=='');
+
+// --- Readers screen P2 cache: newsletter preload and global role cards ---
+$adminId=(int)(get_user_by('login','deskadmin')->ID??0);
+wp_set_current_user($adminId);
+$mapEmail1='map.'.$stamp.'@example.invalid'; $mapEmail2='map2.'.$stamp.'@example.invalid';
+$wpdb->insert("{$wpdb->prefix}bd_newsletter",['email'=>$mapEmail1,'user_id'=>0,'edition'=>'rome','language'=>'it','status'=>'confirmed','token_hash'=>'','consent_version'=>'v1','created_at'=>current_time('mysql')]);
+$wpdb->insert("{$wpdb->prefix}bd_newsletter",['email'=>$mapEmail2,'user_id'=>0,'edition'=>'rome','language'=>'it','status'=>'pending','token_hash'=>'','consent_version'=>'v1','created_at'=>current_time('mysql')]);
+$map=bd_newsletter_rows_for_emails([strtoupper($mapEmail1),$mapEmail2,'missing.'.$stamp.'@example.invalid']);
+rcheck('readers-newsletter-preload-map', is_array($map)&&($map[$mapEmail1]['status']??'')==='confirmed'&&($map[$mapEmail2]['status']??'')==='pending'&&!isset($map['missing.'.$stamp.'@example.invalid']), json_encode(array_keys($map)));
+$wpdb->delete("{$wpdb->prefix}bd_newsletter",['email'=>$mapEmail1]); $wpdb->delete("{$wpdb->prefix}bd_newsletter",['email'=>$mapEmail2]);
+delete_transient('bd_ui_count_users'); delete_transient('bd_ui_count_reader_roles');
+$roles=bd_ui_reader_role_counts();
+$nlQueries=0;
+$nlCb=function($q) use (&$nlQueries){ if(str_contains($q,'bd_newsletter')) $nlQueries++; return $q; };
+add_filter('query',$nlCb);
+ob_start(); bd_admin_readers(); $readersShot=(string)ob_get_clean();
+remove_filter('query',$nlCb);
+rcheck('readers-newsletter-preload-one-query', $nlQueries===1, 'newsletter queries='.$nlQueries);
+rcheck('readers-cards-use-global-counts', str_contains($readersShot,'<span class="bd-ui-stat-label">Paid</span><span class="bd-ui-stat-value">'.(int)$roles['paid'].'</span>')&&str_contains($readersShot,'<span class="bd-ui-stat-label">Free</span><span class="bd-ui-stat-value">'.(int)$roles['free'].'</span>')&&str_contains($readersShot,'<span class="bd-ui-stat-label">Expired</span><span class="bd-ui-stat-value">'.(int)$roles['expired'].'</span>'), json_encode($roles));
+set_transient('bd_ui_count_reader_roles',['paid'=>111,'free'=>222,'expired'=>333],60);
+ob_start(); bd_admin_readers(); $cardShot=(string)ob_get_clean();
+rcheck('readers-cards-read-cache', str_contains($cardShot,'<span class="bd-ui-stat-label">Paid</span><span class="bd-ui-stat-value">111</span>')&&str_contains($cardShot,'<span class="bd-ui-stat-label">Free</span><span class="bd-ui-stat-value">222</span>')&&str_contains($cardShot,'<span class="bd-ui-stat-label">Expired</span><span class="bd-ui-stat-value">333</span>'));
+delete_transient('bd_ui_count_reader_roles'); delete_transient('bd_ui_count_users');
 
 // --- SMTP configuration states and the safe test send ---
 rcheck('mail-test-gate', bd_mail_test_allowed()===true);

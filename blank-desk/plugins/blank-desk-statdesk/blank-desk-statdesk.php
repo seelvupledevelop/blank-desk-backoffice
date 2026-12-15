@@ -19,6 +19,8 @@ require_once __DIR__.'/includes/geo.php';
 require_once __DIR__.'/includes/gate.php';
 require_once __DIR__.'/includes/rest.php';
 require_once __DIR__.'/includes/admin.php';
+require_once __DIR__.'/includes/analytics.php';
+require_once __DIR__.'/includes/ltv.php';
 
 add_action('plugins_loaded','bd_statdesk_install',7);
 register_activation_hook(__FILE__,'bd_statdesk_install');

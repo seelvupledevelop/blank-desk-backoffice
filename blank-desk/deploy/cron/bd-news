@@ -1,0 +1,15 @@
+# /etc/cron.d/bd-news — Blank Desk newsdesk daily roster (cron alternative)
+#
+# Use this OR deploy/systemd/bd-news-daily.timer, not both.
+# Install:
+#   sudo install -m 0644 deploy/cron/bd-news /etc/cron.d/bd-news
+# The wrapper loads /etc/default/bd-news, logs to BD_NEWS_LOG_FILE
+# (/var/log/bd-news.log by default), and sends BD_NEWS_ALERT_WEBHOOK on a
+# non-zero exit. Keep the trailing newline; cron reads /etc/cron.d directly.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The wrapper already writes /var/log/bd-news.log and sends webhook alerts;
+# suppress cron mail for the normal stdout log stream.
+MAILTO=""
+
+0 5 * * * www-data /usr/local/bin/bd-news-cron.sh daily

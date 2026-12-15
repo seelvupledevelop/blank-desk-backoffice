@@ -131,12 +131,17 @@ wp_delete_user($sub);
 $adminId=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
 wp_set_current_user($adminId);
 $svc=(int)wp_insert_user(['user_login'=>'svc.'.$stamp.'.service','user_email'=>'svc.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+$wpdb->replace($wpdb->prefix.'bd_memberships',['user_id'=>$svc,'edition'=>'global','role'=>'hermes','languages'=>wp_json_encode([]),'sections'=>wp_json_encode([])]);
 gcheck('guard-service-detected', bd_guard_is_service($svc)===true);
-gcheck('guard-default-scopes', in_array('stories:read',bd_guard_service_scopes($svc),true) && in_array('media:upload',bd_guard_service_scopes($svc),true));
+gcheck('guard-default-scopes', bd_guard_service_scopes($svc)===['stories:read','stories:create'], json_encode(bd_guard_service_scopes($svc)));
+gcheck('guard-default-fails-closed', bd_guard_service_allowed($svc,'stories:read')===true && bd_guard_service_allowed($svc,'stories:create')===true && bd_guard_service_allowed($svc,'stories:revise')===false && bd_guard_service_allowed($svc,'stories:plan')===false && bd_guard_service_allowed($svc,'front:plan')===false && bd_guard_service_allowed($svc,'ads:propose')===false && bd_guard_service_allowed($svc,'readers:propose')===false && bd_guard_service_allowed($svc,'media:upload')===false && bd_guard_service_allowed($svc,'distribution:queue')===false && bd_guard_service_allowed($svc,'publish')===false && bd_guard_service_allowed($svc,'review')===false && bd_guard_service_allowed($svc,'approve')===false && bd_guard_service_allowed($svc,'delete')===false && bd_guard_service_allowed($svc,'manage_any')===false);
+if(function_exists('bd_automation_authorize')) gcheck('guard-automation-gate-fails-closed', bd_automation_authorize($svc,'stories:create')===true && bd_automation_authorize($svc,'stories:plan')===false && bd_automation_authorize($svc,'distribution:queue')===false);
 $set=bd_guard_set_service_scopes($svc,['stories:read','ads:propose'],$adminId);
 gcheck('guard-set-scopes', ($set['ok']??false)===true && bd_guard_service_scopes($svc)===['stories:read','ads:propose'], json_encode($set));
 gcheck('guard-scope-allows', bd_guard_service_allowed($svc,'stories:read')===true);
 gcheck('guard-scope-denies', bd_guard_service_allowed($svc,'media:upload')===false);
+$empty=bd_guard_set_service_scopes($svc,[],$adminId);
+gcheck('guard-empty-scopes-fails-closed', ($empty['ok']??false)===true && bd_guard_service_allowed($svc,'stories:read')===false && bd_guard_service_allowed($svc,'stories:create')===false && (!function_exists('bd_automation_authorize')||bd_automation_authorize($svc,'stories:create')===false), json_encode($empty));
 wp_set_current_user($svc);
 gcheck('guard-set-scopes-needs-operator', (bd_guard_set_service_scopes($svc,[],0)['error']??'')==='denied');
 wp_set_current_user($adminId);
@@ -154,7 +159,7 @@ gcheck('guard-mfa-required-callable', is_bool(bd_guard_mfa_required($member)));
 ob_start(); bd_health(); $gh=(string)ob_get_clean();
 gcheck('guard-health-scopes-screen', str_contains($gh,'Service-account scopes')&&str_contains($gh,'Configuration checks'));
 $wpdb->delete($wpdb->prefix.'bd_audit',['target'=>'command:rest:create-draft']);
-delete_user_meta($svc,'bd_service_account'); delete_user_meta($svc,'bd_service_scopes'); wp_delete_user($svc);
+$wpdb->delete($wpdb->prefix.'bd_memberships',['user_id'=>$svc]); delete_user_meta($svc,'bd_service_account'); delete_user_meta($svc,'bd_service_scopes'); wp_delete_user($svc);
 
 // cleanup
 delete_transient('bd_mfa_show_'.$member);

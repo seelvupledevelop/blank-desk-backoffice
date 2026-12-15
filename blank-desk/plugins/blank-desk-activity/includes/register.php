@@ -45,3 +45,28 @@ add_action('rest_api_init',function(): void {
         },
     ]);
 });
+
+/** Privacy: a reader downloads only their own activity rows. Erase anonymises them. */
+add_filter('wp_privacy_personal_data_exporters',function(array $exporters): array {
+    $exporters['bd-activity']=['exporter_friendly_name'=>'Blank Desk Activity','callback'=>'bd_activity_export'];
+    return $exporters;
+});
+function bd_activity_export(string $email,int $page=1): array {
+    $u=get_user_by('email',$email);
+    if(!$u) return ['data'=>[],'done'=>true];
+    global $wpdb;
+    $rows=$wpdb->get_results($wpdb->prepare('SELECT event,target,description,created_at FROM '.bd_activity_table().' WHERE user_id=%d ORDER BY id DESC LIMIT 200',(int)$u->ID),ARRAY_A)?:[];
+    $items=[]; foreach($rows as $r) $items[]=['name'=>'Activity','item'=>['Action'=>$r['event'],'Target'=>$r['target'],'Description'=>$r['description'],'When (UTC)'=>$r['created_at']]];
+    return ['data'=>$items,'done'=>true];
+}
+add_filter('wp_privacy_personal_data_erasers',function(array $erasers): array {
+    $erasers['bd-activity']=['eraser_friendly_name'=>'Blank Desk Activity','callback'=>'bd_activity_erase'];
+    return $erasers;
+});
+function bd_activity_erase(string $email,array $item=[]): array {
+    $u=get_user_by('email',$email);
+    if(!$u) return ['items_removed'=>false,'messages'=>[],'done'=>true];
+    global $wpdb;
+    $n=(int)$wpdb->query($wpdb->prepare('UPDATE '.bd_activity_table().' SET user_id=0, ip="" WHERE user_id=%d',(int)$u->ID));
+    return ['items_removed'=>$n>0,'messages'=>$n>0?['Activity rows anonymised.']:['No activity rows.'],'done'=>true];
+}

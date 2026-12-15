@@ -136,6 +136,7 @@ function bd_pres_get_full(string $edition='global',string $language=''): array {
 
 /** Save one edition + language. Returns the full record, or ['error'=>code]. */
 function bd_pres_save(string $edition,string $language,array $settings,int $actor=0): array {
+    if(!function_exists('bd_pres_can_edit')||!bd_pres_can_edit()) return ['error'=>'denied'];
     global $wpdb;
     $edition=sanitize_key($edition); $language=sanitize_key($language);
     $err=bd_pres_target_error($edition,$language);

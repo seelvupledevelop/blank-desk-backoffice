@@ -17,7 +17,7 @@ These are different facts and must never share a table or a function.
 | Login and reset rate limit per IP | `bd_rate_limited()` | present, basic |
 | MFA for any reader who enables it | `blank-desk-guard/includes/mfa.php` | present |
 | Login, failure, reset and logout log; login name hashed | `blank-desk-users/includes/login-log.php` | present |
-| Email ownership verification at signup | not built | **gap** |
+| Email ownership verification at signup | `account.php`, `bd_email_verification_send()` | present; existing readers stay verified |
 | Account lockout, CAPTCHA, breached-password check | not built | **gap** |
 | Session list and "log out other devices" | not built | **gap** |
 
@@ -32,8 +32,8 @@ These are different facts and must never share a table or a function.
 | Stripe checkout and billing portal | `includes/billing.php` | present, test and live config |
 | Stripe webhook signature, replay guard, stale-event guard | `includes/billing.php`, `BlankDesk.php` | present |
 | Daily Stripe reconcile and manual backfill | `includes/billing.php` | present |
-| Multiple levels at once, level groups, trials, proration, coupons, gifts, offline/manual payments | not built | **gaps** |
-| Manual grant or revoke from the Readers screen | not built | **gap** |
+| Multiple levels at once, level groups, trials, proration, coupons, gifts, offline payment records | not built | **gaps** |
+| Manual grant, extend and revoke from the Readers screen | `includes/admin.php`, `bd_manual_entitlement_change()` | present; reason required, one audit row |
 | Receipt/order history and revenue report | not built | **gap** |
 | PayPal or a second gateway | not built | **gap** |
 
@@ -47,6 +47,7 @@ These are different facts and must never share a table or a function.
 | No public REST story content route | registered post type has `show_in_rest=false`; editor route is permission-gated | present |
 | Cache policy: story pages are not shared-cacheable | `bd_story_cache_policy()`, `template_redirect` | present |
 | SEO paywall markup and article schema | `blank-desk-seo` | present |
+| Unverified new reader stays on the teaser even with a paid plan | `bd_story_body()`, `[bd_wall]` | present |
 | Per-story teaser length, category/tag rules, metering, drip | not built | **gaps** |
 | Entitlement in search results | editor search is permission-gated; no public content search | present by absence |
 
@@ -56,7 +57,7 @@ These are different facts and must never share a table or a function.
 |---|---|---|
 | Double opt-in with hashed token | `includes/newsletter.php` | present |
 | Token required for public unsubscribe | `bd_newsletter_unsubscribe()` | present |
-| Unsubscribe suppression list | `bd_newsletter_suppression` | present |
+| Unsubscribe suppression | `bd_newsletter.status` (legacy `bd_newsletter_suppression` read-only fallback) | present |
 | Consent ledger for terms and newsletter | `bd_consent` | present |
 | Campaign batches, test send, List-Unsubscribe and bounce HMAC | `includes/campaign.php` | present |
 | Email change with double confirmation | not built | **gap** |
@@ -70,7 +71,7 @@ These are different facts and must never share a table or a function.
 | Verified request before erase | one-time one-hour token, hashed at rest | present |
 | Retention policy for audit, jobs, pending newsletter, privacy requests | `includes/retention.php` | present |
 | Inactive free-reader anonymisation | `includes/retention.php` | present, off by default |
-| Self-service export or delete from the account page | not built | **gap** |
+| Self-service export and erasure from `/account/privacy/` | `account.php`, `bd_privacy_request_mail()` | present; one-time token and owner check |
 | Legal review and records of processing | operator task | **open** |
 
 ## 2. Paid Memberships Pro benchmark
@@ -176,8 +177,9 @@ Current flow:
 6. After a successful send, `bd_jobs.payload` is replaced with `{to, redacted:true}`. The raw link is not kept.
 7. WordPress marks the key used when the new password is saved.
 
-Keep this flow. Add: invalidate all sessions after reset, add a password-strength/breached-password check, and
-send a "your password changed" notice. Do not add a second reset token in a custom table.
+Keep this flow. Email verification does not block or replace it; a reset still works for an unverified account.
+Add: invalidate all sessions after reset, add a password-strength/breached-password check, and send a
+"your password changed" notice. Do not add a second reset token in a custom table.
 
 ## 5. Security fixes in this pass
 
@@ -189,6 +191,10 @@ send a "your password changed" notice. Do not add a second reset token in a cust
 | Story pages declare `DONOTCACHEPAGE` and send no-cache headers | `blank-desk-readers.php` | `live-membership.php`: `cache-policy-no-store` |
 | Public story REST is proved closed; editor route is refused anonymously | core registration and automation route | `live-membership.php`: `rest-stories-anonymous-refused`, `rest-core-story-route-absent` |
 | Blank display name no longer defaults to the email address | `includes/account.php` | `live-readers.php`: `register-display-name-not-email` |
+| New signup gets a hashed, expiring verification token; unverified accounts stay on the teaser and out of public author/user surfaces | `includes/account.php`, `blank-desk-readers.php` | `live-readers.php`: signup verification checks; `live-membership.php`: `unverified-reader-sees-wall`, `unverified-not-in-public-users` |
+| Self-service privacy link is owner-scoped and the token is one-time; after a successful send the job payload is redacted | `includes/account.php`, `blank-desk-readers.php`, `blank-desk-automation/includes/cron.php` | `live-readers.php`: privacy page, cross-reader, redaction checks |
+| Every settings write has a capability check before its write | settings handlers in the owning plugins | `live-settings-capability.php`: 38 checks |
+| Global and desk front pages have distinct labels | core and editorial admin menus | `live-settings-capability.php`: label checks |
 
 These are hardening changes, not a claim of full compliance.
 
@@ -228,8 +234,8 @@ There is no single settings plugin, and there should not be one. Each plugin own
 |---|---|---|---|---|
 | Blank Desk | core | schema/health read | `manage_options` | read-only dashboard |
 | Directory | core | `bd_editions` | `edit_posts` read | registry view |
-| Front page (global) | core | `bd_front_page` | `manage_options` | global list; separate from desk plans |
-| Front page (desk) | editorial | front plan, `bd_placements` | `edit_posts` + desk scope | per-edition/language plan |
+| Global front page | core | `bd_front_page` | `manage_options` | global list; separate from desk plans |
+| Desk front page | editorial | front plan, `bd_placements` | `edit_posts` + desk scope | per-edition/language plan |
 | Editions | editorial | `bd_editions`, `bd_sections` | `manage_options` | duplicate segment and language checks |
 | Queue, Issues, Bulk preview | editorial | posts, issues, bulk plan | `edit_posts` + desk scope | workflow, not global settings |
 | Migrate | editorial | `bd_import_last_report` | `edit_posts` | migration input |
@@ -252,12 +258,13 @@ There is no single settings plugin, and there should not be one. Each plugin own
 | SEO | seo | per-story meta | editor with story scope | no global screen |
 | Legacy compatibility | compat | `bd_compat_runs` | `edit_posts` | migration |
 
-Open settings issues:
+Settings status:
 
-1. Two screens are called "Front page": core global list and editorial desk plan. Clarify the labels; do not
-   merge the data without a decision.
-2. The Readers screen has no price/level editor. Prices are config. Add a read-only price map first.
-3. Every settings write must check both nonce and capability. The menu capability is not enough on its own.
+1. The two front-page screens are labelled "Global front page" and "Desk front page". Their data stays
+   separate. Done.
+2. The Readers screen has no price/level editor. Prices are config. This is not built.
+3. Every settings write checks both nonce and capability; the live capability test refuses a subscriber.
+   Done.
 4. Do not add a global settings plugin. It would create a second owner.
 
 ## 8. What to add next
@@ -265,18 +272,20 @@ Open settings issues:
 ### P0 — finish before charging anyone
 
 - Live Stripe mode run with real test clocks and a real webhook; prove failed payment, cancellation and
-  recovery.
-- Manual grant/revoke on the Readers screen, through `bd_apply_entitlement()` and one audit row.
-- Email verification at signup, with a one-time token and no login before verification.
-- Self-service privacy request page that issues the one-hour token and sends it by mail.
-- Settings capability audit and a test that every settings handler refuses a subscriber.
+  recovery. This is the only remaining P0 item.
+
+Implemented P0 items:
+- Manual grant, extend and revoke, through `bd_apply_entitlement()` with a required reason and one audit row.
+- Email verification at signup with a one-time hashed token; unverified readers stay on the teaser.
+- Self-service privacy export and erasure at `/account/privacy/`, with a one-hour token and owner check.
+- Settings capability audit: every settings handler refuses a subscriber, with live child-process checks.
+- Distinct labels: "Global front page" and "Desk front page".
 
 ### P1 — useful for a paid newsroom
 
 - Receipt/order record and a small revenue report.
 - Per-story teaser length and category/tag wall rules.
 - Password change notice, session invalidation and breached-password check.
-- Account delete/export from the dashboard, with email confirmation.
 - Newsletter preference centre: edition, language, pause, delete.
 - Login abuse controls: combine IP and hashed account, add CAPTCHA or Cloudflare Turnstile.
 
@@ -303,7 +312,6 @@ Open settings issues:
 4. Will paid readers be allowed to stay anonymous to the newsroom? Stripe still needs a billing identity; state
    the minimum publicly.
 5. Is the legal basis for the login IP log documented? If not, shorten retention or hash the IP.
-6. Should "Front page" be split into "Global front page" and "Desk front page" labels?
 
 ## Sources
 

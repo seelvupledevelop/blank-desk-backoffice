@@ -18,28 +18,116 @@ function bd_admin_readers(): void {
     $args=['role'=>'subscriber','number'=>100,'orderby'=>'registered','order'=>'DESC'];
     if($search!=='') $args['search']='*'.$search.'*';
     $users=get_users($args);
-    $counts=['paid'=>0,'free'=>0,'expired'=>0];
-    echo '<div class="wrap"><h1>Readers</h1>';
-    echo '<p>Base totals: ';
-    foreach($users as $u){ $a=bd_reader_access((int)$u->ID); $counts[$a['access']]=($counts[$a['access']]??0)+1; }
-    echo esc_html('paid '.$counts['paid'].' · free '.$counts['free'].' · expired '.$counts['expired']).'</p>';
-    echo '<form method="get"><input type="hidden" name="page" value="bd-readers"><input type="search" name="s" value="'.esc_attr($search).'" placeholder="Email or name"><button class="button">Search</button></form>';
-    echo '<table class="widefat striped"><thead><tr><th>Reader</th><th>Email</th><th>Access</th><th>Plan</th><th>Newsletter</th><th>Last login</th></tr></thead><tbody>';
-    foreach($users as $u){
-        $a=bd_reader_access((int)$u->ID); $row=bd_newsletter_row($u->user_email);
-        echo '<tr><td>'.esc_html($u->display_name).'</td><td>'.esc_html($u->user_email).'</td><td><span data-bd-access="'.esc_attr($a['access']).'">'.esc_html($a['access']).'</span></td><td>'.esc_html((string)$a['plan']).'</td><td>'.esc_html($row['status']??'none').'</td><td>'.esc_html((string)get_user_meta($u->ID,'bd_last_login',true)).'</td></tr>';
+    $emails=[]; foreach($users as $u) $emails[]=(string)$u->user_email;
+    $newsletter=function_exists('bd_newsletter_rows_for_emails')?bd_newsletter_rows_for_emails($emails):[];
+    $counts=function_exists('bd_ui_reader_role_counts')?bd_ui_reader_role_counts():['paid'=>0,'free'=>0,'expired'=>0];
+    bd_ui_page_open();
+    bd_ui_header('Readers','Reader accounts, access, plan, newsletter state and provider status.');
+    if(isset($_GET['bd_msg'])){
+        $m=sanitize_key((string)$_GET['bd_msg']); $why=isset($_GET['bd_reason'])?sanitize_key((string)$_GET['bd_reason']):'';
+        bd_ui_notice($m==='manual_saved'?'Reader access saved.':('Reader access refused'.($why!==''?': '.$why:'.')),$m==='manual_saved'?'ok':'bad');
     }
-    echo '</tbody></table><p class="description">Paid is set by the billing adapter when a subscription is active. Free readers see the teaser. Retention runs daily; see the Retention screen.</p>';
-    bd_admin_config_states();
-    bd_admin_readers_stripe();
-    bd_admin_readers_mail();
-    echo '</div>';
+    echo '<div class="bd-ui-stat-grid"><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Paid</span><span class="bd-ui-stat-value">'.(int)$counts['paid'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Free</span><span class="bd-ui-stat-value">'.(int)$counts['free'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Expired</span><span class="bd-ui-stat-value">'.(int)$counts['expired'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Listed readers</span><span class="bd-ui-stat-value">'.count($users).'</span></div></div>';
+    echo '<div class="bd-ui-toolbar"><form method="get"><input type="hidden" name="page" value="bd-readers"><label class="screen-reader-text" for="bd-readers-search">Email or name</label><input id="bd-readers-search" type="search" name="s" value="'.esc_attr($search).'" placeholder="Email or name"><button class="button">Search</button></form><span class="description">'.esc_html('Global selector: '.bd_ui_pref_edition().' / '.bd_ui_pref_language()).'</span></div>';
+    echo '<h2>Base totals</h2><p>'.esc_html('paid '.$counts['paid'].' · free '.$counts['free'].' · expired '.$counts['expired']).'</p>';
+    if($users===[]){ echo bd_ui_empty('No readers match this view.'); }
+    else {
+        bd_ui_table_open();
+        echo '<thead><tr><th>Reader</th><th>Email</th><th>Access</th><th>Plan</th><th>Until</th><th>Newsletter</th><th>Last login</th></tr></thead><tbody>';
+        foreach($users as $u){
+            $a=bd_reader_access((int)$u->ID); $row=$newsletter[strtolower((string)$u->user_email)]??null;
+            echo '<tr><td>'.esc_html($u->display_name).'</td><td>'.esc_html($u->user_email).'</td><td><span data-bd-access="'.esc_attr($a['access']).'">'.bd_ui_badge((string)$a['access'],$a['access']==='paid'?'ok':($a['access']==='expired'?'bad':'')) .'</span></td><td>'.esc_html((string)$a['plan']).'</td><td>'.esc_html((string)get_user_meta($u->ID,'bd_access_until',true)).'</td><td>'.bd_ui_badge((string)($row['status']??'none')) .'</td><td>'.esc_html((string)get_user_meta($u->ID,'bd_last_login',true)).'</td></tr>';
+        }
+        echo '</tbody>';
+        bd_ui_table_close();
+    }
+    echo '<p class="description">Paid is set by the billing adapter when a subscription is active. Free readers see the teaser. Retention runs daily; see the Retention screen.</p>';
+    echo '<div class="bd-ui-form-section"><h2>Metered paywall</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_metered_save">';
+    wp_nonce_field('bd_metered_save');
+    echo '<p><label>Free stories per reader per month (6-10): <input type="number" min="6" max="10" name="bd_metered_allowance" value="'.esc_attr((string)bd_metered_allowance()).'"></label></p>';
+    echo '<p><button class="button button-primary">Save allowance</button></p></form></div>';
+    echo '<div class="bd-ui-form-section">'; bd_admin_readers_manual(); echo '</div>';
+    echo '<div class="bd-ui-form-section">'; bd_admin_config_states(); echo '</div>';
+    echo '<div class="bd-ui-form-section">'; bd_admin_readers_stripe(); echo '</div>';
+    echo '<div class="bd-ui-form-section">'; bd_admin_readers_mail(); echo '</div>';
+    bd_ui_page_close();
+}
+
+/** Manual grant, extend and revoke. The only writer is bd_apply_entitlement(). */
+function bd_manual_entitlement_change(int $uid,string $action,string $plan,int $days,string $reason): array {
+    if(!current_user_can('manage_options')) return ['error'=>'denied'];
+    $action=sanitize_key($action); $reason=trim(sanitize_text_field($reason));
+    if($reason==='') return ['error'=>'reason_required'];
+    if(mb_strlen($reason)>120) return ['error'=>'reason_too_long'];
+    $u=get_userdata($uid); if(!$u||!in_array('subscriber',$u->roles,true)) return ['error'=>'no_reader'];
+    $plans=['digital','premium','annual'];
+    if($action==='revoke'){
+        bd_apply_entitlement($uid,'free','none','', 'manual_revoke:'.$reason);
+        delete_user_meta($uid,'bd_access_until');
+        delete_user_meta($uid,'bd_manual_access');
+        return ['ok'=>true,'access'=>'free','plan'=>'free','until'=>''];
+    }
+    if(!in_array($action,['grant','extend'],true)) return ['error'=>'bad_action'];
+    if($days<1||$days>3650) return ['error'=>'bad_days'];
+    if($action==='grant'){
+        if(!in_array($plan,$plans,true)) return ['error'=>'bad_plan'];
+    } else {
+        $plan=(string)get_user_meta($uid,'bd_plan',true);
+        if(!in_array($plan,$plans,true)) return ['error'=>'no_plan'];
+    }
+    $now=current_time('timestamp');
+    $base=$now;
+    if($action==='extend'){
+        $current=(string)get_user_meta($uid,'bd_access_until',true);
+        $ts=$current!==''?strtotime($current):false;
+        if($ts!==false&&$ts>$base) $base=$ts;
+    }
+    $until=gmdate('Y-m-d H:i:s',$base+$days*86400);
+    bd_apply_entitlement($uid,$plan,'active','', ($action==='grant'?'manual_grant:':'manual_extend:').$reason);
+    update_user_meta($uid,'bd_access_until',$until);
+    return ['ok'=>true,'access'=>'paid','plan'=>$plan,'until'=>$until];
+}
+/** Move a manual grant to expired after its end date. Stripe-managed readers are left alone. */
+function bd_manual_entitlements_expire(): int {
+    $now=gmdate('Y-m-d H:i:s'); $n=0;
+    $users=get_users(['role'=>'subscriber','number'=>500,'meta_query'=>[
+        ['key'=>'bd_access_until','value'=>$now,'compare'=>'<','type'=>'DATETIME'],
+        ['key'=>'bd_subscription_status','value'=>'active'],
+        ['key'=>'bd_manual_access','value'=>'1'],
+    ]]);
+    foreach($users as $u){
+        bd_apply_entitlement((int)$u->ID,(string)get_user_meta($u->ID,'bd_plan',true),'expired','', 'manual_expired');
+        delete_user_meta($u->ID,'bd_manual_access');
+        $n++;
+    }
+    return $n;
+}
+
+function bd_admin_readers_manual(): void {
+    $uid=isset($_GET['uid'])?absint($_GET['uid']):0;
+    $u=$uid>0?get_userdata($uid):null;
+    $plan=$u?(string)get_user_meta($uid,'bd_plan',true):'digital';
+    echo '<h2>Manual reader access</h2><p class="description">Grant, extend or revoke one reader. The reason is required. Every change calls the one entitlement writer and leaves one audit row.</p>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_reader_entitlement">';
+    wp_nonce_field('bd_reader_entitlement');
+    echo '<table class="form-table"><tr><th>Reader user ID</th><td><input type="number" min="1" name="user_id" required value="'.($uid>0?(int)$uid:'').'"></td></tr>';
+    echo '<tr><th>Action</th><td><select name="operation"><option value="grant">Grant</option><option value="extend">Extend current plan</option><option value="revoke">Revoke</option></select></td></tr>';
+    echo '<tr><th>Plan (grant only)</th><td><select name="plan">';
+    foreach(['digital','premium','annual'] as $p) echo '<option value="'.esc_attr($p).'"'.selected($plan,$p,false).'>'.esc_html(ucfirst($p)).'</option>';
+    echo '</select></td></tr>';
+    echo '<tr><th>Days (grant/extend)</th><td><input type="number" min="1" max="3650" name="days" value="30"></td></tr>';
+    echo '<tr><th>Reason</th><td><input type="text" name="reason" maxlength="120" required placeholder="For example: annual invoice paid"></td></tr></table>';
+    echo '<p><button class="button button-primary">Save reader access</button></p></form>';
+    if($u){
+        $a=bd_reader_access($uid);
+        echo '<p class="description">Current: '.esc_html($a['access'].' · '.$a['plan'].' · until '.(string)get_user_meta($uid,'bd_access_until',true)).'</p>';
+    }
 }
 
 /** Failed reader mail, so a broken mail setting is visible without the database. */
 function bd_admin_readers_mail(): void {
     global $wpdb;
-    $kinds="('password_reset','newsletter_confirm','newsletter')";
+    $kinds="('password_reset','newsletter_confirm','newsletter','email_verify','privacy_request')";
     $total=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs WHERE status='failed' AND kind IN $kinds");
     // The reason a send failed is bd_jobs.last_error. The payload holds the mail body, not the error.
     $rows=$wpdb->get_results("SELECT id,kind,target,created_at,last_error,payload FROM {$wpdb->prefix}bd_jobs WHERE status='failed' AND kind IN $kinds ORDER BY id DESC LIMIT 20",ARRAY_A)?:[];
@@ -63,7 +151,7 @@ function bd_stripe_reader_state(int $uid): array {
         'status'=>(string)get_user_meta($uid,'bd_subscription_status',true),
         'customer'=>(string)get_user_meta($uid,'bd_customer',true),
         'last_event'=>is_array($last)?$last:[],
-        'linked'=>in_array($uid,bd_stripe_customers(),true),
+        'linked'=>bd_stripe_customer_linked($uid),
     ];
 }
 
@@ -178,8 +266,17 @@ function bd_admin_config_states(): void {
     echo '</td></tr></tbody></table><p class="description">Credentials live in wp-config.php or the environment, never in this screen and never in the repository. See the runbook.</p>';
 }
 
+add_action('admin_post_bd_reader_entitlement',function(){
+    check_admin_referer('bd_reader_entitlement');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
+    $r=bd_manual_entitlement_change((int)($_POST['user_id']??0),(string)($_POST['operation']??''),(string)($_POST['plan']??'digital'),(int)($_POST['days']??0),(string)($_POST['reason']??''));
+    $q=['page'=>'bd-readers','uid'=>(int)($_POST['user_id']??0),'bd_msg'=>isset($r['error'])?'manual_error':'manual_saved'];
+    if(isset($r['error'])) $q['bd_reason']=$r['error'];
+    wp_safe_redirect(add_query_arg($q,admin_url('admin.php'))); exit;
+});
 add_action('admin_post_bd_mail_test',function(){
     check_admin_referer('bd_mail_test');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
     $r=bd_mail_test_send();
     $msg=!empty($r['ok'])?'sent':'refused';
     wp_safe_redirect(add_query_arg(['page'=>'bd-readers','bd_msg'=>$msg],admin_url('admin.php'))); exit;
@@ -188,6 +285,7 @@ add_action('admin_post_bd_mail_test',function(){
 add_action('admin_post_bd_newsletter_queue',function(){
     check_admin_referer('bd_newsletter_queue');
     if(!current_user_can('manage_options')) wp_die('Denied',403);
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
     $stories=array_filter(array_map('intval',(array)($_POST['stories']??[])));
     $id=bd_campaign_queue(sanitize_key((string)($_POST['edition']??'')),sanitize_key((string)($_POST['language']??'')),$stories);
     bd_audit(0,'campaign:'.$id,'queue','ok');
@@ -195,6 +293,7 @@ add_action('admin_post_bd_newsletter_queue',function(){
 });
 add_action('admin_post_bd_newsletter_test',function(){
     check_admin_referer('bd_newsletter_test');
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
     if(!current_user_can('manage_options')) wp_die('Denied',403);
     $r=bd_newsletter_test_send(['to'=>(string)($_POST['to']??''),'edition'=>sanitize_key((string)($_POST['edition']??'')), 'language'=>sanitize_key((string)($_POST['language']??'')), 'stories'=>array_filter(array_map('intval',(array)($_POST['stories']??[])))]);
     wp_safe_redirect(admin_url('admin.php?page=bd-readers-newsletter&bd='.($r['ok']?'test_sent':'test_failed'))); exit;

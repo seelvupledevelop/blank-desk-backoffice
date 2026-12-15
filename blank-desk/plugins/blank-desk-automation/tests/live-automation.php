@@ -18,7 +18,7 @@ $stamp=(string)time();
 $cmds=bd_ai_commands();
 $schema=json_decode((string)@file_get_contents(dirname(__DIR__).'/schemas/commands.json'),true)?:[];
 $schemaCmds=array_map('strval',(array)($schema['commands']??[]));
-aucheck('automation-command-count', count($cmds)===12, (string)count($cmds));
+aucheck('automation-command-count', count($cmds)===14, (string)count($cmds));
 aucheck('automation-schema-covers-map', $schemaCmds!==[] && array_diff($schemaCmds,array_keys($cmds))===[], implode(',',array_diff($schemaCmds,array_keys($cmds))));
 
 // --- shared permission gate: admin, desk chief, service, subscriber ---
@@ -76,6 +76,16 @@ $ytId=(int)($yt['job_id']??0);
 aucheck('automation-queue-youtube', is_array($yt)&&$ytId>0&&($yt['privacy']??'')==='private'&&array_key_exists('approval',$yt) && $yt['approval']===null);
 $pw=bd_automation_run_ai_command('propose-paywall',$adminId,['id'=>$pub,'paywall_status'=>'paid']);
 aucheck('automation-propose-paywall', is_array($pw)&&($pw['paywall_status']??'')==='paid'&&get_post_meta($pub,'bd_paywall_status',true)==='paid');
+
+// --- newsletter Hermes commands: draft and Morning mail through the shared gate ---
+$nlDraft=bd_automation_run_ai_command('draft-newsletter',$adminId,['list_key'=>'rome-en','subject'=>'Automation draft '.$stamp,'body'=>'<p>Draft from automation</p>']);
+aucheck('automation-draft-newsletter',is_array($nlDraft)&&($nlDraft['ok']??false)===true&&($nlDraft['status']??'')==='draft',is_wp_error($nlDraft)?$nlDraft->get_error_code():json_encode($nlDraft));
+$nlDid=(int)($nlDraft['id']??0);
+delete_option('bd_nl_morning_enabled');
+$nlMorn=bd_automation_run_ai_command('queue-morning-mail',$adminId,['list_key'=>'rome-it']);
+$nmRes=$nlMorn['results']['rome-it']??[];
+aucheck('automation-morning-mail-off-respected',is_array($nlMorn)&&($nlMorn['ok']??false)===true&&($nmRes['queued']??true)===false,json_encode($nmRes));
+if($nlDid>0) $wpdb->delete($wpdb->prefix.'bd_nl_campaign',['id'=>$nlDid]);
 
 // --- the admin screen is registered and renders the same command list ---
 wp_set_current_user($adminId);

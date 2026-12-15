@@ -62,6 +62,8 @@ function bd_cron_run_job(array $job): array {
             }
         case 'newsletter_confirm':
         case 'password_reset':
+        case 'email_verify':
+        case 'privacy_request':
             // Confirmation and reset links: send through the mail transport adapter.
             $mail=['to'=>(string)($payload['to']??$job['target']),'subject'=>(string)($payload['subject']??''),'text'=>(string)($payload['text']??''),'html'=>(string)($payload['html']??''),'headers'=>(array)($payload['headers']??[])];
             if(function_exists('bd_mail_transport_send')){
@@ -114,6 +116,7 @@ function bd_cron_run(int $limit=50): array {
     $running=false;
     if(function_exists('bd_retention_run')&&bd_cron_retention_due()){ bd_retention_run(); $out['retention']=true; }
     if(function_exists('bd_newspaper_nightly_run')){ $nr=bd_newspaper_nightly_run(); if($nr['ran']) $out['newspaper_nightly']=true; }
+    if(function_exists('bd_publish_scheduled')){ $ps=bd_publish_scheduled(); $out['scheduled_published']=(int)($ps['published']??0); if(!empty($ps['failed'])) $out['scheduled_failed']=$ps['failed']; }
     if(function_exists('bd_stripe_reconcile')&&bd_stripe_reconcile_due()){ $r=bd_stripe_reconcile(); $out['stripe_reconcile']=(string)($r['status']??''); }
     $jobs=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_jobs WHERE status='queued' ORDER BY id ASC LIMIT %d",$limit),ARRAY_A)?:[];
     foreach($jobs as $job){
@@ -124,29 +127,70 @@ function bd_cron_run(int $limit=50): array {
         if(isset($r['payload'])) $fields['payload']=$r['payload'];
         // Reset and confirm links are bearer secrets. After a successful send, keep only
         // the non-secret routing fields in the job row.
-        if($r['status']==='sent' && in_array((string)$job['kind'],['password_reset','newsletter_confirm'],true)){
+        if($r['status']==='sent' && in_array((string)$job['kind'],['password_reset','newsletter_confirm','email_verify','privacy_request'],true)){
             $fields['payload']=wp_json_encode(['to'=>(string)($payload['to']??$job['target']),'redacted'=>true]);
         }
         $wpdb->update("{$wpdb->prefix}bd_jobs",$fields,['id'=>(int)$job['id']]);
         $out['processed']++; if($r['status']==='failed') $out['failed']++; elseif($r['status']==='refused') $out['refused']++;
     }
-    update_option('bd_cron_last_run',['at'=>current_time('mysql'),'processed'=>$out['processed'],'failed'=>$out['failed'],'retention'=>$out['retention']],false);
+    if(function_exists('bd_events_deliver')){ $out['events']=bd_events_deliver(20); }
+    update_option('bd_cron_last_run',['at'=>current_time('mysql'),'processed'=>$out['processed'],'failed'=>$out['failed'],'retention'=>$out['retention'],'events'=>($out['events']['delivered']??0)],false);
     if(function_exists('bd_audit')) bd_audit(0,'cron','run',$out['failed']>0?'with_failures':'ok');
+    do_action('bd_cron_tick');
+    if(function_exists('bd_job_health_invalidate')) bd_job_health_invalidate();
+    if(function_exists('bd_health_totals_invalidate')) bd_health_totals_invalidate();
+    return $out;
+}
+
+/** Clear the cached job health rows. */
+function bd_job_health_invalidate(): void {
+    delete_transient('bd_job_health_cache');
+}
+
+/** Clear the cached health totals. */
+function bd_health_totals_invalidate(): void {
+    delete_transient('bd_health_totals_cache');
+}
+
+/**
+ * Cached total row counts for /health and the Health screen (60 seconds).
+ */
+function bd_health_totals(bool $fresh=false): array {
+    global $wpdb;
+    $key='bd_health_totals_cache';
+    if(!$fresh){
+        $cached=get_transient($key);
+        if(is_array($cached)&&array_key_exists('audit_rows',$cached)&&array_key_exists('jobs',$cached)) return ['audit_rows'=>(int)$cached['audit_rows'],'jobs'=>(int)$cached['jobs'],'cached_at'=>(int)($cached['cached_at']??0)];
+    }
+    $out=['audit_rows'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit"),'jobs'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs"),'cached_at'=>time()];
+    set_transient($key,$out,defined('MINUTE_IN_SECONDS')?MINUTE_IN_SECONDS:60);
     return $out;
 }
 
 /**
  * One row per job kind: queued, oldest queued age in minutes, failed,
  * last failure, last finished time. Used by the health page and REST.
+ * The result is cached for 60 seconds; pass $fresh=true for a fresh read.
  */
-function bd_job_health(): array {
+function bd_job_health(bool $fresh=false): array {
     global $wpdb;
+    $key='bd_job_health_cache';
+    if(!$fresh){
+        $cached=get_transient($key);
+        if(is_array($cached)) return $cached;
+    }
     $rows=$wpdb->get_results(
         "SELECT kind, status, COUNT(*) n, MIN(created_at) oldest, MAX(finished_at) last_done
          FROM {$wpdb->prefix}bd_jobs GROUP BY kind, status",ARRAY_A)?:[];
     $errors=$wpdb->get_results(
-        "SELECT kind, last_error FROM {$wpdb->prefix}bd_jobs
-         WHERE status IN ('failed','refused') AND last_error <> '' ORDER BY id DESC",ARRAY_A)?:[];
+        "SELECT j.kind, j.last_error
+         FROM {$wpdb->prefix}bd_jobs j
+         INNER JOIN (
+             SELECT kind, MAX(id) AS max_id
+             FROM {$wpdb->prefix}bd_jobs
+             WHERE status IN ('failed','refused') AND last_error <> ''
+             GROUP BY kind
+         ) latest ON latest.kind = j.kind AND latest.max_id = j.id",ARRAY_A)?:[];
     $out=[];
     foreach($rows as $r){
         $k=(string)$r['kind'];
@@ -172,7 +216,9 @@ function bd_job_health(): array {
         else $out[$k]['state']='ok';
     }
     ksort($out);
-    return array_values($out);
+    $out=array_values($out);
+    set_transient($key,$out,defined('MINUTE_IN_SECONDS')?MINUTE_IN_SECONDS:60);
+    return $out;
 }
 
 function bd_cron_mode(): string {

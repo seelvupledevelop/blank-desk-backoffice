@@ -1,0 +1,54 @@
+Query Monitor + DB performance evidence — QM-PERF — 2026-12-15
+================================================================
+
+Environment: staging stack (WordPress 7.2, PHP 8.3, MariaDB 11, port 8181) and plain stack (8199).
+Query Monitor: 4.2.0, active on both dev/staging stacks; absent from suite.json, plugins/ and dist/.
+
+Query Monitor visibility
+- Admin homepage HTTP 200: body 230,195 bytes, QM markup present (query-monitor / id="qm").
+- Anonymous homepage HTTP 200: body 32,421 bytes, no QM markup.
+- REST GET /wp-json/blank-desk/v1/stories?limit=5 with admin auth+logged_in cookies and X-WP-Nonce:
+  HTTP 200, 8 X-QM-* response headers.
+- tests/live-perf-db.php: 25 passed, 0 failed on staging and on plain.
+
+Query counts measured with SAVEQUERIES around the call, wp_cache_flush + local memo reset before each sample.
+
+BEFORE (staging, same 72 stories / 1535 jobs)
+- Desk search default limit=20: 48 queries, 81.0 ms, db 21.6 ms (20 items)
+- Desk search edition=rome language=it limit=10: 45 queries, 86.6 ms, db 19.0 ms (10 items)
+- Desk search keywords=a limit=10: 45 queries, 70.3 ms, db 16.7 ms (10 items)
+- Front pair: 18 queries
+- Front-page HTML current 2 slots (stale story ids): 8 queries, 1.4 ms
+- Bulk preview 20 ids approve: 64 queries, 18.0 ms, db 11.9 ms
+- Bulk preview 50 ids approve: 154 queries, 36.0 ms, db 21.2 ms
+- Cron bd_jobs claim (status='queued' ORDER BY id LIMIT 50): scan + filesort
+
+AFTER (staging, after QM-PERF code changes; /tmp/perf-after-staging.txt)
+- Desk search default limit=20: 10 queries, 41.6 ms, db 3.0 ms (20 items)
+- Desk search edition=rome language=it limit=10: 9 queries, 20.3 ms, db 3.8 ms (10 items)
+- Desk search keywords=a limit=10: 9 queries, 28.0 ms, db 3.0 ms (10 items)
+- Front pair: 3 queries, 0.9 ms, db 0.5 ms, pair=["rome","it"]
+- Front-page HTML current 2 slots (stale story ids): 12 queries, 2.3 ms (slots fall back empty)
+- Front-page HTML 2 real stories: 8 queries, 1.9 ms, db 1.1 ms, html 457 bytes
+- Front-page HTML 10 real stories: 8 queries, 3.0 ms, db 1.3 ms, html 2305 bytes (constant)
+- Bulk preview 20 ids approve: 8 queries, 7.4 ms, db 2.6 ms
+- Bulk preview 50 ids approve: 7 queries, 9.8 ms, db 2.8 ms
+- Cron bd_jobs claim EXPLAIN: key=status_id, extra=Using where
+- Cron bd_sched_items claim EXPLAIN (synthetic filter): key=PRIMARY, extra=Using where
+
+Indexes (information_schema): bd_jobs.status_id (status,id) present; bd_sched_items.status_id (status,id) present.
+Options: bd_jobs_table_v4=1, bd_sched_schema=2.
+
+Focused suites run after the changes (staging):
+- tests/live-perf-db.php: 25 passed, 0 failed
+- tests/live-perf.php: 13 passed, 0 failed
+- tests/live-frontpage.php: 7 passed, 0 failed
+- blank-desk-core/tests/live-acceptance.php: 78 passed, 0 failed
+- blank-desk-editorial/tests/live-admin.php: 95 passed, 0 failed
+- blank-desk-automation/tests/live-cron.php: 51 passed, 0 failed
+
+Release zips rebuilt: 24 blank-desk zips, checksums OK, no query-monitor zip or suite entry.
+Full gates on the final tree: plain CHECK OK — 48 suites, 1417 passed, 0 failed, 24 zips/24 OK, query-monitor dev-only check PASS
+(reports/check-all-plain-qm-2026-12-15.txt); staging --install CHECK OK — 48 suites, 1417 passed, 0 failed, INSTALL_OK,
+SELFCHECK|pass=52 fail=0 (reports/check-all-staging-qm-2026-12-15.txt).
+No commit, push, deploy or production change.

@@ -14,7 +14,10 @@ defined('ABSPATH')||exit;
 require_once __DIR__.'/includes/core-fallback.php';
 // Editorial and distribution services are used only when their plugins are active.
 require_once __DIR__.'/includes/cron.php';
+require_once __DIR__.'/includes/h2-command-slice.php';
+require_once __DIR__.'/includes/h2-handlers.php';
 require_once __DIR__.'/includes/cowboy.php';
+require_once __DIR__.'/includes/events.php';
 use EclecticEdition\BlankDesk\{Search,Blocks,Workflow};
 
 // --- Idempotency store (persisted, survives request). Key+digest => story id. ---
@@ -38,13 +41,20 @@ function bd_bd_tables(): void {
  PRIMARY KEY (id),
  UNIQUE KEY k (k)
 ) $c;");
+    if(function_exists('bd_events_install')) bd_events_install();
 }
 add_action('plugins_loaded','bd_bd_tables',5);
 
 // --- Permission callbacks ---
 function bd_rest_actor(): int { return get_current_user_id(); }
 function bd_rest_can_read(): bool { $u=bd_rest_actor(); if($u<1) return false; return current_user_can('edit_posts') || bd_has_service($u) || !empty(bd_memberships_for($u)); }
-function bd_has_service(int $u): bool { global $wpdb; return (bool)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}bd_memberships WHERE user_id=%d AND role IN ('hermes','cowboy')",$u)); }
+function bd_has_service(int $u): bool {
+    if(function_exists('bd_memberships_for')){
+        foreach(bd_memberships_for($u) as $m) if(in_array((string)($m['role']??''),['hermes','cowboy'],true)) return true;
+        return false;
+    }
+    global $wpdb; return (bool)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}bd_memberships WHERE user_id=%d AND role IN ('hermes','cowboy')",$u));
+}
 function bd_rest_can_write(): bool { return bd_rest_can_read(); }
 function bd_rest_can_admin(): bool { return current_user_can('manage_options'); }
 /** Shared permission gate for every automation surface: REST, MCP/Cowboy, webhooks, admin UI. */
@@ -52,26 +62,194 @@ function bd_automation_authorize(int $uid,string $ability,array $ctx=[]): bool {
     if($uid<1) return false;
     $isService=function_exists('bd_has_service')&&bd_has_service($uid);
     if($isService){
-        if(function_exists('bd_guard_service_allowed')) return bd_guard_service_allowed($uid,$ability);
-        return true;
+        // Fail closed: no allowlist function means no service ability is allowed.
+        return function_exists('bd_guard_service_allowed') && bd_guard_service_allowed($uid,$ability);
     }
     if(user_can($uid,'manage_options')) return true;
     if(function_exists('bd_memberships_for')) return !empty(bd_memberships_for($uid));
     return user_can($uid,'edit_posts');
 }
+/**
+ * The one Hermes command registry. Each command declares: description, ability,
+ * kind (read, write, plan, destructive), handler (the service or REST callback),
+ * maps_to (typed route family) and schema (JSON Schema for the body).
+ * Plugins add commands through the bd_hermes_commands filter. The handler must be
+ * callable, so a request can never reach arbitrary PHP.
+ */
+function bd_hermes_command_registry(): array {
+    $map=[
+        'search-stories'=>[
+            'description'=>'Search stories the caller may read.',
+            'ability'=>'stories:read','kind'=>'read','maps_to'=>'search','handler'=>'bd_rest_search',
+            'schema'=>['type'=>'object','properties'=>[
+                'edition'=>['type'=>'string'],'language'=>['type'=>'string'],'primary_section'=>['type'=>'string'],
+                'status'=>['type'=>'string'],'story_group'=>['type'=>'string'],'keywords'=>['type'=>'string'],
+                'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>200],'cursor'=>['type'=>'integer','minimum'=>0],
+            ]],
+        ],
+        'create-draft'=>[
+            'description'=>'Create one draft story. Never publishes.',
+            'ability'=>'stories:create','kind'=>'write','maps_to'=>'create','handler'=>'bd_rest_create',
+            'schema'=>['type'=>'object','required'=>['edition','language','primary_section'],'properties'=>[
+                'edition'=>['type'=>'string'],'language'=>['type'=>'string'],'primary_section'=>['type'=>'string'],
+                'title'=>['type'=>'string'],'slug'=>['type'=>'string'],'lead'=>['type'=>'string'],
+                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],'local_desks'=>['type'=>'array'],
+                'translation_of'=>['type'=>'integer'],'idempotency_key'=>['type'=>'string'],
+            ]],
+        ],
+        'propose-revision'=>[
+            'description'=>'Propose a new revision of one story.',
+            'ability'=>'stories:revise','kind'=>'write','maps_to'=>'revise','handler'=>'bd_rest_revise',
+            'schema'=>['type'=>'object','required'=>['id'],'properties'=>[
+                'id'=>['type'=>'integer'],'expected_revision'=>['type'=>'integer'],
+                'title'=>['type'=>'string'],'slug'=>['type'=>'string'],'lead'=>['type'=>'string'],
+                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],
+                'edition'=>['type'=>'string'],'language'=>['type'=>'string'],
+                'primary_section'=>['type'=>'string'],'story_group'=>['type'=>'string'],
+            ]],
+        ],
+        'bulk-approve'=>[
+            'description'=>'Plan an approval for a list of stories. Writes a plan only.',
+            'ability'=>'stories:plan','kind'=>'plan','maps_to'=>'plan','handler'=>'bd_rest_plan',
+            'schema'=>['type'=>'object','required'=>['ids'],'properties'=>[
+                'ids'=>['type'=>'array'],
+            ]],
+        ],
+        'bulk-publish'=>[
+            'description'=>'Plan a publish for a list of stories. Writes a plan only.',
+            'ability'=>'stories:plan','kind'=>'plan','maps_to'=>'plan','handler'=>'bd_rest_plan',
+            'schema'=>['type'=>'object','required'=>['ids'],'properties'=>[
+                'ids'=>['type'=>'array'],
+            ]],
+        ],
+        'bulk-move-section'=>[
+            'description'=>'Move a list of stories to one section.',
+            'ability'=>'stories:plan','kind'=>'write','maps_to'=>'bulk-section','handler'=>'bd_rest_bulk_section',
+            'schema'=>['type'=>'object','required'=>['ids','section'],'properties'=>[
+                'ids'=>['type'=>'array'],'section'=>['type'=>'string'],
+            ]],
+        ],
+        'plan-front-page'=>[
+            'description'=>'Check which stories may go on the front page. Writes nothing.',
+            'ability'=>'front:plan','kind'=>'plan','maps_to'=>'front-page','handler'=>'bd_ai_plan_front_page',
+            'schema'=>['type'=>'object','required'=>['ids'],'properties'=>[
+                'ids'=>['type'=>'array'],
+            ]],
+        ],
+        'propose-placement'=>[
+            'description'=>'Propose an ad placement. It waits for operator approval.',
+            'ability'=>'ads:propose','kind'=>'write','maps_to'=>'ads','handler'=>'bd_rest_propose_placement',
+            'schema'=>['type'=>'object','properties'=>[
+                'slot'=>['type'=>'string'],'size'=>['type'=>'string'],'unit'=>['type'=>'string'],
+                'campaign'=>['type'=>'string'],'network'=>['type'=>'string','enum'=>['adsense','house']],
+                'edition'=>['type'=>'string'],'language'=>['type'=>'string'],
+                'weight'=>['type'=>'integer','minimum'=>-1000,'maximum'=>1000],
+                'start_at'=>['type'=>'string'],'end_at'=>['type'=>'string'],
+            ]],
+        ],
+        'propose-paywall'=>[
+            'description'=>'Propose a paywall state for one story.',
+            'ability'=>'readers:propose','kind'=>'write','maps_to'=>'readers','handler'=>'bd_rest_propose_paywall',
+            'schema'=>['type'=>'object','required'=>['id','paywall_status'],'properties'=>[
+                'id'=>['type'=>'integer'],
+                'paywall_status'=>['type'=>'string','enum'=>['open','paid','subscriber','metered']],
+            ]],
+        ],
+        'queue-youtube-upload'=>[
+            'description'=>'Queue a private YouTube upload job.',
+            'ability'=>'media:upload','kind'=>'write','maps_to'=>'media','handler'=>'bd_rest_queue_youtube',
+            'schema'=>['type'=>'object','required'=>['media_id'],'properties'=>[
+                'media_id'=>['type'=>'integer'],'language'=>['type'=>'string'],
+            ]],
+        ],
+        'queue-post'=>[
+            'description'=>'Queue one social post for a published story.',
+            'ability'=>'distribution:queue','kind'=>'write','maps_to'=>'distribution','handler'=>'bd_rest_distribute',
+            'schema'=>['type'=>'object','required'=>['id'],'properties'=>[
+                'id'=>['type'=>'integer'],'provider'=>['type'=>'string'],
+            ]],
+        ],
+        'queue-newsletter'=>[
+            'description'=>'Queue the edition newsletter for one desk and language.',
+            'ability'=>'distribution:queue','kind'=>'write','maps_to'=>'distribution','handler'=>'bd_rest_distribute',
+            'schema'=>['type'=>'object','required'=>['edition','language','stories'],'properties'=>[
+                'edition'=>['type'=>'string'],'language'=>['type'=>'string'],'stories'=>['type'=>'array'],
+            ]],
+        ],
+        'draft-newsletter'=>[
+            'description'=>'Draft or edit one newsletter campaign. Never sends.',
+            'ability'=>'newsletter:draft','kind'=>'write','maps_to'=>'newsletter','handler'=>'bd_rest_draft_newsletter',
+            'schema'=>['type'=>'object','required'=>['list_key','subject'],'properties'=>[
+                'id'=>['type'=>'integer'],'list_key'=>['type'=>'string'],
+                'subject'=>['type'=>'string'],'body'=>['type'=>'string'],
+            ]],
+        ],
+        'queue-morning-mail'=>[
+            'description'=>'Queue Morning mail for one list or all lists. Morning mail must be on.',
+            'ability'=>'distribution:queue','kind'=>'write','maps_to'=>'newsletter','handler'=>'bd_rest_queue_morning_mail',
+            'schema'=>['type'=>'object','properties'=>[
+                'list_key'=>['type'=>'string'],'list'=>['type'=>'string'],
+            ]],
+        ],
+    ];
+    $filtered=apply_filters('bd_hermes_commands',$map);
+    if(!is_array($filtered)) $filtered=$map;
+    $out=[];
+    foreach($filtered as $name=>$c){
+        $name=(string)$name;
+        if(!preg_match('/^[a-z][a-z0-9_-]*$/',$name)||!is_array($c)) continue;
+        if(empty($c['handler'])||!is_callable($c['handler'])) continue;
+        $ability=strtolower(preg_replace('/[^a-z0-9:_-]/','',(string)($c['ability']??''))??'');
+        if($ability==='') continue;
+        $kind=strtolower((string)($c['kind']??'write'));
+        if(!in_array($kind,['read','write','plan','destructive'],true)) $kind='write';
+        $out[$name]=[
+            'description'=>(string)($c['description']??''),
+            'ability'=>$ability,'kind'=>$kind,
+            'maps_to'=>(string)($c['maps_to']??'custom'),
+            'handler'=>$c['handler'],
+            'schema'=>is_array($c['schema']??null)?$c['schema']:['type'=>'object'],
+        ];
+    }
+    return $out;
+}
 function bd_automation_command_ability(string $cmd): string {
-    return match($cmd){
-        'search-stories'=>'stories:read',
-        'create-draft'=>'stories:create',
-        'propose-revision'=>'stories:revise',
-        'bulk-approve','bulk-publish','bulk-move-section'=>'stories:plan',
-        'plan-front-page'=>'front:plan',
-        'propose-placement'=>'ads:propose',
-        'propose-paywall'=>'readers:propose',
-        'queue-youtube-upload'=>'media:upload',
-        'queue-post','queue-newsletter'=>'distribution:queue',
-        default=>'unknown',
+    $map=bd_hermes_command_registry();
+    return isset($map[$cmd])?(string)$map[$cmd]['ability']:'unknown';
+}
+/** Check one JSON Schema type. Keeps the small types the command catalog uses. */
+function bd_hermes_validate_type(string $type,$value): bool {
+    return match($type){
+        'string'=>is_string($value),
+        'integer'=>is_int($value)||(is_string($value)&&preg_match('/^-?\d+$/',$value)===1),
+        'number'=>is_int($value)||is_float($value)||(is_string($value)&&is_numeric($value)),
+        'boolean'=>is_bool($value)||in_array($value,[0,1,'0','1'],true),
+        'array'=>is_array($value)&&array_is_list($value),
+        'object'=>is_array($value)&&($value===[]||!array_is_list($value)),
+        default=>true,
     };
+}
+/** Validate command params against the registry schema. Returns an error text or null. */
+function bd_hermes_validate_params(array $schema,array $params,string $path='body'): ?string {
+    $type=(string)($schema['type']??'');
+    if($type!==''&&!bd_hermes_validate_type($type,$params)) return $path.' must be '.$type;
+    if($type!=='object') return null;
+    foreach((array)($schema['required']??[]) as $key){
+        if(!array_key_exists($key,$params)) return $path.'.'.((string)$key).' is required';
+    }
+    foreach((array)($schema['properties']??[]) as $key=>$sub){
+        if(!array_key_exists($key,$params)||!is_array($sub)) continue;
+        $v=$params[$key];
+        $t=(string)($sub['type']??'');
+        if($t!==''&&!bd_hermes_validate_type($t,$v)) return $path.'.'.$key.' must be '.$t;
+        if(isset($sub['enum'])&&is_array($sub['enum'])){
+            $ok=false; foreach($sub['enum'] as $e){ if((string)$e===(string)$v){ $ok=true; break; } }
+            if(!$ok) return $path.'.'.$key.' is not an allowed value';
+        }
+        if(isset($sub['minimum'])&&is_numeric($v)&&$v<(int)$sub['minimum']) return $path.'.'.$key.' is too small';
+        if(isset($sub['maximum'])&&is_numeric($v)&&$v>(int)$sub['maximum']) return $path.'.'.$key.' is too large';
+    }
+    return null;
 }
 
 add_action('rest_api_init',function(){
@@ -106,8 +284,13 @@ add_action('rest_api_init',function(){
         ['methods'=>'POST','callback'=>'bd_rest_newspaper_put','permission_callback'=>fn()=>current_user_can('manage_options')],
     ]);
     register_rest_route('blank-desk/v1','/webhooks/(?P<provider>[a-z0-9_-]+)',['methods'=>'POST','callback'=>'bd_rest_webhook','permission_callback'=>'__return_true']);
+    // /ai/catalog is the read-only command catalog. Register it before /ai/{command}.
+    register_rest_route('blank-desk/v1','/ai/catalog',['methods'=>'GET','callback'=>'bd_rest_ai_catalog','permission_callback'=>'bd_rest_can_read']);
     // /ai/{command} runs a fixed, mapped command. Never arbitrary PHP.
     register_rest_route('blank-desk/v1','/ai/(?P<command>[a-z-]+)',['methods'=>'POST','callback'=>'bd_rest_ai','permission_callback'=>'bd_rest_can_write']);
+    // H2 core slice: named read and write commands for the edition registry.
+    register_rest_route('blank-desk/v1','/ai/get-editions',['methods'=>'GET','callback'=>'bd_rest_get_editions','permission_callback'=>'bd_rest_can_read']);
+    register_rest_route('blank-desk/v1','/ai/save-editions',['methods'=>'POST','callback'=>'bd_rest_save_editions','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/bulk-section',['methods'=>'POST','callback'=>'bd_rest_bulk_section','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/distribute',['methods'=>'POST','callback'=>'bd_rest_distribute','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/propose-paywall',['methods'=>'POST','callback'=>'bd_rest_propose_paywall','permission_callback'=>'bd_rest_can_write']);
@@ -125,13 +308,54 @@ function bd_story_row(int $id): array {
         'translations'=>function_exists('bd_story_translations')?bd_story_translations($id):[],
         'revision'=>(int)get_post_meta($id,'bd_revision',true)];
 }
+/** Build story rows for a page of ids with posts and meta primed once. */
+function bd_story_rows(array $ids): array {
+    $ids=array_values(array_unique(array_filter(array_map('intval',$ids),fn($i)=>$i>0)));
+    if(!$ids) return [];
+    if(function_exists('bd_story_prime_rows')) bd_story_prime_rows($ids); else _prime_post_caches($ids,true,true);
+    $out=[]; foreach($ids as $id) $out[]=bd_story_row($id);
+    return $out;
+}
+/** Desk search: filters and cursor ordering run in SQL so the cost does not grow with the archive. */
 function bd_rest_search(WP_REST_Request $r): array {
-    $q=[]; foreach(['edition','language','primary_section','status','story_group','keywords'] as $f) if($r->get_param($f)!==null) $q[$f]=sanitize_text_field((string)$r->get_param($f));
-    $posts=get_posts(['post_type'=>'bd_story','post_status'=>'any','posts_per_page'=>200]);
-    $stories=[]; $uid=bd_rest_actor();
-    foreach($posts as $p){ $row=bd_story_row($p->ID); if($row['status']!=='publish' && !bd_can($uid,$row['edition'],'read_private',$row['language'],$row['primary_section'])) continue; $stories[]=$row; }
-    $q['limit']=(int)($r->get_param('limit')?:20); if($r->get_param('cursor')) $q['cursor']=(int)$r->get_param('cursor');
-    return Search::filter($stories,$q);
+    global $wpdb;
+    $fields=['edition','language','primary_section','story_group'];
+    $q=[]; foreach(array_merge($fields,['status','keywords']) as $f) if($r->get_param($f)!==null) $q[$f]=sanitize_text_field((string)$r->get_param($f));
+    $limit=(int)($r->get_param('limit')?:20); if($limit<1||$limit>100) $limit=20;
+    $cursor=(int)($r->get_param('cursor')?:0);
+    $where=['p.post_type=%s']; $args=['bd_story'];
+    if(($q['status']??'')!==''){
+        $where[]='p.post_status=%s'; $args[]=$q['status'];
+    } else {
+        $where[]="p.post_status NOT IN ('trash','auto-draft','inherit')";
+    }
+    foreach($fields as $f){
+        if(($q[$f]??'')==='') continue;
+        $where[]="EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm_{$f} WHERE pm_{$f}.post_id=p.ID AND pm_{$f}.meta_key=%s AND BINARY pm_{$f}.meta_value=BINARY %s)";
+        $args[]='bd_'.$f; $args[]=$q[$f];
+    }
+    if(($q['keywords']??'')!==''){
+        $like='%'.$wpdb->esc_like($q['keywords']).'%';
+        $where[]="(p.post_title LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm_kw WHERE pm_kw.post_id=p.ID AND pm_kw.meta_key='bd_lead' AND pm_kw.meta_value LIKE %s))";
+        $args[]=$like; $args[]=$like;
+    }
+    if($cursor>0){ $where[]='p.post_modified < %s'; $args[]=date('Y-m-d H:i:s',$cursor); }
+    $base="SELECT p.ID FROM {$wpdb->posts} p WHERE ".implode(' AND ',$where)." ORDER BY p.post_modified DESC, p.ID DESC";
+    $uid=bd_rest_actor();
+    $items=[]; $offset=0; $batch=max(50,$limit*4);
+    while(count($items)<$limit){
+        $ids=$wpdb->get_col($wpdb->prepare($base." LIMIT %d OFFSET %d",...array_merge($args,[$batch,$offset])))?:[];
+        if(!$ids) break;
+        foreach(bd_story_rows(array_map('intval',$ids)) as $row){
+            if($row['status']!=='publish' && !bd_can($uid,$row['edition'],'read_private',$row['language'],$row['primary_section'])) continue;
+            $items[]=$row;
+            if(count($items)>=$limit) break;
+        }
+        $offset+=$batch;
+        if(count($ids)<$batch) break;
+    }
+    $page=array_slice($items,0,$limit);
+    return ['items'=>$page,'next_cursor'=>$page?($page[count($page)-1]['updated_at']??null):null];
 }
 function bd_rest_story(WP_REST_Request $r): array|WP_Error {
     $id=(int)$r['id']; if(get_post_type($id)!=='bd_story') return new WP_Error('bd_not_found','Not found',['status'=>404]);
@@ -164,6 +388,7 @@ function bd_rest_create(WP_REST_Request $r): array|WP_Error {
     bd_apply_payload($id,$d);
     if($key!=='') bd_idem_put($key,$digest,(int)$id);
     bd_audit($uid,"story:$id",'create','ok');
+    if(function_exists('bd_event_emit')) bd_event_emit('story.created',['story_id'=>(int)$id,'edition'=>(string)($d['edition']??''),'language'=>(string)($d['language']??''),'section'=>(string)($d['primary_section']??''),'status'=>'draft']);
     $row=bd_story_row((int)$id); $row['reused']=false; return $row;
 }
 function bd_rest_revise(WP_REST_Request $r): array|WP_Error {
@@ -173,6 +398,7 @@ function bd_rest_revise(WP_REST_Request $r): array|WP_Error {
     if($expected!==null && (int)$expected!==(int)get_post_meta($id,'bd_revision',true)) return new WP_Error('bd_conflict','Stale revision',['status'=>409]);
     bd_apply_payload($id,$d); delete_post_meta($id,'bd_approval');
     $rev=wp_save_post_revision($id); if($rev) update_post_meta($id,'bd_approved_revision',(int)$rev);
+    if(function_exists('bd_event_emit')) bd_event_emit('story.revised',['story_id'=>$id,'revision'=>(int)get_post_meta($id,'bd_revision',true),'edition'=>(string)get_post_meta($id,'bd_edition',true),'language'=>(string)get_post_meta($id,'bd_language',true)]);
     return ['id'=>$id,'revision'=>(int)get_post_meta($id,'bd_revision',true),'hash'=>bd_story_hash($id)];
 }
 function bd_rest_review(WP_REST_Request $r): array|WP_Error {
@@ -242,8 +468,12 @@ function bd_rest_job(WP_REST_Request $r): array|WP_Error {
     if(!bd_rest_job_allowed(bd_rest_actor(),(string)$row['kind'],$payload)) return new WP_Error('bd_forbidden','This job is not on your desk',['status'=>403]);
     return ['id'=>(int)$row['id'],'kind'=>$row['kind'],'status'=>$row['status'],'external_id'=>$row['external_id'],'payload'=>$payload];
 }
-function bd_rest_health(): array { global $wpdb; return ['ok'=>true,'schema'=>get_option('bd_schema_version'),'editions'=>count(get_option('bd_editions',[])),'audit_rows'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit"),'jobs'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs"),'suite'=>defined('BD_SUITE_VERSION')?BD_SUITE_VERSION:'',
-              'cron'=>bd_cron_mode(),'last_cron_run'=>get_option('bd_cron_last_run',null),'jobs_by_kind'=>function_exists('bd_job_health')?bd_job_health():[]]; }
+function bd_rest_health(): array {
+    global $wpdb;
+    $totals=function_exists('bd_health_totals')?bd_health_totals():['audit_rows'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit"),'jobs'=>(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_jobs"),'cached_at'=>time()];
+    return ['ok'=>true,'schema'=>get_option('bd_schema_version'),'editions'=>count(get_option('bd_editions',[])),'audit_rows'=>(int)($totals['audit_rows']??0),'jobs'=>(int)($totals['jobs']??0),'cached_at'=>(int)($totals['cached_at']??0),'suite'=>defined('BD_SUITE_VERSION')?BD_SUITE_VERSION:'',
+              'cron'=>bd_cron_mode(),'last_cron_run'=>get_option('bd_cron_last_run',null),'jobs_by_kind'=>function_exists('bd_job_health')?bd_job_health():[]];
+}
 /**
  * GET /blank-desk/v1/stats?desk=&language=&from=&to= — totals per story, per desk, per language (BD-608).
  * Default window: the last 7 days. Admin only. No IP, no cookie, no user id in the table or the answer.
@@ -301,26 +531,13 @@ function bd_rest_webhook(WP_REST_Request $r): array|WP_Error {
     bd_queue_job('webhook',$provider,['provider'=>$provider,'body'=>json_decode($body,true)]); return ['ok'=>true,'queued'=>true];
 }
 /**
- * The AI command table. One command name maps to one registered route handler.
- * The table is fixed: a request can never reach arbitrary PHP.
- * search, create and revise run now. bulk-approve and bulk-publish stop at a plan,
- * because an AI must not publish without a human execute step.
+ * Legacy map view of the registry: command name => [maps_to, handler].
+ * Kept so doctor and selfcheck keep working. The registry is the source of truth.
  */
 function bd_ai_commands(): array {
-    return [
-        'search-stories'   => ['search','bd_rest_search'],
-        'create-draft'     => ['create','bd_rest_create'],
-        'propose-revision' => ['revise','bd_rest_revise'],
-        'bulk-approve'     => ['plan','bd_rest_plan'],
-        'bulk-publish'     => ['plan','bd_rest_plan'],
-        'bulk-move-section'=> ['bulk-section','bd_rest_bulk_section'],
-        'plan-front-page'  => ['front-page','bd_ai_plan_front_page'],
-        'propose-placement'=> ['ads','bd_rest_propose_placement'],
-        'propose-paywall'  => ['readers','bd_rest_propose_paywall'],
-        'queue-youtube-upload'=> ['media','bd_rest_queue_youtube'],
-        'queue-post'       => ['distribution','bd_rest_distribute'],
-        'queue-newsletter' => ['distribution','bd_rest_distribute'],
-    ];
+    $out=[];
+    foreach(bd_hermes_command_registry() as $name=>$c) $out[$name]=[(string)$c['maps_to'],$c['handler']];
+    return $out;
 }
 /**
  * Plan a front page change. It writes nothing: it reads the current plan and says
@@ -339,6 +556,37 @@ function bd_ai_plan_front_page(WP_REST_Request $r): array|WP_Error {
     $current=function_exists('bd_front_page_ids')?bd_front_page_ids():[];
     return ['current'=>$current,'proposed'=>$ids,'allowed'=>$allowed,'denied'=>$denied,'note'=>'This is a plan. Nothing was saved.'];
 }
+/** Hermes drafts or edits one newsletter campaign with the one editor save path. A save never sends. */
+function bd_rest_draft_newsletter(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    if(!bd_automation_authorize($uid,'newsletter:draft')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_nl_save')) return new WP_Error('bd_unavailable','Newsletter service not loaded',['status'=>501]);
+    $list=sanitize_key((string)($d['list_key']??''));
+    if($list===''||!function_exists('bd_nl_list_exists')||!bd_nl_list_exists($list)) return new WP_Error('bd_bad_list','Unknown list',['status'=>400]);
+    $subject=trim((string)($d['subject']??''));
+    if($subject==='') return new WP_Error('bd_bad_subject','A subject is needed',['status'=>400]);
+    $out=bd_nl_save(['id'=>(int)($d['id']??0),'list_key'=>$list,'subject'=>$subject,'body'=>(string)($d['body']??'')]);
+    if(!($out['ok']??false)) return new WP_Error('bd_nl_save','Draft was not saved',['status'=>400]);
+    if(function_exists('bd_audit')) bd_audit($uid,'newsletter:'.(int)$out['id'],'draft','ok');
+    if(function_exists('bd_event_emit')) bd_event_emit('newsletter.drafted',['campaign_id'=>(int)$out['id'],'list_key'=>$list,'status'=>'draft']);
+    return ['ok'=>true,'id'=>(int)$out['id'],'list_key'=>$list,'status'=>'draft'];
+}
+/** Hermes queues Morning mail for one list or all three. Morning mail stays off unless the operator turned it on. */
+function bd_rest_queue_morning_mail(WP_REST_Request $r): array|WP_Error {
+    $d=$r->get_json_params()?:[]; $uid=bd_rest_actor();
+    if(!bd_automation_authorize($uid,'distribution:queue')) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    if(!function_exists('bd_nl_morning_queue')) return new WP_Error('bd_unavailable','Newsletter service not loaded',['status'=>501]);
+    $list=sanitize_key((string)($d['list_key']??$d['list']??''));
+    $lists=$list!==''?[$list]:bd_nl_morning_lists();
+    $out=[];
+    foreach($lists as $one){
+        if(!bd_nl_list_exists($one)) return new WP_Error('bd_bad_list','Unknown list',['status'=>400]);
+        $out[$one]=bd_nl_morning_queue($one);
+    }
+    if(function_exists('bd_audit')) bd_audit($uid,'newsletter:morning','queue',wp_json_encode(array_map(fn($x)=>!empty($x['queued']),$out)));
+    if(function_exists('bd_event_emit')) bd_event_emit('newsletter.morning_queued',['lists'=>array_keys($out),'queued'=>array_values(array_map(fn($x)=>!empty($x['queued']),$out))]);
+    return ['ok'=>true,'results'=>$out];
+}
 /** Authorized bulk section move. Per-story publish right is checked by the editorial service. */
 function bd_rest_bulk_section(WP_REST_Request $r): array|WP_Error {
     $d=$r->get_json_params()?:[]; $ids=array_map('intval',(array)($d['ids']??$r->get_param('ids')?:[]));
@@ -349,6 +597,7 @@ function bd_rest_bulk_section(WP_REST_Request $r): array|WP_Error {
     if(!function_exists('bd_bulk_move_section')) return new WP_Error('bd_unavailable','Editorial service not loaded',['status'=>501]);
     $out=bd_bulk_move_section($ids,$uid,$section);
     if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>$out['error']==='denied'?403:400]);
+    if(function_exists('bd_event_emit')) bd_event_emit('story.bulk_moved',['story_ids'=>array_values(array_map('intval',$ids)),'section'=>$section,'count'=>count($ids)]);
     return $out;
 }
 /** Authorized distribution queue command: social post (needs approval later) or edition newsletter. */
@@ -367,6 +616,7 @@ function bd_rest_distribute(WP_REST_Request $r): array|WP_Error {
         if(!function_exists('bd_queue_newsletter')) return new WP_Error('bd_unavailable','Distribution service not loaded',['status'=>501]);
         $job=bd_queue_newsletter($edition,$language,$stories);
         if(function_exists('bd_audit')) bd_audit($uid,"newsletter:$edition:$language",'queue','ok');
+        if(function_exists('bd_event_emit')) bd_event_emit('newsletter.queued',['edition'=>$edition,'language'=>$language,'story_ids'=>array_values(array_map('intval',$stories)),'job_id'=>(int)$job]);
         return ['ok'=>true,'job_id'=>$job,'status'=>'queued','kind'=>'newsletter'];
     }
     if($storyId<1||get_post_type($storyId)!=='bd_story') return new WP_Error('bd_not_found','Not found',['status'=>404]);
@@ -376,6 +626,7 @@ function bd_rest_distribute(WP_REST_Request $r): array|WP_Error {
     if(!function_exists('bd_queue_social')) return new WP_Error('bd_unavailable','Distribution service not loaded',['status'=>501]);
     $out=bd_queue_social($storyId,$provider);
     if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>409]);
+    if(function_exists('bd_event_emit')) bd_event_emit('social.queued',['story_id'=>$storyId,'provider'=>$provider,'job_id'=>(int)($out['job_id']??0)]);
     return $out;
 }
 /** Authorized YouTube upload queue command, separate from permission to publish the video publicly. */
@@ -389,6 +640,7 @@ function bd_rest_queue_youtube(WP_REST_Request $r): array|WP_Error {
     if(!function_exists('bd_queue_youtube_upload')) return new WP_Error('bd_unavailable','Media service not loaded',['status'=>501]);
     $id=bd_queue_youtube_upload($mediaId,$language);
     if(function_exists('bd_audit')) bd_audit($uid,'youtube:'.$mediaId,'queue','ok');
+    if(function_exists('bd_event_emit')) bd_event_emit('youtube.queued',['media_id'=>$mediaId,'language'=>$language,'job_id'=>(int)$id]);
     return ['ok'=>true,'job_id'=>$id,'status'=>'queued','privacy'=>'private','approval'=>null];
 }
 /** Hermes/Cowboy proposes an ad placement; an operator must approve third-party creatives. */
@@ -398,6 +650,7 @@ function bd_rest_propose_placement(WP_REST_Request $r): array|WP_Error {
     if(!function_exists('bd_ad_placement_propose')) return new WP_Error('bd_unavailable','Ads service not loaded',['status'=>501]);
     $out=bd_ad_placement_propose($uid,$d);
     if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],(string)$out['error'],['status'=>400]);
+    if(function_exists('bd_event_emit')) bd_event_emit('ad.placement_proposed',['placement_id'=>(int)($out['id']??0),'slot'=>(string)($d['slot']??''),'edition'=>(string)($d['edition']??''),'approval'=>(string)($out['approval']??'pending')]);
     return $out;
 }
 /** Propose a paywall status on a story; the story still belongs to the normal editorial workflow. */
@@ -415,15 +668,19 @@ function bd_rest_propose_paywall(WP_REST_Request $r): array|WP_Error {
     if(function_exists('bd_audit')) bd_audit($uid,"story:$id",'propose_paywall:'.$status,'ok');
     return ['ok'=>true,'story_id'=>$id,'paywall_status'=>$status];
 }
-/** Run one mapped AI command with the shared permission gate. Used by REST, MCP/Cowboy and admin UI. */
+/** Run one registry command with the shared permission gate. Used by REST, MCP/Cowboy and admin UI. */
 function bd_automation_run_ai_command(string $cmd,int $uid,array $params=[],string $surface='rest'): array|WP_Error {
-    $cmd=sanitize_key($cmd); $map=bd_ai_commands();
+    $cmd=sanitize_key($cmd); $map=bd_hermes_command_registry();
     if(!isset($map[$cmd])) return new WP_Error('bd_unknown_command','Unknown command',['status'=>404]);
-    [$maps_to,$cb]=$map[$cmd];
-    if(!function_exists($cb)) return new WP_Error('bd_command_unavailable','Command is not available',['status'=>501]);
-    $allowed=bd_automation_authorize($uid,bd_automation_command_ability($cmd));
+    $entry=$map[$cmd]; $cb=$entry['handler'];
+    if(!is_callable($cb)) return new WP_Error('bd_command_unavailable','Command is not available',['status'=>501]);
+    $allowed=bd_automation_authorize($uid,(string)$entry['ability']);
     if(function_exists('bd_guard_audit_command')) bd_guard_audit_command($surface,$cmd,$params,$uid,$allowed);
     if(!$allowed) return new WP_Error('bd_denied','Denied',['status'=>403]);
+    $params=is_array($params)?$params:[];
+    $bad=bd_hermes_validate_params((array)$entry['schema'],$params);
+    if($bad!==null) return new WP_Error('bd_bad_request',$bad,['status'=>400]);
+    do_action('bd_ai_command',$cmd,$uid,$surface);
     $req=new WP_REST_Request('POST','/blank-desk/v1/ai/'.$cmd);
     $req->set_header('content-type','application/json');
     $req->set_body(wp_json_encode($params));
@@ -433,10 +690,26 @@ function bd_automation_run_ai_command(string $cmd,int $uid,array $params=[],stri
     if($cmd==='queue-post') $req->set_param('kind','social');
     return $cb($req);
 }
+/** GET /blank-desk/v1/ai/catalog. Read only. Each command says if the caller may run it. */
+function bd_rest_ai_catalog(WP_REST_Request $r): array {
+    $uid=bd_rest_actor(); $rows=[];
+    foreach(bd_hermes_command_registry() as $name=>$c){
+        $rows[]=[
+            'name'=>$name,
+            'description'=>(string)$c['description'],
+            'ability'=>(string)$c['ability'],
+            'kind'=>(string)$c['kind'],
+            'maps_to'=>(string)$c['maps_to'],
+            'schema'=>(array)$c['schema'],
+            'allowed'=>bd_automation_authorize($uid,(string)$c['ability']),
+        ];
+    }
+    return ['version'=>1,'count'=>count($rows),'commands'=>$rows];
+}
 function bd_rest_ai(WP_REST_Request $r): array|WP_Error {
-    $cmd=sanitize_key((string)$r['command']); $map=bd_ai_commands();
+    $cmd=sanitize_key((string)$r['command']); $map=bd_hermes_command_registry();
     if(!isset($map[$cmd])) return new WP_Error('bd_unknown_command','Unknown command',['status'=>404]);
-    $maps_to=$map[$cmd][0]; $uid=bd_rest_actor();
+    $maps_to=(string)$map[$cmd]['maps_to']; $uid=bd_rest_actor();
     $params=$r->get_json_params(); if(!is_array($params)) $params=$r->get_params();
     $out=bd_automation_run_ai_command($cmd,$uid,$params,'rest');
     if(is_wp_error($out)){ bd_audit($uid,'ai:'.$cmd,'ai:'.$maps_to,'error'); return $out; }
@@ -465,14 +738,23 @@ function bd_admin_automation(): void {
     echo '<div class="wrap"><h1>Automation</h1><p>Hermes / Cowboy and operators use the same mapped commands and the same permission checks as the REST routes and services.</p>';
     $last=get_transient('bd_automation_last_'.get_current_user_id());
     if(is_array($last)) echo '<pre class="bd-automation-last">'.esc_html(wp_json_encode($last,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre>';
+    $registry=bd_hermes_command_registry();
+    echo '<h2>Command catalog</h2><p>Read only. The Hermes Agent reads the same list from <code>GET /wp-json/blank-desk/v1/ai/catalog</code>. The allowlist lives in Guard, not in this screen.</p>';
+    echo '<table class="widefat striped"><thead><tr><th>Command</th><th>Kind</th><th>Ability</th><th>Allowed</th><th>Description</th></tr></thead><tbody>';
+    foreach($registry as $cmd=>$c){
+        $allowed=bd_automation_authorize(get_current_user_id(),(string)$c['ability']);
+        echo '<tr><td><code>'.esc_html($cmd).'</code></td><td>'.esc_html((string)$c['kind']).'</td><td>'.esc_html((string)$c['ability']).'</td><td>'.($allowed?'yes':'no').'</td><td>'.esc_html((string)$c['description']).'</td></tr>';
+    }
+    echo '</tbody></table>';
+    if(function_exists('bd_events_admin_sections')) echo bd_events_admin_sections();
     echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_automation_run">';
     wp_nonce_field('bd_automation_run');
     echo '<p><label>Command <select name="command">';
-    foreach(bd_ai_commands() as $cmd=>$info) echo '<option value="'.esc_attr($cmd).'">'.esc_html($cmd).'</option>';
+    foreach($registry as $cmd=>$info) echo '<option value="'.esc_attr($cmd).'">'.esc_html($cmd).'</option>';
     echo '</select></label></p><p><label>Payload JSON<br><textarea name="payload" rows="5" cols="70">{}</textarea></label></p>';
     submit_button('Run command');
     echo '</form></div>';
 }
 
 // Escaped output helpers used by readers/seo render paths.
-function bd_render_blocks(array $blocks): string { $h=''; foreach($blocks as $b){ $t=esc_html((string)($b['text']??'')); if($t==='')continue; $h.= ($b['type']??'paragraph')==='heading'?"<h2>$t</h2>":"<p>$t</p>"; } return $h; }
+function bd_render_blocks(array $blocks): string { $h=''; foreach($blocks as $b){ $t=esc_html((string)($b['text']??'')); if($t==='')continue; $type=(string)($b['type']??'paragraph'); if($type==='heading'){ $h.="<h2>$t</h2>"; } elseif($type==='quote'||$type==='pullquote'){ $attr=esc_html((string)($b['attribution']??'')); if($attr===''){ $sp=esc_html((string)($b['speaker']??'')); $ro=esc_html((string)($b['role']??'')); $attr=$sp!==''?($sp.($ro!==''?', '.$ro:'')):$ro; } $h.='<blockquote><p>'.$t.'</p>'.($attr!==''?'<cite>'.$attr.'</cite>':'').'</blockquote>'; } else { $h.="<p>$t</p>"; } } return $h; }

@@ -19,7 +19,16 @@ defined('ABSPATH')||exit;
 
 function bd_campaign_batch(): int { $n=(int)get_option('bd_campaign_batch',25); return $n<1?25:min($n,500); }
 
-function bd_campaign_suppressed(): array { $s=get_option('bd_newsletter_suppression',[]); return is_array($s)?$s:[]; }
+/** Suppressed addresses from bd_newsletter.status, plus the old option as a read-only fallback. */
+function bd_campaign_suppressed(): array {
+    global $wpdb;
+    $out=[];
+    $rows=$wpdb->get_results("SELECT email,unsubscribed_at,created_at FROM {$wpdb->prefix}bd_newsletter WHERE status IN ('unsubscribed','bounced')",ARRAY_A)?:[];
+    foreach($rows as $r){ $out[strtolower((string)$r['email'])]=strtotime((string)($r['unsubscribed_at']?:$r['created_at']))?:1; }
+    $legacy=get_option('bd_newsletter_suppression',[]);
+    if(is_array($legacy)) foreach($legacy as $email=>$at){ $email=strtolower((string)$email); if(!isset($out[$email])) $out[$email]=(int)$at; }
+    return $out;
+}
 
 /** Deterministic unsubscribe token for one address. No token table needed. */
 function bd_campaign_unsub_mac(string $email): string {
@@ -54,15 +63,20 @@ function bd_newsletter_bounce(string $email,string $reason='hard'): array {
     global $wpdb;
     $email=strtolower(sanitize_email($email));
     if(!is_email($email)) return ['status'=>'invalid'];
-    $soft=get_option('bd_newsletter_soft_bounce',[]); $soft=is_array($soft)?$soft:[];
-    $count=(int)($soft[$email]??0)+1; $soft[$email]=$count; update_option('bd_newsletter_soft_bounce',$soft,false);
+    $tbl=$wpdb->prefix.'bd_newsletter';
+    // One indexed row per address: increment the soft count atomically, create the row if new.
+    $wpdb->query($wpdb->prepare(
+        "INSERT INTO $tbl (email,user_id,edition,language,status,token_hash,consent_version,created_at,soft_bounce_count) VALUES (%s,0,'','','pending','','v1',%s,1) ON DUPLICATE KEY UPDATE soft_bounce_count=soft_bounce_count+1",
+        $email,current_time('mysql')
+    ));
+    $row=$wpdb->get_row($wpdb->prepare("SELECT id,status,soft_bounce_count FROM $tbl WHERE email=%s",$email),ARRAY_A);
+    $count=(int)($row['soft_bounce_count']??1);
     $hard=$reason==='hard'||$count>=3;
+    if($hard && $row && !in_array((string)$row['status'],['unsubscribed','bounced'],true)){
+        $wpdb->update($tbl,['status'=>'bounced','unsubscribed_at'=>current_time('mysql')],['id'=>(int)$row['id']]);
+    }
     bd_audit(0,'newsletter:'.$email,'bounce',$hard?'hard':'soft '.$count);
-    if(!$hard) return ['status'=>'soft','count'=>$count];
-    $row=$wpdb->get_row($wpdb->prepare("SELECT email FROM {$wpdb->prefix}bd_newsletter WHERE email=%s",$email),ARRAY_A);
-    if($row) $wpdb->update("{$wpdb->prefix}bd_newsletter",['status'=>'bounced','unsubscribed_at'=>current_time('mysql')],['email'=>$email]);
-    $s=bd_campaign_suppressed(); if(!isset($s[$email])){ $s[$email]=time(); update_option('bd_newsletter_suppression',$s,false); }
-    return ['status'=>'bounced','count'=>$count];
+    return $hard?['status'=>'bounced','count'=>$count]:['status'=>'soft','count'=>$count];
 }
 
 /** Provider bounce webhook. Secret in constant BD_MAIL_BOUNCE_SECRET, env, or option bd_mail_bounce_secret. */
@@ -77,6 +91,27 @@ function bd_rest_newsletter_bounce(WP_REST_Request $r): array|WP_Error {
     return bd_newsletter_bounce((string)($d['email']??''),(string)($d['type']??'hard'));
 }
 
+/** One keyset page of confirmed recipients, ordered by id. Loads at most $limit rows. */
+function bd_campaign_recipient_rows(string $edition,string $language,int $afterId=0,int $limit=25): array {
+    global $wpdb;
+    $limit=max(1,min($limit,5000));
+    $where="status='confirmed' AND id > %d"; $args=[$afterId];
+    if($edition!==''){ $where.=' AND edition=%s'; $args[]=$edition; }
+    if($language!==''){ $where.=' AND language=%s'; $args[]=$language; }
+    $args[]=$limit;
+    $sql="SELECT id,email FROM {$wpdb->prefix}bd_newsletter WHERE $where ORDER BY id ASC LIMIT %d";
+    $rows=$wpdb->get_results($wpdb->prepare($sql,...$args),ARRAY_A)?:[];
+    return array_map(fn($r)=>['id'=>(int)$r['id'],'email'=>strtolower((string)$r['email'])],$rows);
+}
+function bd_campaign_recipient_count(string $edition,string $language): int {
+    global $wpdb;
+    $where="status='confirmed'"; $args=[];
+    if($edition!==''){ $where.=' AND edition=%s'; $args[]=$edition; }
+    if($language!==''){ $where.=' AND language=%s'; $args[]=$language; }
+    $sql="SELECT COUNT(*) FROM {$wpdb->prefix}bd_newsletter WHERE $where";
+    if($args) $sql=$wpdb->prepare($sql,...$args);
+    return (int)$wpdb->get_var($sql);
+}
 function bd_campaign_recipients(string $edition,string $language): array {
     global $wpdb;
     $where="status='confirmed'"; $args=[];
@@ -84,9 +119,7 @@ function bd_campaign_recipients(string $edition,string $language): array {
     if($language!==''){ $where.=' AND language=%s'; $args[]=$language; }
     $sql="SELECT email FROM {$wpdb->prefix}bd_newsletter WHERE $where ORDER BY id ASC";
     if($args) $sql=$wpdb->prepare($sql,...$args);
-    $emails=array_map('strtolower',(array)$wpdb->get_col($sql));
-    $s=bd_campaign_suppressed();
-    return array_values(array_filter($emails,fn($e)=>!isset($s[$e])));
+    return array_map('strtolower',(array)$wpdb->get_col($sql));
 }
 
 function bd_campaign_stories(array $storyIds): array {
@@ -122,14 +155,32 @@ function bd_campaign_body_text(array $stories,string $edition,string $language,s
     return implode("\n",$lines);
 }
 
-/** Send one campaign mail. Returns ['ok'=>bool,'error'=>string]. */
-function bd_campaign_mail(string $email,array $stories,string $edition,string $language,string $tag=''): array {
+/**
+ * Send one campaign mail. Returns ['ok'=>bool,'error'=>string].
+ * When the newsletter plugin has a campaign draft (subject and body from the one
+ * editor), the mail uses that subject and body and adds the story list below.
+ */
+function bd_campaign_mail(string $email,array $stories,string $edition,string $language,string $tag='',array $campaign=[]): array {
     $unsub=bd_campaign_unsub_url($email);
-    $subject=bd_campaign_subject($stories);
+    $subject=trim((string)($campaign['subject']??''));
+    if($subject==='') $subject=bd_campaign_subject($stories);
     if($tag!=='') $subject='['.$tag.'] '.$subject;
-    return bd_mail_send($email,$subject,
-        bd_campaign_body_text($stories,$edition,$language,$unsub),
-        bd_campaign_body_html($stories,$edition,$language,$unsub),
+    $bodyHtml=wp_kses_post((string)($campaign['body']??''));
+    $bodyText=trim(wp_strip_all_tags(str_replace(['<br>','<br/>','<br />','</p>','</li>'],"\n",$bodyHtml)));
+    if($bodyHtml===''){
+        $text=bd_campaign_body_text($stories,$edition,$language,$unsub);
+        $html=bd_campaign_body_html($stories,$edition,$language,$unsub);
+    } else {
+        $items='';
+        foreach($stories as $s) $items.='<li><a href="'.esc_url($s['url']).'">'.esc_html($s['title']).'</a></li>';
+        $listHtml=$items!==''?'<hr><ul>'.$items.'</ul>':'';
+        $listText='';
+        foreach($stories as $s) $listText.="\n- ".$s['title'].': '.$s['url'];
+        $html=bd_mail_wrap($subject,$bodyHtml.$listHtml
+            .'<p style="font-size:12px;color:#666">Unsubscribe: <a href="'.esc_url($unsub).'">put me off the list</a></p>');
+        $text=($bodyText!==''?$bodyText:'').$listText."\n\nUnsubscribe: $unsub";
+    }
+    return bd_mail_send($email,$subject,$text,$html,
         ['List-Unsubscribe: <'.$unsub.'>','List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
 }
 
@@ -147,21 +198,30 @@ function bd_campaign_send_batch(array $job): array {
     $p=json_decode((string)($job['payload']??''),true); $p=is_array($p)?$p:[];
     $edition=(string)($p['edition']??''); $language=(string)($p['language']??'');
     $stories=bd_campaign_stories((array)($p['stories']??[]));
+    $campaign=[];
+    $campaignId=(int)($p['campaign']??0);
+    if($campaignId>0&&function_exists('bd_nl_campaign')){
+        $row=bd_nl_campaign($campaignId);
+        if(is_array($row)) $campaign=['subject'=>(string)($row['subject']??''),'body'=>(string)($row['body']??'')];
+    }
     $sent=(int)($p['sent']??0); $failed=(int)($p['failed']??0); $skipped=(int)($p['skipped']??0);
-    $offset=(int)($p['offset']??0); $batch=bd_campaign_batch();
-    $list=bd_campaign_recipients($edition,$language);
-    $total=count($list);
-    if($offset>=$total) return ['status'=>'done','error'=>'','external_id'=>(string)($job['external_id']??''),'payload'=>wp_json_encode(array_merge($p,['sent'=>$sent,'failed'=>$failed,'skipped'=>$skipped,'offset'=>$offset,'total'=>$total]))];
-    $slice=array_slice($list,$offset,$batch);
-    foreach($slice as $email){
-        $r=bd_campaign_mail($email,$stories,$edition,$language);
+    $offset=(int)($p['offset']??0); $afterId=(int)($p['after_id']??0); $batch=bd_campaign_batch();
+    if(!array_key_exists('total',$p)) $p['total']=bd_campaign_recipient_count($edition,$language);
+    $total=(int)$p['total'];
+    // Keyset page: fetch one extra row to know if more recipients remain.
+    $rows=bd_campaign_recipient_rows($edition,$language,$afterId,$batch+1);
+    $more=count($rows)>$batch;
+    $slice=array_slice($rows,0,$batch);
+    foreach($slice as $row){
+        $email=(string)$row['email'];
+        $r=bd_campaign_mail($email,$stories,$edition,$language,'',$campaign);
         if($r['ok']) $sent++;
         else { $failed++; bd_campaign_record_failure($email,(string)($r['error']??''),$edition.':'.$language); bd_newsletter_bounce($email,'soft'); }
-        $offset++;
+        $offset++; $afterId=(int)$row['id'];
     }
-    $p2=array_merge($p,['sent'=>$sent,'failed'=>$failed,'skipped'=>$skipped,'offset'=>$offset,'total'=>$total]);
+    $p2=array_merge($p,['sent'=>$sent,'failed'=>$failed,'skipped'=>$skipped,'offset'=>$offset,'after_id'=>$afterId,'total'=>$total]);
     bd_audit(0,'campaign:'.(int)$job['id'],'batch',$sent.' sent, '.$failed.' failed');
-    $done=$offset>=$total;
+    $done=!$more;
     return ['status'=>$done?'done':'queued','error'=>'','external_id'=>strval($sent),'payload'=>wp_json_encode($p2)];
 }
 
@@ -178,5 +238,5 @@ function bd_newsletter_test_send(array $args): array {
 /** Queue a campaign. Wraps bd_queue_newsletter with the sender contract. */
 function bd_campaign_queue(string $edition,string $language,array $storyIds): int {
     $target=$edition.':'.$language;
-    return bd_queue_job('newsletter',$target,['edition'=>$edition,'language'=>$language,'stories'=>array_values(array_filter(array_map('intval',$storyIds))),'sent'=>0,'failed'=>0,'skipped'=>0,'offset'=>0]);
+    return bd_queue_job('newsletter',$target,['edition'=>$edition,'language'=>$language,'stories'=>array_values(array_filter(array_map('intval',$storyIds))),'sent'=>0,'failed'=>0,'skipped'=>0,'offset'=>0,'after_id'=>0]);
 }

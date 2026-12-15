@@ -193,10 +193,12 @@ $pip=bd_privacy_request_issue($freeEmail);
 bd_privacy_request_verify($freeEmail,(string)($pip['token']??''));
 $erase2=bd_erase_reader($freeEmail);
 lcheck('privacy-verified-removes', ($erase2['items_removed']??false)===true);
-$pre=get_option('bd_newsletter_suppression',[])?:[];
-$pre['reader.paid@example.invalid']=time(); update_option('bd_newsletter_suppression',$pre,false);
-$optionKeys=get_option('bd_newsletter_suppression',[]);
-lcheck('unsubscribe-keeps-account', isset($optionKeys['reader.paid@example.invalid']) && get_user_by('id',$paid)!=null);
+$legacySupEmail='reader.paid.legacy@example.invalid';
+$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}bd_newsletter WHERE email=%s",$legacySupEmail));
+$wpdb->insert("{$wpdb->prefix}bd_newsletter",['email'=>$legacySupEmail,'user_id'=>0,'edition'=>'','language'=>'','status'=>'unsubscribed','token_hash'=>'','consent_version'=>'v1','created_at'=>current_time('mysql'),'unsubscribed_at'=>current_time('mysql')]);
+$nlRow=bd_newsletter_row($legacySupEmail);
+lcheck('unsubscribe-keeps-account', ($nlRow['status']??'')==='unsubscribed' && get_user_by('id',$paid)!=null);
+$wpdb->delete("{$wpdb->prefix}bd_newsletter",['email'=>$legacySupEmail]);
 
 // ---------- 10. Ads, social, podcast, video ----------
 $ctx=['edition'=>'rome','language'=>'it','section'=>'economy'];

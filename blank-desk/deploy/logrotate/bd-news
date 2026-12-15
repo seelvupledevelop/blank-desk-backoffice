@@ -1,0 +1,14 @@
+# /etc/logrotate.d/bd-news — rotate the cron wrapper log
+#
+# Install:
+#   sudo install -m 0644 deploy/logrotate/bd-news /etc/logrotate.d/bd-news
+# The systemd units log to journald instead and are covered by journald rotation.
+/var/log/bd-news.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

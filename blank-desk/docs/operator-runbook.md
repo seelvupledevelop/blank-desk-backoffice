@@ -25,7 +25,7 @@ cd blank-desk-backoffice/blank-desk
 docker compose -f docker-compose.staging.yml up -d --wait
 docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint sh cli /bd-scripts/setup-fresh.sh
 ```
-Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, activates all 18 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice.
+Site: `http://127.0.0.1:8181/`. The script installs WordPress when needed, writes `siteurl`, `home` and `bd_home_url` from `BD_SITE_URL` (the compose default is `http://127.0.0.1:${BD_WP_PORT:-8181}`), activates all 24 plugins, sets permalinks, writes `.htaccess`, seeds Global/Rome/Brussels plus the dev desks, and flushes rewrites. Run it again at any time: it adds nothing twice and resets the three URL options to the configured port.
 
 The `cli` service sits behind the `cli` profile, so `up` starts only `db` and `wp`. Both have health checks; `--wait` returns when the site answers.
 
@@ -33,7 +33,7 @@ The `cli` service sits behind the `cli` profile, so `up` starts only `db` and `w
 See `docs/upgrade-path.md` for the full rules. Short form:
 ```bash
 sh scripts/restore-package.sh                      # prove a restore from the package first
-# replace the 18 plugin folders in wp-content/plugins with the new release
+# replace the 24 plugin folders in wp-content/plugins with the new release
 docker exec NAME-wp sh -c 'wp eval "bd_migrate_run();" --allow-root'   # or wait one cron tick
 sh scripts/install-package.sh --doctor NAME
 ```
@@ -58,6 +58,10 @@ docker run --rm -v "$PWD:/w" -w /w wordpress:cli-php8.3 php tests/run.php
 # 63 live core checks, staging
 docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
   --allow-root eval-file wp-content/plugins/blank-desk-core/tests/live-acceptance.php
+
+# 25 Query Monitor visibility + database budget checks (staging and plain)
+docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
+  --allow-root eval-file /bd-tests/live-perf-db.php
 
 # 5 docs/database table drift checks (fails on any undocumented or missing bd_ table)
 docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
@@ -93,6 +97,14 @@ docker compose -f docker-compose.staging.yml --profile cron up -d
 - Doctor: `sh install-package.sh --doctor NAME` (or `wp eval-file wp-content/plugins/blank-desk-core/install/doctor.php` inside the site) writes one audit probe row (`audit write ok`), and the `no default admin password` line fails on a dev default. From a compose cli container, add `-e BD_SITE_PROBE=http://wp/` (the packaged installer does this), else the two `pretty /wp-json/` lines fail on the site's public port, which the container cannot reach. The doctor also prints `test data clean`: `WARN` with the count while test rows stay, `PASS` when none. Remove them with `wp eval-file wp-content/plugins/blank-desk-core/install/clean-test-data.php --allow-root`; it deletes only test-shaped rows and refuses to run when the site is not local or development.
 - On production, define `DISABLE_WP_CRON` in `wp-config.php`. The compose loop also runs due WP-Cron events once a minute, but nothing in Blank Desk needs them.
 - System cron on a bare install is documented here. Only the compose cron service was run and verified. A bare install needs the one-line crontab above plus `DISABLE_WP_CRON`.
+
+## Newsdesk production schedule (systemd or cron)
+The daily local-news roster and the per-stage worker services have checked-in production units and a cron wrapper. Full unit text, files and install steps are in `docs/architecture/20-local-news-pipeline.md` section 8.
+
+- Install from the repo root: `scripts/bd-news-cron.sh` to `/usr/local/bin/bd-news-cron.sh`, `deploy/systemd/*` to `/etc/systemd/system/`, `deploy/default/bd-news` to `/etc/default/bd-news` (mode `0640`, owner `root`, group `www-data`), and create `/var/log/bd-news.log` owned by `www-data`. Then `systemctl daemon-reload`, enable `bd-news-worker@collect|rewrite|publish.service` and `bd-news-daily.timer`.
+- Cron alternative: install `deploy/cron/bd-news` as `/etc/cron.d/bd-news`. Use either the timer or cron, not both. The wrapper runs the same `run-all --desks=roster --limit=20 --concurrency=12 --stagger-ms=30000 --allow-root --path=/var/www/html` command, logs to `/var/log/bd-news.log` (rotate with `deploy/logrotate/bd-news`), and alerts on failure.
+- Logs: `journalctl -u bd-news-daily -u 'bd-news-worker@*' -u 'bd-news-alert@*' -f` for systemd; `/var/log/bd-news.log` for the cron wrapper.
+- Alerts: `BD_NEWS_ALERT_WEBHOOK` in `/etc/default/bd-news` receives a JSON POST on a non-zero roster/worker exit or a failed systemd unit (`OnFailure=bd-news-alert@%N.service`). The payload has `text` and `content` fields for Slack/Discord-style endpoints plus `source`, `host`, `service`, `exit_code`, `message` and `timestamp`. With no webhook, alerts are logged only. A shortfall day exits 0 and does not alert.
 
 ## Newsletter campaigns
 - Queue from Blank Desk, Newsletter: pick edition, language and published stories, then Queue send. The cron runner sends in batches (option `bd_campaign_batch`, default 25), and the job keeps its progress.
@@ -166,7 +178,7 @@ cd ../wordpress-plain && docker compose -f docker-compose.yml down -v
 ## Release artefacts
 ```bash
 cd blank-desk-backoffice/blank-desk && sh scripts/build-zips.sh
-cd dist && sha256sum -c checksums.txt   # 18 zips, all OK
+cd dist && sha256sum -c checksums.txt   # 24 zips, all OK
 ```
 
 ## Migration from legacy
@@ -232,6 +244,10 @@ A measure script counts `$wpdb->num_queries` and `microtime()` around one call:
 Baseline on staging on 2026-12-14: home 27–32 ms and 1–9 queries, desk 1 query, search 3 queries 0.8 ms,
 cron 10 jobs 9 queries 3.5 ms. Triggers and what to add are in `docs/architecture/10-security-ops.md`.
 
+Query Monitor 4.2.0 runs on development and staging only (see `docs/query-monitor.md`); it is never
+shipped. `tests/live-perf-db.php` checks its visibility, the search/front-page/bulk budgets and the
+`status_id` indexes after QM-PERF (2026-12-15): desk search 48→10 queries, bulk preview 50 ids 154→7 queries.
+
 ## One command to check a whole desk (suite 0.1.0)
 
 ```bash
@@ -242,11 +258,11 @@ sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install   
 
 This is the installation-time check. One invocation covers: the package, the versions and the settings; the
 plugin inventory, one line per plugin; the doctor, and with `--both` the doctor on the plain stack too; the
-Hermes AI setup (6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
+Hermes AI setup (14 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
 anonymous caller, and the model endpoint — none is configured, by design, because the commands run in-process;
 set `BD_AI_ENDPOINT` to make the run fetch one and FAIL when it does not answer); the unit suite; every test file
-that prints its own count (39 suites, 1,028 checks on staging and on the plain stack); the release zips with their checksums; and with `--install`
-the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=42 fail=0`).
+that prints its own count (48 suites, 1,464 checks on staging and on the plain stack); the release zips with their checksums; and with `--install`
+the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=52 fail=0`).
 
 One test needs a dev dependency that is not part of the package: `tests/live-action-scheduler.php`
 asserts the real Action Scheduler bridge. The staging stack mounts it from `dev-plugins/action-scheduler`
@@ -260,23 +276,25 @@ then `CHECK OK` or `CHECK FAILED`:
 ```
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
-WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
-WORKING  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
+WORKING  plugin inventory — 24 blank-desk plugins, each listed above
+WORKING  doctor (staging) — 78 PASS, 2 WARN, 0 FAIL
+WORKING  suite smoke — 19 submenu checks, top menus, REST OPTIONS/GET under 500, no PHP notices
+WORKING  doctor (plain) — 79 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1028 passed, 0 failed
-WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
+WORKING  live suites — 48 suites, 1464 passed, 0 failed
+WORKING  zip build and checksums — 24 zips, 24 checksum OK, 24 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 109, failed 0, skipped 0
+passed 136, failed 0, skipped 0
 ```
 
 Exit codes: `0` when every area is WORKING or SKIPPED; `1` when one area is FAILED (the report names it);
 `2` when the options are wrong or no report can be written. A `SKIP` never causes exit 1.
 
-Reports land in `reports/check-all-<UTC>.txt`, or at the path given with `--report`. The committed proofs are
-`reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`. Paths inside a report are
+Reports land in `reports/check-all-<UTC>.txt`, or at the path given with `--report`. The current proofs are
+`reports/check-all-staging-docs-sync-2026-12-15.txt`, `reports/check-all-plain-docs-sync-2026-12-15.txt` and
+`reports/check-all-plain-wp-2026-12-15.txt`. Paths inside a report are
 relative, so a committed report does not show the folder of the machine that made it.
 
 The report header names the tree it measured: `tree: <sha> on <branch>, N uncommitted file(s)`. Read that line

@@ -11,7 +11,8 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 add_action('admin_menu',function(){
-    add_menu_page('Statistics','Statistics','manage_options','bd-statdesk','bd_statdesk_admin_page','dashicons-chart-area',32);
+    // UI phase 1: Statistics is a submenu of Blank Desk. The slug and capability do not change.
+    add_submenu_page('bd','Statistics','Statistics','manage_options','bd-statdesk','bd_statdesk_admin_page');
 },20);
 
 function bd_statdesk_admin_page(): void {
@@ -23,9 +24,9 @@ function bd_statdesk_admin_page(): void {
     $from=gmdate('Y-m-d',strtotime($to.' 00:00:00 UTC')-max(1,$trim)*86400+86400);
     $t=bd_statdesk_totals($from,$to,$desk);
     $top=bd_statdesk_top_stories($from,$to,10);
-    echo '<div class="wrap"><h1>Global Statistics — StatDesk</h1>';
-    echo '<p>Counts only with statistics consent. Country is a two-letter code from a server-side lookup. No IP, no user agent, no cookie id.</p>';
-    echo '<form method="get"><input type="hidden" name="page" value="bd-statdesk">';
+    bd_ui_page_open();
+    bd_ui_header('Global Statistics — StatDesk','Counts only with statistics consent. Country is a two-letter code from a server-side lookup. No IP, no user agent, no cookie id.');
+    echo '<div class="bd-ui-toolbar"><form method="get"><input type="hidden" name="page" value="bd-statdesk">';
     echo '<label for="bd-statdesk-desk">Edition</label> <select id="bd-statdesk-desk" name="desk">';
     echo '<option value="">All editions</option>';
     foreach($eds as $e){
@@ -37,30 +38,44 @@ function bd_statdesk_admin_page(): void {
     foreach([7=>'7 days',30=>'30 days',90=>'90 days'] as $n=>$lab){
         echo '<option value="'.$n.'"'.selected($trim,$n,false).'>'.$lab.'</option>';
     }
-    echo '</select> <button type="submit" class="button">Show</button></form>';
-    echo '<p><b>'.$from.' → '.$to.'</b> · total views: <b>'.(int)$t['total'].'</b></p>';
+    echo '</select> <button type="submit" class="button">Show</button></form><span class="description">'.esc_html('Global selector: '.bd_ui_pref_edition().' / '.bd_ui_pref_language()).'</span></div>';
+    echo '<div class="bd-ui-stat-grid"><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Total views</span><span class="bd-ui-stat-value">'.(int)$t['total'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Window</span><span class="bd-ui-stat-value" style="font-size:15px">'.esc_html($from.' → '.$to).'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Countries</span><span class="bd-ui-stat-value">'.count($t['countries']).'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Top articles</span><span class="bd-ui-stat-value">'.count($top).'</span></div></div>';
 
-    echo '<h2>Most used edition</h2><table class="widefat striped" style="max-width:420px"><tbody>';
+    echo '<h2>Most used edition</h2>';
+    bd_ui_table_open('bd-ui-table-compact');
+    echo '<tbody>';
     if($t['desks']){ foreach($t['desks'] as $k=>$v) echo '<tr><td>'.esc_html($k===''?'(none)':(string)$k).'</td><td>'.(int)$v.'</td></tr>'; }
     else echo '<tr><td>No data yet.</td></tr>';
-    echo '</tbody></table>';
+    echo '</tbody>';
+    bd_ui_table_close();
 
-    echo '<h2>Most used language</h2><table class="widefat striped" style="max-width:420px"><tbody>';
+    echo '<h2>Most used language</h2>';
+    bd_ui_table_open('bd-ui-table-compact');
+    echo '<tbody>';
     if($t['languages']){ foreach($t['languages'] as $k=>$v) echo '<tr><td>'.esc_html($k===''?'(none)':(string)$k).'</td><td>'.(int)$v.'</td></tr>'; }
     else echo '<tr><td>No data yet.</td></tr>';
-    echo '</tbody></table>';
+    echo '</tbody>';
+    bd_ui_table_close();
 
-    echo '<h2>Visitors by country</h2><table class="widefat striped" style="max-width:420px"><thead><tr><th>Country</th><th>Views</th></tr></thead><tbody>';
+    echo '<h2>Visitors by country</h2>';
+    bd_ui_table_open('bd-ui-table-compact');
+    echo '<thead><tr><th>Country</th><th>Views</th></tr></thead><tbody>';
     if($t['countries']){ foreach($t['countries'] as $k=>$v) echo '<tr><td>'.esc_html((string)$k).'</td><td>'.(int)$v.'</td></tr>'; }
     else echo '<tr><td colspan="2">No data yet.</td></tr>';
-    echo '</tbody></table>';
+    echo '</tbody>';
+    bd_ui_table_close();
 
-    echo '<h2>Visits per day</h2><table class="widefat striped" style="max-width:420px"><thead><tr><th>Day</th><th>Views</th></tr></thead><tbody>';
+    echo '<h2>Visits per day</h2>';
+    bd_ui_table_open('bd-ui-table-compact');
+    echo '<thead><tr><th>Day</th><th>Views</th></tr></thead><tbody>';
     if($t['days']){ foreach($t['days'] as $r) echo '<tr><td>'.esc_html((string)$r['day']).'</td><td>'.(int)$r['views'].'</td></tr>'; }
     else echo '<tr><td colspan="2">No data yet.</td></tr>';
-    echo '</tbody></table>';
+    echo '</tbody>';
+    bd_ui_table_close();
 
-    echo '<h2>Heatmap by hour and day</h2><table class="widefat striped" style="max-width:960px"><thead><tr><th>Day</th>';
+    echo '<h2>Heatmap by hour and day</h2>';
+    bd_ui_table_open();
+    echo '<thead><tr><th>Day</th>';
     for($h=0;$h<24;$h++) echo '<th style="text-align:center;font-size:10px">'.esc_html(str_pad((string)$h,2,'0',STR_PAD_LEFT)).'</th>';
     echo '</tr></thead><tbody>';
     $grid=[];
@@ -77,11 +92,16 @@ function bd_statdesk_admin_page(): void {
             echo '</tr>';
         }
     } else echo '<tr><td colspan="25">No data yet.</td></tr>';
-    echo '</tbody></table>';
+    echo '</tbody>';
+    bd_ui_table_close();
 
-    echo '<h2>Most read articles</h2><table class="widefat striped" style="max-width:720px"><thead><tr><th>Article</th><th>Views</th></tr></thead><tbody>';
+    echo '<h2>Most read articles</h2>';
+    bd_ui_table_open();
+    echo '<thead><tr><th>Article</th><th>Views</th></tr></thead><tbody>';
     if($top){ foreach($top as $r) echo '<tr><td>'.esc_html((string)$r['title']).'</td><td>'.(int)$r['views'].'</td></tr>'; }
     else echo '<tr><td colspan="2">No data yet.</td></tr>';
-    echo '</tbody></table>';
-    echo '<p>Data is kept 90 days. World map data is the country table above: one value per two-letter country code.</p></div>';
+    echo '</tbody>';
+    bd_ui_table_close();
+    echo '<p>Data is kept 90 days. World map data is the country table above: one value per two-letter country code.</p>';
+    bd_ui_page_close();
 }

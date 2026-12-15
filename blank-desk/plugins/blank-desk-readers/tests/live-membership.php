@@ -30,8 +30,11 @@ $paidUser=(int)wp_insert_user(['user_login'=>'m705p.'.$stamp,'user_pass'=>wp_gen
 update_user_meta($paidUser,'bd_plan','digital'); update_user_meta($paidUser,'bd_subscription_status','active');
 $expUser=(int)wp_insert_user(['user_login'=>'m705e.'.$stamp,'user_pass'=>wp_generate_password(20),'user_email'=>'m705e.'.$stamp.'@example.invalid','role'=>'subscriber']);
 update_user_meta($expUser,'bd_plan','digital'); update_user_meta($expUser,'bd_subscription_status','expired');
+$unvUser=(int)wp_insert_user(['user_login'=>'m705u.'.$stamp,'user_pass'=>wp_generate_password(20),'user_email'=>'m705u.'.$stamp.'@example.invalid','role'=>'subscriber']);
+update_user_meta($unvUser,'bd_plan','digital'); update_user_meta($unvUser,'bd_subscription_status','active'); update_user_meta($unvUser,'bd_email_verified',0);
 $paid=bd_reader_access($paidUser);
 $expired=bd_reader_access($expUser);
+$unverified=bd_reader_access($unvUser);
 mcheck('anonymous-is-anonymous',($anon['access']??'')==='anonymous',json_encode($anon));
 mcheck('active-plan-is-paid',($paid['access']??'')==='paid'&&($paid['plan']??'')==='digital',json_encode($paid));
 mcheck('expired-is-not-paid',($expired['access']??'')==='expired',json_encode($expired));
@@ -47,6 +50,12 @@ mcheck('paid-gets-more-than-anonymous',strlen($htmlPaid)>strlen($htmlAnon),'paid
 mcheck('anonymous-keeps-the-teaser',str_contains($htmlAnon,'Lead paragraph '.$marker)&&str_contains($htmlAnon,'Second paragraph '.$marker),'teaser present');
 mcheck('anonymous-loses-the-last-blocks',!str_contains($htmlAnon,'Third paragraph that a free reader must not see')&&!str_contains($htmlAnon,'Fourth paragraph that a free reader must not see'),'gated text absent');
 mcheck('paid-keeps-the-last-blocks',str_contains($htmlPaid,'Third paragraph that a free reader must not see')&&str_contains($htmlPaid,'Fourth paragraph that a free reader must not see'),'gated text present');
+wp_set_current_user($unvUser);
+$htmlUnv=bd_story_body($story,$unverified);
+mcheck('unverified-plan-is-pending',($unverified['access']??'')==='paid',json_encode($unverified));
+mcheck('unverified-reader-sees-wall',str_contains($htmlUnv,'data-bd-wall="1"')&&!str_contains($htmlUnv,'Third paragraph that a free reader must not see'),'len='.strlen($htmlUnv));
+mcheck('unverified-reader-not-public',bd_reader_public($unvUser)===false);
+wp_set_current_user(0);
 mcheck('no-shared-result',md5($htmlAnon)!==md5($htmlPaid),'two cache keys, two answers');
 $cache=bd_story_cache_policy();
 mcheck('cache-policy-no-store',($cache['cacheable']??true)===false&&($cache['vary']??'')==='reader_access',json_encode($cache));
@@ -64,6 +73,16 @@ $restBody=wp_json_encode($rest->get_data());
 mcheck('rest-stories-anonymous-refused',in_array($rest->get_status(),[401,403],true)&&!str_contains((string)$restBody,$marker),'status='.$rest->get_status());
 $coreRest=rest_do_request(new WP_REST_Request('GET','/wp/v2/bd_story'));
 mcheck('rest-core-story-route-absent',$coreRest->get_status()===404,'status='.$coreRest->get_status());
+// An unverified reader is not a public author, even when a post points at that account.
+$oldAuthor=(int)get_post_field('post_author',$story);
+$wpdb->update($wpdb->posts,['post_author'=>$unvUser],['ID'=>$story]);
+clean_post_cache($story);
+wp_set_current_user(0);
+$userReq=new WP_REST_Request('GET','/wp/v2/users'); $userReq->set_param('who','authors');
+$userRest=rest_do_request($userReq);
+$userIds=array_map(fn($row)=>(int)($row['id']??0),(array)$userRest->get_data());
+mcheck('unverified-not-in-public-users',!in_array($unvUser,$userIds,true),'ids='.implode(',',$userIds));
+$wpdb->update($wpdb->posts,['post_author'=>$oldAuthor],['ID'=>$story]); clean_post_cache($story);
 
 // Staff see everything.
 $admin=(int)$wpdb->get_var("SELECT ID FROM {$wpdb->users} WHERE user_login='admin' LIMIT 1");
@@ -87,7 +106,7 @@ mcheck('canceled-loses-access',(bd_reader_access($paidUser)['access']??'')!=='pa
 
 // Clean up the three probe readers.
 require_once ABSPATH.'wp-admin/includes/user.php';
-foreach([$paidUser,$expUser] as $u) if($u>0) wp_delete_user($u);
+foreach([$paidUser,$expUser,$unvUser] as $u) if($u>0) wp_delete_user($u);
 foreach((array)$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->users} WHERE user_login LIKE %s",'m705%'.$stamp)) as $u) wp_delete_user((int)$u);
 
 echo "\n".$GLOBALS['m_ok'].' passed, '.$GLOBALS['m_fail']." failed\n";

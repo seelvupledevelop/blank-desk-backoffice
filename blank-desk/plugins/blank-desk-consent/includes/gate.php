@@ -27,6 +27,28 @@ function bd_consent_gate(string $category,string $html): string {
 /** Statistics gate flag for the privacy review. */
 function bd_consent_statistics_on(): bool { return bd_consent_allows('statistics'); }
 
+/**
+ * Does the current data collection level include this feature?
+ *   minimal  : country + day only
+ *   standard : + desk + language
+ *   full     : + hour heatmap
+ * Unknown features are off unless the level is 'full'.
+ */
+function bd_data_level_includes(string $feature): bool {
+    $level=function_exists('bd_data_level')?bd_data_level():BD_CONSENT_DATA_LEVEL_DEFAULT;
+    $map=[
+        'country'=>true,
+        'day'=>true,
+        'desk'=>['standard','full'],
+        'language'=>['standard','full'],
+        'hour'=>['full'],
+    ];
+    if(!isset($map[$feature])) return $level==='full';
+    $rule=$map[$feature];
+    if($rule===true) return true;
+    return in_array($level,$rule,true);
+}
+
 /** Withdrawal: one link closes the choice and re-opens the banner. */
 function bd_consent_reopen_url(): string {
     return add_query_arg('bd_consent','reopen',home_url('/'));

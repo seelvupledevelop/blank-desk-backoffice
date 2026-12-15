@@ -10,6 +10,8 @@ function acheck(string $name,bool $pass,string $detail=''): void {
     if($pass){ $GLOBALS['a_ok']++; echo "PASS $name\n"; } else { $GLOBALS['a_fail']++; echo "FAIL $name $detail\n"; }
 }
 $admin=get_user_by('login','deskadmin'); $adminId=$admin?$admin->ID:0;
+// Repair any drift a prior interrupted run left, so the first check does not depend on old state.
+if($adminId>0) bd_desk_seed_admin_memberships();
 $romeChief=get_user_by('login','rome.chief'); $romeWriter=get_user_by('login','rome.writer'); $brussels=get_user_by('login','brussels.chief');
 acheck('desk-users-seeded',$romeChief&&$romeWriter&&$brussels&&$adminId>0);
 
@@ -150,14 +152,17 @@ acheck('bulk-preview-denied-cross-desk',($bdDeny['items'][0]['allowed']??true)==
 
 // ---------- admin desk seed: one-time guard, not per-request ----------
 $GLOBALS['wpdb']->query($GLOBALS['wpdb']->prepare("DELETE FROM {$GLOBALS['wpdb']->prefix}bd_memberships WHERE user_id=%d AND edition='global'",(int)$adminId));
+bd_memberships_invalidate((int)$adminId);
 update_option('bd_admin_desk_seed_version','1');
 bd_admin_desk_seed_guard();
 acheck('seed-guard-runs-on-version-change', get_option('bd_admin_desk_seed_version')===BD_ADMIN_DESK_SEED_VERSION && bd_can((int)$adminId,'global','publish'));
 $GLOBALS['wpdb']->query($GLOBALS['wpdb']->prepare("DELETE FROM {$GLOBALS['wpdb']->prefix}bd_memberships WHERE user_id=%d AND edition='rome'",(int)$adminId));
+bd_memberships_invalidate((int)$adminId);
 bd_admin_desk_seed_guard();
 acheck('seed-guard-noop-when-current', bd_can((int)$adminId,'rome','publish')===false);
 $newAdmin=wp_insert_user(['user_login'=>'newadmin.'.$suffix,'user_pass'=>wp_generate_password(24,true,true),'user_email'=>'newadmin.'.$suffix.'@example.invalid','role'=>'administrator','display_name'=>'New Admin']);
 acheck('seed-on-new-admin', !is_wp_error($newAdmin) && bd_can((int)$newAdmin,'global','publish'));
+bd_desk_seed_admin_memberships(); // put back the global and rome rows this section deleted
 
 // --- media rights ---
 $rights=bd_story_set_media_rights($q1,(int)$romeChief->ID,'licensed','photos by the desk');

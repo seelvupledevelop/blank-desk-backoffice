@@ -7,8 +7,12 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
-function bd_newsletter_table(): void {
-    global $wpdb; require_once ABSPATH.'wp-admin/includes/upgrade.php'; $c=$wpdb->get_charset_collate();
+const BD_NEWSLETTER_SCHEMA='1';
+
+function bd_newsletter_table(bool $force=false): void {
+    global $wpdb;
+    if(!$force && (string)get_option('bd_newsletter_schema','')===BD_NEWSLETTER_SCHEMA) return;
+    require_once ABSPATH.'wp-admin/includes/upgrade.php'; $c=$wpdb->get_charset_collate();
     dbDelta("CREATE TABLE {$wpdb->prefix}bd_newsletter (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
  email VARCHAR(190) NOT NULL,
@@ -21,9 +25,11 @@ function bd_newsletter_table(): void {
  created_at DATETIME NOT NULL,
  confirmed_at DATETIME NULL,
  unsubscribed_at DATETIME NULL,
+ soft_bounce_count INT UNSIGNED NOT NULL DEFAULT 0,
  PRIMARY KEY (id),
  UNIQUE KEY email (email),
- KEY status_created (status,created_at)
+ KEY status_created (status,created_at),
+ KEY status_edition_language_id (status,edition,language,id)
 ) $c;");
     $c2="CREATE TABLE {$wpdb->prefix}bd_consent (
  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -37,6 +43,11 @@ function bd_newsletter_table(): void {
  KEY email_kind (email,kind)
 ) ".$wpdb->get_charset_collate().";";
     dbDelta($c2);
+    $ok=true;
+    foreach([$wpdb->prefix.'bd_newsletter',$wpdb->prefix.'bd_consent'] as $table){
+        if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table){ $ok=false; break; }
+    }
+    if($ok) update_option('bd_newsletter_schema',BD_NEWSLETTER_SCHEMA,false);
 }
 add_action('plugins_loaded','bd_newsletter_table',7);
 
@@ -48,7 +59,28 @@ function bd_newsletter_row(string $email): ?array {
     global $wpdb; $r=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_newsletter WHERE email=%s",strtolower($email)),ARRAY_A);
     return $r?:null;
 }
+/** Newsletter rows for many emails in one query, keyed by lowercase email. */
+function bd_newsletter_rows_for_emails(array $emails): array {
+    global $wpdb;
+    $clean=[];
+    foreach($emails as $email){ $email=strtolower(trim((string)$email)); if($email!==''&&is_email($email)) $clean[$email]=$email; }
+    if(!$clean) return [];
+    $clean=array_values($clean);
+    $placeholders=implode(',',array_fill(0,count($clean),'%s'));
+    $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_newsletter WHERE email IN ($placeholders)",$clean),ARRAY_A)?:[];
+    $out=[];
+    foreach($rows as $row) $out[strtolower((string)$row['email'])]=$row;
+    return $out;
+}
 function bd_newsletter_status(string $email): string { return bd_newsletter_row($email)['status']??'none'; }
+/** Suppression lives in bd_newsletter.status; the old option is a read-only legacy fallback. */
+function bd_newsletter_is_suppressed(string $email): bool {
+    $email=strtolower(trim($email));
+    $row=bd_newsletter_row($email);
+    if($row && in_array((string)$row['status'],['unsubscribed','bounced'],true)) return true;
+    $legacy=get_option('bd_newsletter_suppression',[]);
+    return is_array($legacy)&&isset($legacy[$email]);
+}
 function bd_newsletter_link(string $kind,string $email,string $token): string {
     return add_query_arg(['bd_email'=>rawurlencode($email),'bd_token'=>$token],bd_account_url($kind==='confirm'?'confirm':'unsubscribe'));
 }
@@ -56,9 +88,9 @@ function bd_newsletter_subscribe(string $email,string $edition='',string $langua
     global $wpdb;
     $email=sanitize_email($email);
     if(!is_email($email)) return ['status'=>'invalid'];
-    $suppressed=get_option('bd_newsletter_suppression',[])?:[];
-    if(isset($suppressed[$email])) return ['status'=>'suppressed'];
     $row=bd_newsletter_row($email);
+    if($row && in_array((string)$row['status'],['unsubscribed','bounced'],true)) return ['status'=>'suppressed'];
+    if(bd_newsletter_is_suppressed($email)) return ['status'=>'suppressed'];
     if($row && $row['status']==='confirmed') return ['status'=>'already','link'=>''];
 
     $token=bin2hex(random_bytes(16));
@@ -97,7 +129,6 @@ function bd_newsletter_unsubscribe(string $email,string $token='',bool $internal
         if(!hash_equals((string)$row['token_hash'],hash('sha256',$token))) return ['status'=>'bad_token'];
     }
     $wpdb->update("{$wpdb->prefix}bd_newsletter",['status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['id'=>$row['id']]);
-    $suppressed=get_option('bd_newsletter_suppression',[])?:[]; $suppressed[strtolower($email)]=time(); update_option('bd_newsletter_suppression',$suppressed,false);
     bd_consent_record($email,'newsletter','v1',(int)$row['user_id'],current_time('mysql'));
     bd_audit(0,'newsletter:'.strtolower($email),'unsubscribe','ok');
     return ['status'=>'unsubscribed']; // the reader account is never deleted here

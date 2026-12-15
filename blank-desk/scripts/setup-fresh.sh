@@ -2,6 +2,8 @@
 # Fresh install + idempotent rerun. Run inside the cli container:
 #   docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint sh cli scripts/setup-fresh.sh
 # Safe to run again: install is skipped when WordPress is already installed.
+# The published site URL (compose sets BD_SITE_URL from BD_WP_PORT, default 8181) is written to
+# siteurl, home and bd_home_url on every run, fresh or rerun, so a stack never keeps a stale port.
 set -eu
 cd /var/www/html
 WP="wp --allow-root"
@@ -18,11 +20,21 @@ else
   echo "SKIP install (already installed)"
 fi
 
-$WP plugin activate blank-desk-core blank-desk-editorial blank-desk-automation blank-desk-seo blank-desk-readers blank-desk-ads blank-desk-distribution blank-desk-media blank-desk-guard blank-desk-compat blank-desk-activity blank-desk-users blank-desk-newsletter blank-desk-mail blank-desk-consent blank-desk-statdesk blank-desk-scheduler blank-desk-presentations
+# The desk URLs must use the stack's own published host and port on a fresh install and on a rerun.
+$WP option update siteurl "$URL" >/dev/null
+$WP option update home "$URL" >/dev/null
+$WP option update bd_home_url "$URL" >/dev/null
+echo "SITE_URL $URL"
+
+$WP plugin activate blank-desk-core blank-desk-editorial blank-desk-automation blank-desk-seo blank-desk-readers blank-desk-ads blank-desk-distribution blank-desk-media blank-desk-guard blank-desk-compat blank-desk-activity blank-desk-users blank-desk-newsletter blank-desk-mail blank-desk-consent blank-desk-statdesk blank-desk-scheduler blank-desk-presentations blank-desk-backup blank-desk-market blank-desk-wire blank-desk-series blank-desk-blocks blank-desk-newsdesk
 # Dev dependency of tests/live-action-scheduler.php: the real Action Scheduler plugin.
 # It is not part of the Blank Desk package; the test fails, it does not skip, without it.
 if $WP plugin is-installed action-scheduler >/dev/null 2>&1; then
   $WP plugin activate action-scheduler >/dev/null
+fi
+# Dev/staging diagnostic only: Query Monitor is never part of the package or dist.
+if $WP plugin is-installed query-monitor >/dev/null 2>&1; then
+  $WP plugin activate query-monitor >/dev/null
 fi
 
 $WP rewrite structure '/%postname%/' --hard

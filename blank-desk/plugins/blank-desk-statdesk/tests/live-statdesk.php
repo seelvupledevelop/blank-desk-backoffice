@@ -50,24 +50,25 @@ $_COOKIE[BD_CONSENT_COOKIE]=wp_json_encode($consent);
 sdcheck('consent-allow',bd_statdesk_consent_ok()===true);
 
 $day=current_time('Y-m-d'); $hour=(int)current_time('G');
-$baseGeo=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','rome','it',$day));
+$baseGeo=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','','',$day));
 $baseHeat=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $heat WHERE day=%s AND hour=%d",$day,$hour));
 $ok1=bd_statdesk_record('IT','rome','it',$day,$hour);
 $ok2=bd_statdesk_record('it','rome','it',$day,$hour);
 sdcheck('consent-record-ok',$ok1&&$ok2);
-$geoRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','rome','it',$day),ARRAY_A);
+$geoRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','','',$day),ARRAY_A);
 $heatRow=$wpdb->get_row($wpdb->prepare("SELECT * FROM $heat WHERE day=%s AND hour=%d",$day,$hour),ARRAY_A);
 sdcheck('geo-row-counts',(int)($geoRow['views']??0)===$baseGeo+2,'views '.(int)($geoRow['views']??0));
-sdcheck('heat-row-counts',(int)($heatRow['views']??0)===$baseHeat+2,'views '.(int)($heatRow['views']??0));
+// Default data level is 'minimal', so no heat row is written.
+sdcheck('heat-row-not-written',!$heatRow||(int)($heatRow['views']??0)===$baseHeat,'views '.(int)($heatRow['views']??0));
 
 // Beacon writes with consent; country comes from the server lookup filter.
-$baseFr=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','rome','it',$day));
+$baseFr=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','','',$day));
 add_filter('bd_statdesk_country',fn($c,$ip)=>'FR',10,2);
 $req2=new WP_REST_Request('POST','/blank-desk/v1/statdesk/hit');
 $req2->set_header('Content-Type','application/json');
 $req2->set_body(wp_json_encode(['desk'=>'rome','language'=>'it','nonce'=>wp_create_nonce('bd_statdesk_hit')]));
 $resp2=rest_do_request($req2);
-$fr=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','rome','it',$day));
+$fr=(int)$wpdb->get_var($wpdb->prepare("SELECT views FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','','',$day));
 sdcheck('beacon-writes-with-consent',$resp2->get_status()===200&&$fr===$baseFr+1,'status '.$resp2->get_status().' fr '.$fr);
 remove_all_filters('bd_statdesk_country');
 
@@ -75,9 +76,9 @@ remove_all_filters('bd_statdesk_country');
 $t=bd_statdesk_totals($day,$day);
 sdcheck('totals-shape',isset($t['total'],$t['countries'],$t['desks'],$t['languages'],$t['days'],$t['heat'])&&(int)$t['total']>=3,'total '.(int)$t['total']);
 sdcheck('totals-country',isset($t['countries']['IT'],$t['countries']['FR']));
-sdcheck('totals-desk',isset($t['desks']['rome']));
-sdcheck('totals-language',isset($t['languages']['it']));
-$tRome=bd_statdesk_totals($day,$day,'rome');
+sdcheck('totals-desk',isset($t['desks']['']));
+sdcheck('totals-language',isset($t['languages']['']));
+$tRome=bd_statdesk_totals($day,$day,'');
 sdcheck('totals-desk-filter',(int)$tRome['total']>=3);
 $tOther=bd_statdesk_totals($day,$day,'brussels');
 sdcheck('totals-other-desk-empty',(int)$tOther['total']===0);
@@ -115,10 +116,10 @@ sdcheck('gate-passes-script-with-consent',bd_consent_gate('statistics','<script>
 sdcheck('uninstall-guarded',is_file(dirname(__DIR__).'/uninstall.php')&&str_contains((string)file_get_contents(dirname(__DIR__).'/uninstall.php'),"defined('WP_UNINSTALL_PLUGIN')"));
 
 // Cleanup: restore or delete only the rows this test touched.
-if($baseGeo===0) $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','rome','it',$day));
-else $wpdb->query($wpdb->prepare("UPDATE $geo SET views=%d WHERE country=%s AND desk=%s AND language=%s AND day=%s",$baseGeo,'IT','rome','it',$day));
-if($baseFr===0) $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','rome','it',$day));
-else $wpdb->query($wpdb->prepare("UPDATE $geo SET views=%d WHERE country=%s AND desk=%s AND language=%s AND day=%s",$baseFr,'FR','rome','it',$day));
+if($baseGeo===0) $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','','',$day));
+else $wpdb->query($wpdb->prepare("UPDATE $geo SET views=%d WHERE country=%s AND desk=%s AND language=%s AND day=%s",$baseGeo,'IT','','',$day));
+if($baseFr===0) $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'FR','','',$day));
+else $wpdb->query($wpdb->prepare("UPDATE $geo SET views=%d WHERE country=%s AND desk=%s AND language=%s AND day=%s",$baseFr,'FR','','',$day));
 if($baseHeat===0) $wpdb->query($wpdb->prepare("DELETE FROM $heat WHERE day=%s AND hour=%d",$day,$hour));
 else $wpdb->query($wpdb->prepare("UPDATE $heat SET views=%d WHERE day=%s AND hour=%d",$baseHeat,$day,$hour));
 $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE day IN (%s,%s) AND country=%s AND desk=%s AND language=%s",$oldDay,$keepDay,'IT','rome','it'));

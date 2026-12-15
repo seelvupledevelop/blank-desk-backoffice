@@ -49,3 +49,16 @@ function bd_users_export(string $email,int $page=1): array {
     $items=[]; foreach($rows as $r) $items[]=['name'=>'Auth events','item'=>['Result'=>$r['result'],'Reason'=>$r['reason'],'When (UTC)'=>$r['created_at']]];
     return ['data'=>$items,'done'=>true];
 }
+
+/** Privacy erase: anonymise this reader's login rows. */
+add_filter('wp_privacy_personal_data_erasers',function(array $erasers): array {
+    $erasers['bd-users']=['eraser_friendly_name'=>'Blank Desk Logins','callback'=>'bd_users_erase'];
+    return $erasers;
+});
+function bd_users_erase(string $email,array $item=[]): array {
+    $u=get_user_by('email',$email);
+    if(!$u) return ['items_removed'=>false,'messages'=>[],'done'=>true];
+    global $wpdb;
+    $n=(int)$wpdb->query($wpdb->prepare('UPDATE '.bd_users_table().' SET user_id=0, ip="" WHERE user_id=%d',(int)$u->ID));
+    return ['items_removed'=>$n>0,'messages'=>$n>0?['Login rows anonymised.']:['No login rows.'],'done'=>true];
+}

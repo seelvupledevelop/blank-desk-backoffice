@@ -84,7 +84,9 @@ function bd_activity_record(array $event): int {
         'context'=>$ctx,
         'created_at'=>current_time('mysql',true),
     ]);
-    return $ok?(int)$wpdb->insert_id:0;
+    $id=$ok?(int)$wpdb->insert_id:0;
+    if($id>0) do_action('bd_activity_event',$action,$actor,$target);
+    return $id;
 }
 
 /**

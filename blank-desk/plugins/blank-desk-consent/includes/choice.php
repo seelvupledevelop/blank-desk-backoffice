@@ -12,6 +12,10 @@ const BD_CONSENT_COOKIE='bd_consent';
 const BD_CONSENT_POLICY_VERSION=1;
 const BD_CONSENT_CATEGORIES=['functional','statistics','ads','media'];
 const BD_CONSENT_RETENTION_DAYS=365;
+const BD_CONSENT_DATA_LEVELS=['minimal','standard','full'];
+// Strict privacy by default: minimal (country + day only). Operators can raise
+// the level to 'standard' or 'full' on the Consent admin screen.
+const BD_CONSENT_DATA_LEVEL_DEFAULT='minimal';
 
 function bd_consent_table(): string {
     global $wpdb;
@@ -101,10 +105,65 @@ function bd_consent_allows(string $category): bool {
     return !empty($choice['categories'][$category]);
 }
 
+/**
+ * Retention in days. One shared policy for every table (consent, stats, geo, heat).
+ * Stored in option bd_retention_days. Falls back to 90 when missing or invalid.
+ * Floor 1, cap 3650. Consent log uses its own 365-day default only when this option
+ * is absent, so older installs keep their behaviour.
+ */
+function bd_retention_days(): int {
+    $v=(int)get_option('bd_retention_days',0);
+    if($v<1||$v>3650) $v=90;
+    return $v;
+}
+
+/** Data collection level: minimal, standard or full. Defaults to minimal. */
+function bd_data_level(): string {
+    $v=(string)get_option('bd_data_level','');
+    if(!in_array($v,BD_CONSENT_DATA_LEVELS,true)) $v=BD_CONSENT_DATA_LEVEL_DEFAULT;
+    return $v;
+}
+
+/**
+ * When the data policy version changes, delete all collected statistics so no
+ * stale detail survives a policy change. Runs once per version bump.
+ */
+function bd_consent_apply_policy_version(): void {
+    $applied=(int)get_option('bd_consent_applied_policy_version',0);
+    if($applied===BD_CONSENT_POLICY_VERSION) return;
+    // First install: there is no prior policy version, so nothing to purge.
+    if($applied===0) {
+        update_option('bd_consent_applied_policy_version',BD_CONSENT_POLICY_VERSION,false);
+        return;
+    }
+    // Partial load: only purge when every purge function is available, so a
+    // missing plugin cannot wipe a subset of the stats.
+    if(!function_exists('bd_stats_purge_all')||!function_exists('bd_statdesk_purge_all')||!function_exists('bd_sessions_purge_all')) return;
+    bd_stats_purge_all();
+    bd_statdesk_purge_all();
+    bd_sessions_purge_all();
+    update_option('bd_consent_applied_policy_version',BD_CONSENT_POLICY_VERSION,false);
+}
+add_action('init','bd_consent_apply_policy_version',1);
+
+/**
+ * Trim stored data to the current data level. Called when the level changes.
+ *   minimal  : remove heat rows and session rows; blank desk/language in stats/geo.
+ *   standard : remove heat rows and session rows; keep desk/language.
+ *   full     : keep everything.
+ */
+function bd_consent_trim_to_level(string $level): void {
+    if(function_exists('bd_stats_trim_to_level')) bd_stats_trim_to_level($level);
+    if(function_exists('bd_statdesk_trim_to_level')) bd_statdesk_trim_to_level($level);
+    if(function_exists('bd_sessions_trim_to_level')) bd_sessions_trim_to_level($level);
+}
+
 /** Remove log rows older than the retention window. Returns the count. */
 function bd_consent_purge_old(?string $today=null): int {
     global $wpdb;
     $today=$today??current_time('Y-m-d');
+    // Consent records are legal evidence of the choice: keep them for the consent
+    // retention window (365 days), independent of the shared stats retention.
     $cut=gmdate('Y-m-d H:i:s',strtotime($today.' 00:00:00 UTC')-BD_CONSENT_RETENTION_DAYS*86400);
     return (int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_consent_table().' WHERE created_at < %s',$cut));
 }

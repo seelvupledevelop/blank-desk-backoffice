@@ -49,12 +49,12 @@ The custom readers plugin stays the one authority for subscription state. Reason
 3. The parts we miss (drip, gifts, groups, a second gateway, revenue reports) are offers for later, not gaps in
    the wall. None of them is needed to sell one digital plan.
 
-What we take from PMPro without taking its code: per-story teaser length, category rules, email confirmation,
-manual grants and a revenue report. They are listed as ideas in `docs/architecture/16-membership-suite.md`, not built.
+What we take from PMPro without taking its code: email confirmation and manual grants are built. Per-story
+teaser length, category rules and a revenue report remain ideas in `docs/architecture/16-membership-suite.md`.
 
 ## Measured proof (staging 8181, 2026-12-14)
 
-`wp eval-file wp-content/plugins/blank-desk-readers/tests/live-membership.php` → **23 passed, 0 failed**.
+`wp eval-file wp-content/plugins/blank-desk-readers/tests/live-membership.php` → **27 passed, 0 failed**.
 
 | Case | Result |
 |---|---|

@@ -1,6 +1,6 @@
 # Agents — Start Here
 
-Read `.rules/` first. Every change must append to the Mainchangelog .txt file (`Mainchangelog-YYYY-MM-DD.txt`) in the root folder. The package is 18 plugins and 22 `bd_*` tables.
+Read `.rules/` first. Every change must append to the Mainchangelog .txt file (`Mainchangelog-YYYY-MM-DD.txt`) in the root folder. The package is 24 plugins and 32 `bd_*` tables.
 
 ## Team and ownership
 | Agent file | Owns | Code and docs it works in |
@@ -16,6 +16,8 @@ Read `.rules/` first. Every change must append to the Mainchangelog .txt file (`
 | `readers.md` | Accounts, login, dashboard, cookie preferences, newsletter, paid/free, retention, privacy, SMTP and Stripe config states | `plugins/blank-desk-readers` (`includes/account.php`, `includes/prefs.php`, `includes/newsletter.php`, `includes/retention.php`, `includes/admin.php`, `includes/mailer.php`, `includes/billing.php`, `includes/campaign.php`, `tests/live-membership.php`, `tests/live-readers.php`, `tests/http-flow.sh`, `tests/mail-flow.sh`, `tests/live-stripe.php`, `tests/stripe-flow.sh`, `tests/live-campaign.php`, `tests/campaign-flow.sh`, `tests/live-recon.php`, `tests/live-checkout.php`) |
 | `ads-media.md` | Ads slots, newsletter, social, podcast, video, YouTube OAuth state and mock | `plugins/blank-desk-ads` (`includes/admin.php`, `tests/live-ads.php`), `plugins/blank-desk-distribution`, `plugins/blank-desk-media` (`includes/youtube.php`, `tests/live-media.php`) |
 | `scheduler.md` | JobDesk queue runner, Action Scheduler bridge, retries, per-item outcome | `plugins/blank-desk-scheduler`, `docs/jobdesk-plugin.md` |
+| `activity.md` | Activity and user logs: events, GDPR, export and erase | `docs/activity-users-plan.md`, `docs/architecture/18-activity-users-logs.md` |
+| `backup.md` | Backup and restore design: manifest, schedule, missing plugin list | `docs/backup-restore-plan.md`, `docs/architecture/17-backup-restore.md` |
 | `migration.md` | Legacy `change-*` and the import/migrate screen | `plugins/blank-desk-compat`, `plugins/blank-desk-editorial` (`bd_import_stories`) |
 
 ## Commands that exist today (all run from the root folder)
@@ -47,7 +49,8 @@ cd wordpress-plain && sh setup.sh
 
 # release upgrade path (paid state must survive)
 docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
-  --allow-root eval-file wp-content/plugins/blank-desk-core/tests/live-upgrade.php   # 26 checks
+  --allow-root eval-file wp-content/plugins/blank-desk-core/tests/live-upgrade.php   # 31 checks
+  --allow-root eval-file wp-content/plugins/blank-desk-core/tests/live-settings-capability.php   # 38 checks
 sh scripts/restore-package.sh                                                     # restore from package + migrate
 
 # reader module checks
@@ -83,7 +86,7 @@ cd blank-desk-backoffice/blank-desk && sh scripts/build-zips.sh
 # fresh blank WordPress from the 17 dist zips (clean room; uses ports 8481/3487/8425)
 sh scripts/install-package.sh bd-clean-a
 
-# full smoke inside the clean room (18 plugins, 22 tables, admin menus, REST routes, notices)
+# full smoke inside the clean room (19 plugins, 23 tables, admin menus, REST routes, notices)
 cp scripts/suite-smoke.php /tmp/bd-install-XXXXXX/www/suite-smoke.php
 wp eval-file suite-smoke.php --allow-root
 

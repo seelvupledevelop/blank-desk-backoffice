@@ -53,6 +53,12 @@ function bd_stats_record(int $storyId, ?string $day=null): bool {
     $day=$day??current_time('Y-m-d');
     $desk=(string)get_post_meta($storyId,'bd_edition',true);
     $lang=(string)get_post_meta($storyId,'bd_language',true);
+    // Data collection level gates how much we store. Without the consent plugin,
+    // keep the previous full behaviour so installs without consent still work.
+    if(function_exists('bd_data_level_includes')){
+        if(!bd_data_level_includes('desk')) $desk='';
+        if(!bd_data_level_includes('language')) $lang='';
+    }
     $done=$wpdb->query($wpdb->prepare(
         "INSERT INTO {$table} (story_id,desk,language,day,views) VALUES (%d,%s,%s,%s,1)
          ON DUPLICATE KEY UPDATE views=views+1",
@@ -89,11 +95,27 @@ function bd_stats_totals(string $from, string $to): array {
     return ['from'=>$from,'to'=>$to,'total'=>$total,'stories'=>$stories,'desks'=>$desks,'languages'=>$langs];
 }
 
+/** Delete all collected stats rows (used on policy change). */
+function bd_stats_purge_all(): void {
+    global $wpdb;
+    $wpdb->query('TRUNCATE TABLE '.bd_stats_table());
+}
+
+/** Trim stored stats to the given data level. */
+function bd_stats_trim_to_level(string $level): void {
+    global $wpdb;
+    $t=bd_stats_table();
+    if($level==='minimal') {
+        $wpdb->query("UPDATE {$t} SET desk='', language=''");
+    }
+}
+
 /** Remove rows older than the retention window. Returns the deleted count. */
 function bd_stats_purge_old(?string $today=null): int {
     global $wpdb;
     $today=$today??current_time('Y-m-d');
-    $cut=gmdate('Y-m-d',strtotime($today.' 00:00:00 UTC') - BD_STATS_RETENTION_DAYS*86400);
+    $days=function_exists('bd_retention_days')?bd_retention_days():BD_STATS_RETENTION_DAYS;
+    $cut=gmdate('Y-m-d',strtotime($today.' 00:00:00 UTC') - $days*86400);
     return (int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_stats_table().' WHERE day < %s',$cut));
 }
 

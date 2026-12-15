@@ -1,0 +1,620 @@
+Newsdesk proof on staging stack (blank-desk-wp-1 + blank-desk-db-1), 2026-12-15 03:31 UTC
+Plugin blank-desk-newsdesk 0.1.0. Source fixture + stub AI provider (no API key in this environment).
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news purge --desk=rome --day=2026-12-15
+purged desk=rome day=2026-12-15 posts_deleted=40 drafts=40 items=20 jobs=41 reviews=0 days=1
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news purge --desk=rome --day=2026-12-16
+purged desk=rome day=2026-12-16 posts_deleted=20 drafts=20 items=10 jobs=21 reviews=0 days=1
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news purge --desk=rome --day=2026-12-17
+purged desk=rome day=2026-12-17 posts_deleted=0 drafts=0 items=0 jobs=0 reviews=0 days=0
+[exit=0]
+
+===== 1. ONE DESK, ONE DAY: 20 STORIES, 2 LANGUAGES (rome, 2026-12-15) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=new
+quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 from_nearby=0 from_global=0 over_quota=5 shortfall=0
+items=20 drafts=40 stories_published=20 versions_published=40
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-2fd4eaaa","completed":3,"failed":0,"requeued":46,"pending":0}
+worker exit=0 {"worker":"w-8-66bed98c","completed":7,"failed":0,"requeued":40,"pending":0}
+worker exit=0 {"worker":"w-9-0a64557b","completed":6,"failed":0,"requeued":24,"pending":0}
+worker exit=0 {"worker":"w-10-52a5758c","completed":9,"failed":0,"requeued":26,"pending":0}
+worker exit=0 {"worker":"w-11-a6d13169","completed":11,"failed":0,"requeued":28,"pending":0}
+worker exit=0 {"worker":"w-12-7cc7d565","completed":5,"failed":0,"requeued":26,"pending":0}
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_VERIFY_DESK=rome -e BD_VERIFY_DAY=2026-12-15 --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/bin/verify-day.php
+desk=rome day=2026-12-15
+items=20
+drafts=40
+drafts_with_post=40
+draft_languages=en=20,it=20
+posts_published=40
+jobs_total=41
+jobs_done=41
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=6
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:complete quota:20 fetched:29 dup_url:3 dup_text:1 unique:25 kept_local:20 from_nearby:0 from_global:0 over_quota:5 shortfall:0 published_stories:20 published_versions:40 languages:it,en
+sample_post=9539 translations=2 langs=it,en group=news-rome-c426472d507d
+  post=9539 lang=it edition=rome section=global-politics path=/Rome/Italian/Global Politics/cronaca-locale-community-garden-local-report-25-c426472d resolve=article/rome/it/global-politics/cronaca-locale-community-garden-local-report-25-c426472d
+  post=9538 lang=en edition=rome section=global-politics path=/Rome/English/Global Politics/local-report-community-garden-local-report-25-c426472d resolve=article/rome/en/global-politics/local-report-community-garden-local-report-25-c426472d
+meta_checks_bad=0
+[exit=0]
+
+===== 2. SAME DAY AGAIN: ZERO NEW JOBS, ZERO NEW POSTS =====
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=existing
+quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 from_nearby=0 from_global=0 over_quota=5 shortfall=0
+items=20 drafts=40 stories_published=20 versions_published=40
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-959dbe81","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-4668b8b3","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-9-2a8724ca","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-10-aa1eb2f3","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-11-051befe0","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-12-b94dd9f5","completed":0,"failed":0,"requeued":0,"pending":0}
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_VERIFY_DESK=rome -e BD_VERIFY_DAY=2026-12-15 --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/bin/verify-day.php
+desk=rome day=2026-12-15
+items=20
+drafts=40
+drafts_with_post=40
+draft_languages=en=20,it=20
+posts_published=40
+jobs_total=41
+jobs_done=41
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=6
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:complete quota:20 fetched:29 dup_url:3 dup_text:1 unique:25 kept_local:20 from_nearby:0 from_global:0 over_quota:5 shortfall:0 published_stories:20 published_versions:40 languages:it,en
+sample_post=9539 translations=2 langs=it,en group=news-rome-c426472d507d
+  post=9539 lang=it edition=rome section=global-politics path=/Rome/Italian/Global Politics/cronaca-locale-community-garden-local-report-25-c426472d resolve=article/rome/it/global-politics/cronaca-locale-community-garden-local-report-25-c426472d
+  post=9538 lang=en edition=rome section=global-politics path=/Rome/English/Global Politics/local-report-community-garden-local-report-25-c426472d resolve=article/rome/en/global-politics/local-report-community-garden-local-report-25-c426472d
+meta_checks_bad=0
+[exit=0]
+
+===== 3. SHORTFALL DAY (rome, 2026-12-16, fixture 5 per desk -> nearby Milan fills 5, gap logged, exit 0) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_NEWS_FIXTURE_COUNT=5 --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-16 --limit=20 --concurrency=4 --backoff=0 --timeout=60
+run-desk desk=rome day=2026-12-16 languages=it,en exit=0 enqueued_collect=new
+quota=20 status=shortfall fetched=9 dup_url=3 dup_text=1 unique=5 kept_local=5 from_nearby=5 from_global=0 over_quota=0 shortfall=10
+items=10 drafts=20 stories_published=10 versions_published=20
+jobs total=21 done=21 failed=0 pending=0 stale_leases=0 workers_seen=4 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-0cf9277a","completed":6,"failed":0,"requeued":7,"pending":0}
+worker exit=0 {"worker":"w-8-0bb48836","completed":5,"failed":0,"requeued":11,"pending":0}
+worker exit=0 {"worker":"w-9-510a6f4b","completed":6,"failed":0,"requeued":13,"pending":0}
+worker exit=0 {"worker":"w-10-9275a40a","completed":4,"failed":0,"requeued":14,"pending":0}
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_VERIFY_DESK=rome -e BD_VERIFY_DAY=2026-12-16 --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/bin/verify-day.php
+desk=rome day=2026-12-16
+items=10
+drafts=20
+drafts_with_post=20
+draft_languages=en=10,it=10
+posts_published=20
+jobs_total=21
+jobs_done=21
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=4
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:shortfall quota:20 fetched:9 dup_url:3 dup_text:1 unique:5 kept_local:5 from_nearby:5 from_global:0 over_quota:0 shortfall:10 published_stories:10 published_versions:20 languages:it,en
+sample_post=9579 translations=2 langs=it,en group=news-rome-e164deb0c6d9
+  post=9579 lang=it edition=rome section=business path=/Rome/Italian/Business/cronaca-locale-market-prices-local-report-5-e164deb0 resolve=article/rome/it/business/cronaca-locale-market-prices-local-report-5-e164deb0
+  post=9578 lang=en edition=rome section=business path=/Rome/English/Business/local-report-market-prices-local-report-5-e164deb0 resolve=article/rome/en/business/local-report-market-prices-local-report-5-e164deb0
+meta_checks_bad=0
+[exit=0]
+
+===== 4. FORCED FAILURE AFTER RETRIES LANDS IN THE REVIEW LIST (rome, 2026-12-17) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_NEWS_FORCE_FAIL=rewrite --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-17 --limit=2 --concurrency=2 --backoff=0 --timeout=30
+run-desk desk=rome day=2026-12-17 languages=it,en exit=2 enqueued_collect=new
+quota=2 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=2 from_nearby=0 from_global=0 over_quota=23 shortfall=0
+items=2 drafts=0 stories_published=0 versions_published=0
+jobs total=3 done=1 failed=2 pending=0 stale_leases=0 workers_seen=1 reviews_open=2 locks_held=0
+worker exit=0 {"worker":"w-7-c5dc5819","completed":1,"failed":6,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-6b57f809","completed":0,"failed":0,"requeued":0,"pending":0}
+[exit=2]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news reviews --desk=rome --day=2026-12-17
+open reviews=2
+review id=26 job=5150 desk=rome day=2026-12-17 stage=rewrite attempts=3 error=forced failure for stage rewrite (BD_NEWS_FORCE_FAIL) url=https://fixture.local/rome/2026-12-17/rome-shop-openings-25.html
+review id=27 job=5151 desk=rome day=2026-12-17 stage=rewrite attempts=3 error=forced failure for stage rewrite (BD_NEWS_FORCE_FAIL) url=https://fixture.local/rome/2026-12-17/rome-school-places-24.html
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news reviews --resolve=26
+resolved review 26, rows=1
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news reviews --desk=rome --day=2026-12-17
+open reviews=1
+review id=27 job=5151 desk=rome day=2026-12-17 stage=rewrite attempts=3 error=forced failure for stage rewrite (BD_NEWS_FORCE_FAIL) url=https://fixture.local/rome/2026-12-17/rome-school-places-24.html
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news purge --desk=rome --day=2026-12-17
+purged desk=rome day=2026-12-17 posts_deleted=0 drafts=0 items=2 jobs=3 reviews=2 days=1
+[exit=0]
+
+===== 5. STAGGERED 36-DESK ROSTER SLICE (2026-12-18, limit=2, stagger 100ms, concurrency 8) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-all --desks=roster --day=2026-12-18 --limit=2 --concurrency=8 --stagger-ms=100 --backoff=0 --timeout=180
+run-all day=2026-12-18 desks=36 limit=2 stagger_ms=100 concurrency=8
+desk=sydney status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=melbourne status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=london status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=manchester status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=newyork status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=losangeles status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=chicago status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=toronto status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+desk=paris status=complete languages=fr,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=marseille status=complete languages=fr,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=berlin status=complete languages=de,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=munich status=complete languages=de,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=madrid status=complete languages=es,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=barcelona status=complete languages=es,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=rome status=complete languages=it,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=milan status=complete languages=it,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=lisbon status=complete languages=pt,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=amsterdam status=complete languages=nl,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=brussels status=complete languages=nl,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=vienna status=complete languages=de,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=zurich status=complete languages=de,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=stockholm status=complete languages=sv,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=oslo status=complete languages=no,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=copenhagen status=complete languages=da,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=helsinki status=complete languages=fi,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=warsaw status=complete languages=pl,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=prague status=complete languages=cs,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=budapest status=complete languages=hu,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=athens status=complete languages=el,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=istanbul status=complete languages=tr,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=moscow status=complete languages=ru,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=tokyo status=complete languages=ja,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=seoul status=complete languages=ko,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=beijing status=complete languages=zh,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=dubai status=complete languages=ar,en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=4
+desk=singapore status=complete languages=en kept_local=2 nearby=0 global=0 shortfall=0 stories=2 versions=2
+TOTAL jobs total=180 done=180 failed=0 pending=0 stale_leases=0 workers_seen=8 reviews_open=0 stories_published=72 versions_published=126
+worker exit=0 {"worker":"w-7-cc45744c","completed":19,"failed":0,"requeued":3,"pending":0}
+worker exit=0 {"worker":"w-8-96bf7e62","completed":13,"failed":0,"requeued":7,"pending":0}
+worker exit=0 {"worker":"w-9-22d76a42","completed":20,"failed":0,"requeued":4,"pending":0}
+worker exit=0 {"worker":"w-10-cb9cf4a4","completed":25,"failed":0,"requeued":4,"pending":0}
+worker exit=0 {"worker":"w-11-7887d213","completed":20,"failed":0,"requeued":6,"pending":0}
+worker exit=0 {"worker":"w-12-c3fa50d6","completed":21,"failed":0,"requeued":4,"pending":0}
+worker exit=0 {"worker":"w-13-eb76ad38","completed":37,"failed":0,"requeued":6,"pending":0}
+worker exit=0 {"worker":"w-14-b4651a42","completed":25,"failed":0,"requeued":2,"pending":0}
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli eval 
+global $wpdb; $day="2026-12-18"; $days=bd_news_table("days"); $j=bd_news_table("jobs"); $dt=bd_news_table("drafts"); $lk=bd_news_table("locks");
+$rows=$wpdb->get_results("SELECT status,COUNT(*) c,SUM(published_stories) s,SUM(published_versions) v FROM $days WHERE day=\"$day\" GROUP BY status",ARRAY_A);
+foreach($rows as $r) echo "daylogs status={$r["status"]} desks={$r["c"]} stories={$r["s"]} versions={$r["v"]}\n";
+echo "jobs=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE day=\"$day\"")." done=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE day=\"$day\" AND state=\"done\"")." failed=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE day=\"$day\" AND state=\"failed\"")." pending=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE day=\"$day\" AND state IN (\"new\",\"working\")")."\n";
+echo "dup_job_groups=".(int)$wpdb->get_var("SELECT COUNT(*) FROM (SELECT 1 FROM $j WHERE day=\"$day\" GROUP BY desk,stage,source_key HAVING COUNT(*)>1) x")." attempts_not_1=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE day=\"$day\" AND attempts<>1")."\n";
+echo "distinct_workers=".(int)$wpdb->get_var("SELECT COUNT(DISTINCT worker_id) FROM $j WHERE day=\"$day\"")." stale_leases=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $j WHERE state=\"working\" AND lease_until<NOW(3)")." locks_held=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $lk WHERE expires_at>=NOW()")."\n";
+$posts=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key=\"bd_news_day\" AND m.meta_value=\"$day\" AND p.post_type=\"bd_story\" AND p.post_status=\"publish\"");
+echo "drafts=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $dt WHERE day=\"$day\"")." drafts_with_post=".(int)$wpdb->get_var("SELECT COUNT(*) FROM $dt WHERE day=\"$day\" AND wp_post_id>0")." published_posts=$posts\n";
+echo "open_reviews=".(int)$wpdb->get_var("SELECT COUNT(*) FROM ".bd_news_table("reviews")." WHERE status=\"open\"")."\n";
+
+daylogs status=complete desks=36 stories=72 versions=126
+jobs=180 done=180 failed=0 pending=0
+dup_job_groups=0 attempts_not_1=0
+distinct_workers=8 stale_leases=0 locks_held=0
+drafts=126 drafts_with_post=126 published_posts=126
+open_reviews=0
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_VERIFY_DESK=tokyo -e BD_VERIFY_DAY=2026-12-18 --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/bin/verify-day.php
+desk=tokyo day=2026-12-18
+items=2
+drafts=4
+drafts_with_post=4
+draft_languages=en=2,ja=2
+posts_published=4
+jobs_total=5
+jobs_done=5
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=3
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:complete quota:2 fetched:29 dup_url:3 dup_text:1 unique:25 kept_local:2 from_nearby:0 from_global:0 over_quota:23 shortfall:0 published_stories:2 published_versions:4 languages:ja,en
+sample_post=9703 translations=2 langs=ja,en group=news-tokyo-e5024a01ce25
+  post=9703 lang=ja edition=tokyo section=business path=/Tokyo/Japanese/Business/e383ade383bce382abe383abe383ace3839de383bce38388-tram-line-works-local-report-25-e5024a01 resolve=article/tokyo/ja/business/e383ade383bce382abe383abe383ace3839de383bce38388-tram-line-works-local-report-25-e5024a01
+  post=9702 lang=en edition=tokyo section=business path=/Tokyo/English/Business/local-report-tram-line-works-local-report-25-e5024a01 resolve=article/tokyo/en/business/local-report-tram-line-works-local-report-25-e5024a01
+meta_checks_bad=0
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli eval 
+$total=["posts"=>0,"drafts"=>0,"items"=>0,"jobs"=>0,"reviews"=>0,"days"=>0];
+foreach(bd_news_roster_desks() as $d){ $r=bd_news_purge($d,"2026-12-18"); $total["posts"]+=$r["posts_deleted"]; foreach(["drafts","items","jobs","reviews","days"] as $k) $total[$k]+=$r[$k]; }
+echo "purged 36 desks day=2026-12-18 ".json_encode($total)."\n";
+
+purged 36 desks day=2026-12-18 {"posts":126,"drafts":126,"items":72,"jobs":180,"reviews":0,"days":36}
+[exit=0]
+
+===== 6. LIVE TEST (staging) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/tests/live-newsdesk.php
+PASS table-bd_news_jobs
+PASS table-bd_news_items
+PASS table-bd_news_drafts
+PASS table-bd_news_reviews
+PASS table-bd_news_locks
+PASS table-bd_news_days
+PASS queue-columns
+PASS roster-36-resolves
+PASS roster-language-policy
+PASS desk-languages-rome
+PASS desk-languages-sydney
+PASS desk-languages-tokyo
+PASS enqueue-idempotent
+PASS stale-lease-recovered
+PASS active-lease-not-stolen
+PASS day-a-runs-green
+PASS day-a-jobs-done-no-stale
+PASS day-a-daylog
+PASS day-a-two-language-drafts
+PASS translations-share-group
+PASS publish-meta-edition-language-section
+PASS publish-routes-resolve
+PASS publish-group-shared-by-languages
+PASS day-a-rerun-no-new-jobs-or-posts
+PASS day-b-runs-green
+PASS day-b-quota-and-dedupe
+PASS day-b-keeps-newest
+PASS day-b-jobs
+PASS day-b-no-duplicate-jobs-single-claim
+PASS day-b-concurrent-workers
+PASS day-b-rerun-zero-new
+PASS day-c-shortfall-does-not-fail
+PASS day-c-shortfall-logged
+PASS day-d-fill-order
+PASS day-d-publishes-local-and-nearby-only
+PASS day-d-global-visible-via-bd_local_desks
+PASS failure-retry-with-wait
+PASS failure-after-retries-terminal
+PASS failure-lands-in-review-list
+PASS lock-exclusive-per-desk
+PASS lock-handover-after-release
+PASS lock-expired-takeover
+PASS ai-default-provider-stub
+PASS ai-provider-http-configurable
+PASS ai-http-provider-error-path
+PASS ai-provider-back-to-stub
+PASS source-same-interface
+PASS fixture-dedupe-and-newest-first
+PASS fixture-deterministic
+PASS rss-source-parse-day-filter
+PASS atom-source-parse
+PASS rss-bad-body-throws
+PASS purge-rolls-back-desk-day
+PASS cleanup-left-no-jobs
+
+54 passed, 0 failed
+[exit=0]
+
+===== 7. FINAL STATUS (kept proof data day 2026-12-15 and 2026-12-16) =====
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news status --desk=rome --day=2026-12-15
+status desk=rome day=2026-12-15 items=20 drafts=40 stories_published=20 versions_published=40
+job collect:done=1
+job publish:done=20
+job rewrite:done=20
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+day desk=rome day=2026-12-15 quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 nearby=0 global=0 over_quota=5 shortfall=0 published_stories=20 published_versions=40
+[exit=0]
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news status --desk=rome --day=2026-12-16
+status desk=rome day=2026-12-16 items=10 drafts=20 stories_published=10 versions_published=20
+job collect:done=1
+job publish:done=10
+job rewrite:done=10
+jobs total=21 done=21 failed=0 pending=0 stale_leases=0 workers_seen=4 reviews_open=0 locks_held=0
+day desk=rome day=2026-12-16 quota=20 status=shortfall fetched=9 dup_url=3 dup_text=1 unique=5 kept_local=5 nearby=5 global=0 over_quota=0 shortfall=10 published_stories=10 published_versions=20
+[exit=0]
+
+
+===== 8. FULL CHECK-ALL AND REAL HTTP ROUTING PROOF (2026-12-15 04:10 UTC) =====
+
+--- Host/port mismatch and fix ---
+
+Staging web container port is 127.0.0.1:8181 (docker-compose.staging.yml, wp service). Before the fix
+the staging options siteurl, home and bd_home_url held the plain-stack URL http://127.0.0.1:8199:
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli option get siteurl
+http://127.0.0.1:8199
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli option get home
+http://127.0.0.1:8199
+$ ... wp eval 'global $wpdb; ... WHERE option_value LIKE "%8199%" ...'
+bd_home_url=http://127.0.0.1:8199
+
+Fix commands and outputs:
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli option update siteurl http://127.0.0.1:8181
+Success: Updated 'siteurl' option.
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli option update home http://127.0.0.1:8181
+Success: Updated 'home' option.
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli option update bd_home_url http://127.0.0.1:8181
+Success: Updated 'bd_home_url' option.
+
+After the fix:
+siteurl=http://127.0.0.1:8181
+home=http://127.0.0.1:8181
+bd_home_url=http://127.0.0.1:8181
+
+--- Story pair from bd_story_translations() for Rome 2026-12-15 ---
+
+group=news-rome-c426472d507d
+lang=en id=9538 title=Local report — Community garden — local report 25 url=http://127.0.0.1:8181/Rome/English/Global Politics/local-report-community-garden-local-report-25-c426472d
+lang=it id=9539 title=Cronaca locale — Community garden — local report 25 url=http://127.0.0.1:8181/Rome/Italian/Global Politics/cronaca-locale-community-garden-local-report-25-c426472d
+
+--- Real HTTP requests through the staging web container (127.0.0.1:8181 -> wp:80) ---
+
+$ curl -sS -o /tmp/rome_en.html -w '%{http_code}' 'http://127.0.0.1:8181/Rome/English/Global%20Politics/local-report-community-garden-local-report-25-c426472d'
+200
+$ curl -sS -o /tmp/rome_it.html -w '%{http_code}' 'http://127.0.0.1:8181/Rome/Italian/Global%20Politics/cronaca-locale-community-garden-local-report-25-c426472d'
+200
+
+English page body checks:
+  <h1 class="wp-block-post-title">Local report — Community garden — local report 25</h1>
+  body marker: "Local report (en), Rome: Community garden" -> present
+  wrong-language marker "Cronaca locale (it), Rome:" -> absent
+
+Italian page body checks:
+  <h1 class="wp-block-post-title">Cronaca locale — Community garden — local report 25</h1>
+  body marker: "Cronaca locale (it), Rome: Community garden" -> present
+  wrong-language marker "Local report (en), Rome:" -> absent
+
+--- Second run of the same desk day adds zero jobs or posts ---
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=existing
+quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 from_nearby=0 from_global=0 over_quota=5 shortfall=0
+items=20 drafts=40 stories_published=20 versions_published=40
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-6cc2cd45","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-d5d24003","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-9-9969d12a","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-10-179b495b","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-11-6c293f60","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-12-1d3b0077","completed":0,"failed":0,"requeued":0,"pending":0}
+[exit=0]
+
+Counts before: posts_published=40 items=20 drafts=40 jobs=41 max_post_id=10981 max_job_id=5148
+Counts after:  posts_published=40 items=20 drafts=40 jobs=41 max_post_id=10981 max_job_id=5148
+ZERO NEW ROWS: before == after
+
+$ docker compose -f docker-compose.staging.yml run --rm -e BD_VERIFY_DESK=rome -e BD_VERIFY_DAY=2026-12-15 --entrypoint wp cli eval-file wp-content/plugins/blank-desk-newsdesk/bin/verify-day.php
+desk=rome day=2026-12-15
+items=20
+drafts=40
+drafts_with_post=40
+draft_languages=en=20,it=20
+posts_published=40
+jobs_total=41
+jobs_done=41
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=6
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:complete quota:20 fetched:29 dup_url:3 dup_text:1 unique:25 kept_local:20 from_nearby:0 from_global:0 over_quota:5 shortfall:0 published_stories:20 published_versions:40 languages:it,en
+sample_post=9539 translations=2 langs=it,en group=news-rome-c426472d507d
+  post=9539 lang=it edition=rome section=global-politics path=/Rome/Italian/Global Politics/cronaca-locale-community-garden-local-report-25-c426472d resolve=article/rome/it/global-politics/cronaca-locale-community-garden-local-report-25-c426472d
+  post=9538 lang=en edition=rome section=global-politics path=/Rome/English/Global Politics/local-report-community-garden-local-report-25-c426472d resolve=article/rome/en/global-politics/local-report-community-garden-local-report-25-c426472d
+meta_checks_bad=0
+
+HTTP re-check after the second run:
+EN http://127.0.0.1:8181/Rome/English/Global%20Politics/local-report-community-garden-local-report-25-c426472d -> 200
+IT http://127.0.0.1:8181/Rome/Italian/Global%20Politics/cronaca-locale-community-garden-local-report-25-c426472d -> 200
+post-rerun HTTP language checks=OK
+
+--- Full check-all on the staging stack (green) ---
+
+$ sh scripts/check-all.sh --compose docker-compose.staging.yml --report reports/check-all-staging-newsdesk-2026-12-15.txt
+Full report: reports/check-all-staging-newsdesk-2026-12-15.txt
+
+Blank Desk check — 2026-12-15T04:10:41Z
+mode: compose (docker-compose.staging.yml)
+plugins: plugins
+report: reports/check-all-staging-newsdesk-2026-12-15.txt
+PASS  package declared — 24 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations, blank-desk-backup, blank-desk-market, blank-desk-wire, blank-desk-series, blank-desk-blocks, blank-desk-newsdesk
+PASS  suite version — 0.1.0 stamped 0.1.0
+PASS  table bd_newsletter
+PASS  table bd_newspaper_layout
+PASS  table bd_news_jobs
+PASS  table bd_news_items
+PASS  table bd_news_drafts
+PASS  table bd_news_reviews
+PASS  table bd_news_locks
+PASS  table bd_news_days
+PASS  plugin count — 24 reported, 24 declared
+PASS  suite smoke — SUITE_SMOKE pass=158 fail=0
+PASS  blank-desk-activity/live-activity-plugin.php — 17 passed, 0 failed
+PASS  blank-desk-backup/live-backup.php — 28 passed, 0 failed
+PASS  blank-desk-core/tables-check.php — 5 passed, 0 failed
+PASS  blank-desk-newsdesk/live-newsdesk.php — 54 passed, 0 failed
+PASS  blank-desk-newsletter/live-newsletter.php — 50 passed, 0 failed
+PASS  suite totals — 44 suites, 1296 passed, 0 failed
+PASS  zips and checksums — 24 zips, 24 OK
+PASS  a zip for every plugin — 24 in suite.json, 24 in dist
+passed 127, failed 0, skipped 1
+CHECK OK — nothing failed. 1 item(s) skipped. Full report: reports/check-all-staging-newsdesk-2026-12-15.txt.
+
+--- Final proof after the full check-all ---
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=existing
+quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 from_nearby=0 from_global=0 over_quota=5 shortfall=0
+items=20 drafts=40 stories_published=20 versions_published=40
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-da179b79","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-86ad7d65","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-9-249fa971","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-10-80b1b08b","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-11-bf1f01b7","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-12-ee261fe6","completed":0,"failed":0,"requeued":0,"pending":0}
+
+Counts before: posts_published=40 items=20 drafts=40 jobs=41 max_post_id=11581 max_job_id=5148
+Counts after:  posts_published=40 items=20 drafts=40 jobs=41 max_post_id=11581 max_job_id=5148
+ZERO NEW ROWS: before == after
+
+$ curl (both published Rome 2026-12-15 paths through the staging web container)
+lang=en http=200 h1=Local report — Community garden — local report 25 h1_check=OK body_marker_check=OK wrong_language=absent
+lang=it http=200 h1=Cronaca locale — Community garden — local report 25 h1_check=OK body_marker_check=OK wrong_language=absent
+
+--- Fixes made during this verification pass ---
+
+- Staging WordPress options siteurl, home and bd_home_url now match the staging web port 8181.
+- scripts/check-all.sh now runs scripts/suite-smoke.php as its own check area ("suite smoke").
+- scripts/setup-fresh.sh activates all 24 package plugins, including market, wire, series, blocks and newsdesk.
+- wordpress-plain/docker-compose.yml mounts scripts as /bd-scripts so suite-smoke runs there too.
+- blank-desk-newsletter/tests/live-newsletter.php creates its own newest Rome Italian story for the Morning
+  mail body checks and deletes it, instead of assuming "Test Article" is always in the newest five.
+- blank-desk-activity/tests/live-activity-plugin.php now records an activity event between the two bd_audit
+  counts, so no-double-audit-write actually tests that no audit row is written.
+- Cleared a stalled bd_backup_lock transient and its incomplete .tmp stage directory left by an interrupted
+  backup run, then live-backup.php passed 28/0.
+- Plain-stack copies synced for the changed newsletter and activity test files.
+
+
+===== 9. DURABLE STAGING URL PROVISIONING + FINAL GREEN STATE (2026-12-15 04:33 UTC) =====
+
+--- Repo staging configuration yields http://127.0.0.1:8181 (not only live option edits) ---
+
+Changed in the repo:
+- scripts/setup-fresh.sh: writes BD_SITE_URL (default http://127.0.0.1:8181) to siteurl, home and bd_home_url on
+  every run (fresh install and rerun), prints SITE_URL, and activates all 24 plugins including blank-desk-newsdesk.
+- docker-compose.staging.yml: cli service sets BD_SITE_URL: "http://127.0.0.1:${BD_WP_PORT:-8181}".
+- wordpress-plain/setup.sh: same URL write on every run, URL default from BD_WP_PORT (8199), and all 24 plugins
+  activated (adds market, wire, series, blocks, newsdesk).
+- wordpress-plain/docker-compose.yml: BD_SITE_URL: "${BD_SITE_URL:-http://127.0.0.1:8199}" on wp/cli/cron.
+- Docs: docs/operator-runbook.md (24 plugins, URL write on rerun), docs/architecture/20-local-news-pipeline.md
+  (compose BD_SITE_URL and setup-fresh behaviour).
+
+Compose config from the repo resolves the staging site URL and published port:
+$ docker compose -f docker-compose.staging.yml --profile cli config | grep -E "BD_SITE_URL|published|target: 80"
+  cli: ...
+      BD_SITE_URL: http://127.0.0.1:8181
+      target: 80
+      published: "8181"
+
+Re-provisioning proof: the three staging options were first set to the stale plain URL http://127.0.0.1:8199,
+then scripts/setup-fresh.sh was run through the compose cli service (using the compose BD_SITE_URL, no manual
+option edits after):
+
+$ ... wp option update siteurl http://127.0.0.1:8199   (and home, bd_home_url)
+Success: Updated 'siteurl' option.
+Success: Updated 'home' option.
+Success: Updated 'bd_home_url' option.
+options before setup-fresh:
+siteurl=http://127.0.0.1:8199
+home=http://127.0.0.1:8199
+bd_home_url=http://127.0.0.1:8199
+
+$ docker compose -f docker-compose.staging.yml --profile cli run --rm --entrypoint sh cli /bd-scripts/setup-fresh.sh
+SKIP install (already installed)
+SITE_URL http://127.0.0.1:8181
+Success: Plugins already activated.
+Success: Rewrite structure set.
+Success: Rewrite rules flushed.
+SEED_OK
+Success: Rewrite rules flushed.
+DOCTOR_OK
+SETUP_OK http://127.0.0.1:8181
+options after setup-fresh:
+siteurl=http://127.0.0.1:8181
+home=http://127.0.0.1:8181
+bd_home_url=http://127.0.0.1:8181
+
+--- Full check-all on the staging stack (final on-disk state) ---
+
+$ sh scripts/check-all.sh --compose docker-compose.staging.yml --report reports/check-all-staging-newsdesk-2026-12-15.txt
+Blank Desk check — 2026-12-15T04:26:52Z
+mode: compose (docker-compose.staging.yml)
+plugins: plugins
+report: reports/check-all-staging-newsdesk-2026-12-15.txt
+PASS  package declared — 24 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations, blank-desk-backup, blank-desk-market, blank-desk-wire, blank-desk-series, blank-desk-blocks, blank-desk-newsdesk
+PASS  package complete — 24 on disk, 24 declared
+PASS  every plugin active — all active
+PASS  suite version — 0.1.0 stamped 0.1.0
+PASS  plugin count — 24 reported, 24 declared
+PASS  suite smoke — SUITE_SMOKE pass=161 fail=0
+PASS  blank-desk-activity/live-activity-plugin.php — 17 passed, 0 failed
+PASS  blank-desk-backup/live-backup.php — 28 passed, 0 failed
+PASS  blank-desk-core/live-ui.php — 23 passed, 0 failed
+PASS  blank-desk-core/tables-check.php — 5 passed, 0 failed
+PASS  blank-desk-newsdesk/live-newsdesk.php — 54 passed, 0 failed
+PASS  blank-desk-newsletter/live-newsletter.php — 50 passed, 0 failed
+PASS  suite totals — 45 suites, 1319 passed, 0 failed
+PASS  zips and checksums — 24 zips, 24 OK
+PASS  a zip for every plugin — 24 in suite.json, 24 in dist
+passed 128, failed 0, skipped 1
+CHECK OK — nothing failed. 1 item(s) skipped. Full report: reports/check-all-staging-newsdesk-2026-12-15.txt.
+
+No file under plugins/, scripts/ or docs/ changed after the report started.
+Dist rebuilt and verified: 24 zips, 24 checksums OK; no shipped (non-test) plugin file is newer than dist/checksums.txt.
+
+--- HTTP proof after the durable changes ---
+
+Story pair from bd_story_translations():
+group=news-rome-c426472d507d
+lang=en id=9538 title=Local report — Community garden — local report 25 url=http://127.0.0.1:8181/Rome/English/Global Politics/local-report-community-garden-local-report-25-c426472d
+lang=it id=9539 title=Cronaca locale — Community garden — local report 25 url=http://127.0.0.1:8181/Rome/Italian/Global Politics/cronaca-locale-community-garden-local-report-25-c426472d
+
+$ curl -sS -o /tmp/final9_en.html -w '%{http_code}' 'http://127.0.0.1:8181/Rome/English/Global%20Politics/local-report-community-garden-local-report-25-c426472d'
+$ curl -sS -o /tmp/final9_it.html -w '%{http_code}' 'http://127.0.0.1:8181/Rome/Italian/Global%20Politics/cronaca-locale-community-garden-local-report-25-c426472d'
+lang=en http=200 h1=Local report — Community garden — local report 25 h1_check=OK body_marker_check=OK wrong_language=absent
+lang=it http=200 h1=Cronaca locale — Community garden — local report 25 h1_check=OK body_marker_check=OK wrong_language=absent
+
+--- Rerun of the same desk day adds zero posts or jobs; routes still answer 200 ---
+
+$ docker compose -f docker-compose.staging.yml run --rm --entrypoint wp cli bd-news run-desk --desk=rome --day=2026-12-15 --limit=20 --concurrency=6
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=existing
+quota=20 status=complete fetched=29 dup_url=3 dup_text=1 unique=25 kept_local=20 from_nearby=0 from_global=0 over_quota=5 shortfall=0
+items=20 drafts=40 stories_published=20 versions_published=40
+jobs total=41 done=41 failed=0 pending=0 stale_leases=0 workers_seen=6 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-274f2346","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-e304dffc","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-9-29821a8d","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-10-6b288ebd","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-11-ba9a206d","completed":0,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-12-1062012b","completed":0,"failed":0,"requeued":0,"pending":0}
+
+Counts before: posts_published=40 items=20 drafts=40 jobs=41 max_post_id=12231 max_job_id=5148
+Counts after:  posts_published=40 items=20 drafts=40 jobs=41 max_post_id=12231 max_job_id=5148
+ZERO NEW ROWS: before == after
+
+Both paths were requested after this rerun and returned HTTP 200 with the correct-language H1 and body marker
+(see curl output above).

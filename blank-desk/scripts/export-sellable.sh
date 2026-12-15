@@ -42,6 +42,7 @@ export_one blank-desk-consent Wordpress-Cookie-Consent--ConsentDesk "Cookie Cons
 export_one blank-desk-mail    Wordpress-Mail-Delivery--MailDesk "Mail Delivery"
 export_one blank-desk-statdesk Wordpress-Global-Statistics--StatDesk "Global Statistics"
 export_one blank-desk-scheduler Wordpress-Background-Jobs--JobDesk "Background Jobs"
+export_one blank-desk-backup   Wordpress-Backup-Restore--SafeDesk "Backup Restore"
 export_one blank-desk-presentations Wordpress-Front-Page-Presentations--PageDesk "Front-Page Presentations"
 export_one blank-desk-core Wordpress-Multi-Desk-Newsroom--AtlasDesk "Multi-Desk Newsroom"
 export_one blank-desk-editorial Wordpress-Editorial-Workflow--QuillDesk "Editorial Workflow"

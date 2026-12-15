@@ -40,6 +40,14 @@ services:
       BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
       BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
       BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+      BD_AI_PROVIDER: "${BD_AI_PROVIDER:-auto}"
+      BD_AI_BASE_URL: "${BD_AI_BASE_URL:-}"
+      BD_AI_MODEL: "${BD_AI_MODEL:-}"
+      BD_AI_API_KEY: "${BD_AI_API_KEY:-}"
+      BD_AI_TIMEOUT: "${BD_AI_TIMEOUT:-45}"
+      BD_NEWS_SOURCE: "${BD_NEWS_SOURCE:-auto}"
+      BD_NEWS_FIXTURE_COUNT: "${BD_NEWS_FIXTURE_COUNT:-}"
+      BD_NEWS_FEEDS: "${BD_NEWS_FEEDS:-}"
     volumes:
       - wp_core:/var/www/html
       - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
@@ -62,7 +70,15 @@ services:
       - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
       - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
       # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./dev-plugins/query-monitor:/var/www/html/wp-content/plugins/query-monitor
+      # dev-only: Query Monitor diagnoses slow queries, REST calls, hooks and plugin conflicts on dev and staging; never shipped
       - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
+      - ./plugins/blank-desk-market:/var/www/html/wp-content/plugins/blank-desk-market
+      - ./plugins/blank-desk-wire:/var/www/html/wp-content/plugins/blank-desk-wire
+      - ./plugins/blank-desk-series:/var/www/html/wp-content/plugins/blank-desk-series
+      - ./plugins/blank-desk-blocks:/var/www/html/wp-content/plugins/blank-desk-blocks
+      - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
+      - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
 
   cli:
     image: wordpress:cli-php8.3
@@ -73,6 +89,7 @@ services:
       WORDPRESS_DB_NAME: blankdesk
       WORDPRESS_DB_USER: bd
       WORDPRESS_DB_PASSWORD: "${BD_DB_PASSWORD:-local_only}"
+      BD_SITE_URL: "http://127.0.0.1:${BD_WP_PORT:-8181}"
       BD_MAIL_HOST: "${BD_MAIL_HOST:-mail}"
       BD_MAIL_PORT: "${BD_MAIL_PORT:-1025}"
       BD_MAIL_ENCRYPTION: "${BD_MAIL_ENCRYPTION:-none}"
@@ -81,6 +98,14 @@ services:
       BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
       BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
       BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+      BD_AI_PROVIDER: "${BD_AI_PROVIDER:-auto}"
+      BD_AI_BASE_URL: "${BD_AI_BASE_URL:-}"
+      BD_AI_MODEL: "${BD_AI_MODEL:-}"
+      BD_AI_API_KEY: "${BD_AI_API_KEY:-}"
+      BD_AI_TIMEOUT: "${BD_AI_TIMEOUT:-45}"
+      BD_NEWS_SOURCE: "${BD_NEWS_SOURCE:-auto}"
+      BD_NEWS_FIXTURE_COUNT: "${BD_NEWS_FIXTURE_COUNT:-}"
+      BD_NEWS_FEEDS: "${BD_NEWS_FEEDS:-}"
     volumes:
       - wp_core:/var/www/html
       - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
@@ -103,7 +128,15 @@ services:
       - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
       - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
       # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./dev-plugins/query-monitor:/var/www/html/wp-content/plugins/query-monitor
+      # dev-only: Query Monitor diagnoses slow queries, REST calls, hooks and plugin conflicts on dev and staging; never shipped
       - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
+      - ./plugins/blank-desk-market:/var/www/html/wp-content/plugins/blank-desk-market
+      - ./plugins/blank-desk-wire:/var/www/html/wp-content/plugins/blank-desk-wire
+      - ./plugins/blank-desk-series:/var/www/html/wp-content/plugins/blank-desk-series
+      - ./plugins/blank-desk-blocks:/var/www/html/wp-content/plugins/blank-desk-blocks
+      - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
+      - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
       - ./scripts:/bd-scripts:ro
       - ./tests:/bd-tests:ro
     working_dir: /var/www/html
@@ -125,6 +158,14 @@ services:
       BD_STRIPE_SECRET_KEY: "${BD_STRIPE_SECRET_KEY:-}"
       BD_STRIPE_WEBHOOK_SECRET: "${BD_STRIPE_WEBHOOK_SECRET:-}"
       BD_STRIPE_MODE: "${BD_STRIPE_MODE:-test}"
+      BD_AI_PROVIDER: "${BD_AI_PROVIDER:-auto}"
+      BD_AI_BASE_URL: "${BD_AI_BASE_URL:-}"
+      BD_AI_MODEL: "${BD_AI_MODEL:-}"
+      BD_AI_API_KEY: "${BD_AI_API_KEY:-}"
+      BD_AI_TIMEOUT: "${BD_AI_TIMEOUT:-45}"
+      BD_NEWS_SOURCE: "${BD_NEWS_SOURCE:-auto}"
+      BD_NEWS_FIXTURE_COUNT: "${BD_NEWS_FIXTURE_COUNT:-}"
+      BD_NEWS_FEEDS: "${BD_NEWS_FEEDS:-}"
     volumes:
       - wp_core:/var/www/html
       - ./plugins/blank-desk-core:/var/www/html/wp-content/plugins/blank-desk-core
@@ -147,7 +188,15 @@ services:
       - ./plugins/blank-desk-scheduler:/var/www/html/wp-content/plugins/blank-desk-scheduler
       - ./dev-plugins/action-scheduler:/var/www/html/wp-content/plugins/action-scheduler
       # dev-only: Action Scheduler lets tests/live-action-scheduler.php assert the real bridge
+      - ./dev-plugins/query-monitor:/var/www/html/wp-content/plugins/query-monitor
+      # dev-only: Query Monitor diagnoses slow queries, REST calls, hooks and plugin conflicts on dev and staging; never shipped
       - ./plugins/blank-desk-presentations:/var/www/html/wp-content/plugins/blank-desk-presentations
+      - ./plugins/blank-desk-market:/var/www/html/wp-content/plugins/blank-desk-market
+      - ./plugins/blank-desk-wire:/var/www/html/wp-content/plugins/blank-desk-wire
+      - ./plugins/blank-desk-series:/var/www/html/wp-content/plugins/blank-desk-series
+      - ./plugins/blank-desk-blocks:/var/www/html/wp-content/plugins/blank-desk-blocks
+      - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
+      - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
     working_dir: /var/www/html
 
 volumes:

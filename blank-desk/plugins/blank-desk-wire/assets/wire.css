@@ -1,0 +1,64 @@
+/* The strip and the edition switch of the desk. Small, quiet, and out of the
+   way of any theme's own type and colours. */
+
+.change-strip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.9rem;
+	padding: 0.4rem 1rem;
+	font: 500 0.76rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+	letter-spacing: 0.02em;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.change-strip__item {
+	display: inline-flex;
+	gap: 0.3rem;
+	opacity: 0.85;
+}
+
+.change-strip__item b {
+	font-weight: 700;
+	opacity: 1;
+}
+
+.change-strip__item--rates span + span::before {
+	content: "·";
+	margin-right: 0.5rem;
+	opacity: 0.5;
+}
+
+.change-editions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font: 500 0.74rem/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.change-editions__label {
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	opacity: 0.55;
+}
+
+.change-editions ul {
+	display: flex;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.change-editions__item a {
+	text-decoration: none;
+	opacity: 0.7;
+}
+
+.change-editions__item.is-current a {
+	opacity: 1;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}

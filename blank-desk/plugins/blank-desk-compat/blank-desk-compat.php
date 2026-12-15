@@ -251,6 +251,7 @@ function bd_compat_migration_apply(array $rows,int $uid): array {
             if($from!==''&&$to!==''&&$from!==$to){ global $wpdb; $wpdb->replace("{$wpdb->prefix}bd_redirects",['from_path'=>$from,'to_path'=>$to]); $redirects[]=$from; }
         }
     }
+    if($redirects&&function_exists('bd_redirect_invalidate')) bd_redirect_invalidate();
     $run=['id'=>$runId,'actor'=>$uid,'at'=>current_time('mysql',true),'created'=>$created,'redirects'=>$redirects,'errors'=>$errors,'status'=>'applied'];
     $all=get_option('bd_compat_runs',[])?:[]; $all[$runId]=$run; $all=array_slice($all,-20,20,true); update_option('bd_compat_runs',$all,false);
     if(function_exists('bd_audit')) bd_audit($uid,'compat:'.$runId,'apply:'.count($created),'ok');
@@ -267,6 +268,7 @@ function bd_compat_migration_rollback(string $runId,int $uid): array {
     $run=$all[$runId]; $deleted=0; global $wpdb;
     foreach((array)($run['created']??[]) as $c){ $id=(int)($c['story_id']??0); if($id>0&&get_post_type($id)==='bd_story'&&(string)get_post_meta($id,'bd_compat_run',true)===$runId){ wp_delete_post($id,true); $deleted++; } }
     foreach((array)($run['redirects']??[]) as $from) $wpdb->delete("{$wpdb->prefix}bd_redirects",['from_path'=>$from]);
+    if(!empty($run['redirects'])&&function_exists('bd_redirect_invalidate')) bd_redirect_invalidate();
     $all[$runId]['status']='rolled_back'; $all[$runId]['rolled_back_at']=current_time('mysql',true); $all[$runId]['deleted']=$deleted; update_option('bd_compat_runs',$all,false);
     if(function_exists('bd_audit')) bd_audit($uid,'compat:'.$runId,'rollback:'.$deleted,'ok');
     return ['ok'=>true,'run_id'=>$runId,'deleted'=>$deleted];

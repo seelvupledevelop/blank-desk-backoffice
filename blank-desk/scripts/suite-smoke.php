@@ -3,7 +3,7 @@
  * Full-suite smoke check for a Blank Desk install (BD-620).
  * Run: wp eval-file wp-content/plugins/blank-desk-core/install/../../../../smoke? No:
  * copy or mount this file and run `wp eval-file suite-smoke.php`.
- * Checks: all 18 plugins active, all 22 tables exist, admin menus registered without
+ * Checks: all 24 plugins active, all 32 tables exist, admin menus registered without
  * slug collisions, every blank-desk REST route answers OPTIONS/GET under 500,
  * and no PHP warnings/notices surface during the run.
  */
@@ -31,7 +31,7 @@ set_error_handler(function (int $no, string $msg, string $file, int $line) use (
 
 // 1. Plugins
 $dirs = function_exists('bd_plugin_dirs') ? bd_plugin_dirs() : [];
-$ok('plugin list declared 18', count($dirs) === 18, (string) count($dirs));
+$ok('plugin list declared 24', count($dirs) === 24, (string) count($dirs));
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 $active = (array) get_option('active_plugins', []);
 foreach ($dirs as $dir) {
@@ -42,7 +42,7 @@ foreach ($dirs as $dir) {
 
 // 2. Tables
 global $wpdb;
-$want = ['bd_story_meta','bd_redirects','bd_audit','bd_activity','bd_login_log','bd_nl_campaign','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_jobs','bd_idempotency','bd_newsletter','bd_consent','bd_stats','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_mail_log','bd_sched_items','bd_newspaper_layout','bd_presentations'];
+$want = ['bd_story_meta','bd_redirects','bd_audit','bd_activity','bd_login_log','bd_nl_campaign','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_jobs','bd_idempotency','bd_newsletter','bd_consent','bd_stats','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_mail_log','bd_sched_items','bd_newspaper_layout','bd_presentations','bd_backups','bd_news_jobs','bd_news_items','bd_news_drafts','bd_news_reviews','bd_news_locks','bd_news_days','bd_news_intake','bd_webhook_endpoints','bd_webhook_outbox'];
 foreach ($want as $t) {
     $ok("table $t", (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->prefix . $t)));
 }
@@ -58,7 +58,7 @@ foreach ((array) $menu as $m) {
     if (isset($top[$slug])) $ok("menu slug unique $slug", false, 'duplicate');
     $top[$slug] = (string) ($m[0] ?? '');
 }
-$ok('top-level menus present', count($top) >= 5, implode(',', array_keys($top)));
+$ok('one Blank Desk top menu', count($top) === 1 && isset($top['bd']), implode(',', array_keys($top)));
 foreach ((array) ($submenu['bd'] ?? []) as $s) {
     $slug = (string) ($s[2] ?? '');
     if ($slug === '') continue;
@@ -66,12 +66,10 @@ foreach ((array) ($submenu['bd'] ?? []) as $s) {
     $bdSub[$slug] = (string) ($s[0] ?? '');
 }
 $ok('bd submenus count', count($bdSub) >= 23, (string) count($bdSub) . ' ' . implode(',', array_keys($bdSub)));
-foreach (['bd-activity','bd-ads','bd-automation','bd-bulk','bd-editions','bd-front','bd-front-page','bd-health','bd-issues','bd-logins','bd-mfa','bd-migrate','bd-newsletter','bd-readers-newsletter','bd-perf','bd-podcast','bd-presentations','bd-directory','bd-distribution','bd-queue','bd-readers','bd-retention','bd-youtube'] as $need) {
+foreach (['bd-activity','bd-ads','bd-automation','bd-bulk','bd-editions','bd-front','bd-front-page','bd-health','bd-issues','bd-logins','bd-mfa','bd-migrate','bd-newsletter','bd-readers-newsletter','bd-perf','bd-podcast','bd-presentations','bd-directory','bd-distribution','bd-queue','bd-readers','bd-retention','bd-youtube','bd-mail','bd-mail-log','bd-consent','bd-backup','bd-jobdesk','bd-statdesk','change-blocks'] as $need) {
     $ok("submenu $need registered", isset($bdSub[$need]));
 }
-foreach (['bd','bd-mail','bd-consent','bd-statdesk','bd-jobdesk'] as $need) {
-    $ok("top menu $need registered", isset($top[$need]));
-}
+$ok('top menu bd registered', isset($top['bd']));
 
 // 4. REST routes
 $routes = rest_get_server()->get_routes();

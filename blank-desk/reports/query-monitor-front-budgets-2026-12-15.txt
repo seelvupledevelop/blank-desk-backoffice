@@ -1,0 +1,95 @@
+Query Monitor + live budgets — front article and landing pages (P1-05, P2-11) — 2026-12-15
+=====================================================================================
+
+Task: PERF-FRONT-BUDGETS (front-article-landing-budgets).
+Environment: plain stack on 127.0.0.1:8199 and staging stack on 127.0.0.1:8181
+(WordPress 7.2, PHP 8.3, MariaDB 11, Query Monitor 4.2.0, dev/staging only).
+
+Measurement method
+- Article page: full admin HTTP request with auth + logged_in cookies; parse Query Monitor
+  `QueryMonitorData.data.db_queries` (`total_qs` and SQL rows). Redirect map warmed before the after run.
+- Landing page: the landing handler outputs raw HTML and no `wp_footer`, so QM does not render a panel.
+  Query counts use the same `SAVEQUERIES` / `$wpdb->num_queries` counter around `bd_landing_story_ids()`
+  and `bd_landing_html()`; HTTP status/body checks verify the page. A temporary 10-story
+  Monaco/French/Culture fixture was created and removed for each before/after run.
+- Direct probes on plain and staging use fresh cache state (`wp_cache_flush`, translation/front-plan
+  reset) before each sample. All fixture stories and redirect rows were removed afterwards.
+- Before = code before this task; after = this task on the same fixture state.
+
+Before / after measurements
+----------------------------
+Article HTTP admin QM (plain, `/Rome/Italian/Economy/test-article/`, warm redirect map):
+- Before: HTTP 200, QM total_qs 78, `wp_bd_redirects` SQL rows 1, `bd_story_group` SQL rows 1.
+- After:  HTTP 200, QM total_qs 77, `wp_bd_redirects` SQL rows 0, `bd_story_group` SQL rows 1.
+  The remaining group query is the SEO hreflang lookup on the single-variant fixture.
+
+Landing HTML, 10 fixture stories (before plain and staging both 24; after plain and staging both 6):
+- Before: 24 queries (2 per story after the two ID queries plus render `get_post`/meta per story).
+- After:  6 queries, constant with 10 stories; every title and article URL is in the HTML.
+Landing `/Rome/Italian/Economy/`:
+- Plain (3 stories): 10 -> 7 queries.
+- Staging (6 stories): 16 -> 9 queries.
+
+Front-page pair (`bd_front_pair()`):
+- Before: 3 queries per call (`alloptions`, `bd_editions`, `SELECT DISTINCT edition,language`).
+- After warm: 0 queries (cached in option `bd_front_pair_v1`).
+- Cold rebuild under a flushed test cache: 5 counted queries including the option insert and existing
+  option reads; the pair query itself is still one `SELECT DISTINCT`.
+- `bd_front_plan_invalidate()` deletes `bd_front_pair_v1`; verified by `homepage-pair-cache-cleared`.
+
+Redirect lookup:
+- Before: every non-endpoint front request ran one targeted SQL
+  `SELECT to_path FROM wp_bd_redirects WHERE from_path=%s OR from_path=%s`.
+- After: lookup runs only where a stored old story route can match (article or 404); the map is cached
+  in compressed autoloaded option `bd_redirects_map_v1` (17,291 bytes for 1,474 plain fixture rows;
+  raw serialized map 152,295 bytes). Warm lookup = 0 SQL. Cold map build = 1 map SELECT + 1 option
+  write. Article/404 misses keep a direct-table fallback (1 SQL) so a stale map cannot hide a redirect.
+- Semantics checked over HTTP: direct row inserted after cache warm still 301s to the target; unknown
+  article path and the seeded draft both return 404; case/registry redirects are unchanged.
+
+SEO hreflang:
+- Direct SEO block with a 5-variant group (source post/meta/options warm), plain and staging:
+  before 3 SQL; after 3 SQL first call; second call 0 SQL (request cache).
+- Emitted lines are byte-identical and in the same date-descending order:
+  en, fr, it, de, es, then x-default to the current story URL.
+- The one-variant direct closure measured 7 queries before and 7 after; the budget guards the
+  bounded/request-cached path and exact output.
+
+Blocks usage scans (P2-11 one-pass scan was already applied before this task):
+- Fresh `ChangeBlocks\usage_counts(true)`: 4-5 counted queries (one `SELECT ID, post_type, post_content`
+  scan plus transient option reads/writes in the test reset).
+- Cached `ChangeBlocks\usage_counts()`: 2 counted queries (alloptions + transient option fetch).
+- Live budgets added: fresh <= 6, cached <= 2; `live-ui.php` still covers block/shortcode counts and
+  save clearing.
+
+Live budgets added to `tests/live-perf-db.php` (25 -> 40 checks)
+------------------------------------------------------------------
+- homepage-pair-cache-hit (warm 0 queries), homepage-pair-cache-cleared (option removed by invalidate)
+- redirect-map-cold-budget (<= 4), redirect-map-warm-budget (0), redirect-table-fallback (301),
+  article-404-draft-semantics (404/404)
+- article-qm-redirect-budget (HTTP 200, QM total <= 85, 0 `wp_bd_redirects` rows)
+- article-qm-seo-hreflang (it + x-default links present, <= 2 `bd_story_group` rows)
+- landing-10-stories-budget (<= 10 queries, all 10 titles/links), landing-n-plus-one-budget
+  (10-story count - empty count <= 4)
+- seo-hreflang-exact-order (6 lines exact order), seo-hreflang-budget (<= 10), seo-hreflang-request-cache (<= 1 repeat)
+- blocks-usage-scan-budget (<= 6), blocks-usage-cache-budget (<= 2)
+
+Focused test results (after the change)
+---------------------------------------
+- tests/live-perf-db.php: 40 passed, 0 failed on plain and staging
+- blank-desk-seo/tests/live-seo.php: 22/0 on plain and staging
+- blank-desk-core/tests/live-acceptance.php: 78/0 on plain and staging
+- blank-desk-core/tests/live-global-desk.php: 21/0 on plain and staging
+- blank-desk-editorial/tests/live-admin.php: 95/0 on plain
+- blank-desk-core/tests/live-ui.php: 61/0 on plain
+- tests/live-frontpage.php: 7/0 on plain
+- blank-desk-compat/tests/live-compat.php: 26/0 on plain and staging
+- `php -l` clean on changed source and test files.
+
+Full gate: `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install --report
+reports/check-all-front-budgets-2026-12-15.txt` -> exit 0, CHECK OK — 92 suites, 1,746 passed, 0 failed;
+24 zips / 24 checksums OK; clean-room INSTALL_OK and SELFCHECK pass=52 fail=0.
+
+Limits: landing pages do not render QM HTML (no wp_footer), so their counts use the same query
+counter as the QM-based article measurement; redirect map fixture has 1,474 test rows on plain;
+no commit, push, deploy or production change.

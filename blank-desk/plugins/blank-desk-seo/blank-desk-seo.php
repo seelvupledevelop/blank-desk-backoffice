@@ -12,6 +12,10 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 require_once __DIR__.'/includes/core-fallback.php';
+require_once __DIR__.'/includes/search.php';
+require_once __DIR__.'/includes/structured.php';
+require_once __DIR__.'/includes/feeds.php';
+require_once __DIR__.'/includes/fulltext.php';
 use EclecticEdition\BlankDesk\Sitemaps;
 
 // One producer: remove core canonical/description so we do not emit duplicates.
@@ -40,8 +44,9 @@ add_action('wp_head',function(){
     // Reciprocal hreflang among published variants of the same story group.
     $group=(string)get_post_meta($id,'bd_story_group',true);
     if($group!==''){
-        $alt=get_posts(['post_type'=>'bd_story','post_status'=>'publish','posts_per_page'=>20,'meta_query'=>[['key'=>'bd_story_group','value'=>$group]]]);
-        foreach($alt as $p){ $lang=(string)get_post_meta($p->ID,'bd_language',true); if($lang==='') continue; echo '<link rel="alternate" hreflang="'.esc_attr($lang).'" href="'.esc_url(bd_story_url($p->ID)).'">'."\n"; }
+        $alt=bd_story_translations($id,true);
+        $alt=array_values(array_filter($alt,fn($t)=>get_post_status((int)($t['id']??0))==='publish'));
+        foreach(array_slice($alt,0,20) as $t){ $lang=(string)($t['language']??''); if($lang==='') continue; echo '<link rel="alternate" hreflang="'.esc_attr($lang).'" href="'.esc_url((string)($t['url']??'')).'">'."\n"; }
         echo '<link rel="alternate" hreflang="x-default" href="'.esc_url($url).'">'."\n";
     }
     $schema=['@context'=>'https://schema.org','@type'=>'NewsArticle','headline'=>get_the_title($id),'url'=>$url,

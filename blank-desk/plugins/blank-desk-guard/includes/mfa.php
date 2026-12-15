@@ -80,7 +80,7 @@ function bd_mfa_enable(int $uid,string $code): array {
 function bd_mfa_try_code(int $uid,string $code): bool {
     $state=bd_mfa_state($uid);
     if(!$state['enabled']) return true;
-    if(bd_mfa_totp_verify($state['secret'],$code,time())) return true;
+    if(bd_mfa_totp_verify($state['secret'],$code,time())){ do_action('bd_mfa_verified',$uid); return true; }
     $plain=preg_replace('/[^a-zA-Z0-9]/','',$code)??'';
     if($plain==='') return false;
     $h=hash('sha256',$plain);
@@ -89,9 +89,11 @@ function bd_mfa_try_code(int $uid,string $code): bool {
             unset($state['recovery'][$i]);
             update_user_meta($uid,'bd_mfa',$state);
             bd_audit($uid,"mfa:$uid",'recovery_code','ok');
+            do_action('bd_mfa_verified',$uid);
             return true;
         }
     }
+    do_action('bd_mfa_failed',$uid);
     return false;
 }
 function bd_mfa_disable(int $uid,string $code): array {

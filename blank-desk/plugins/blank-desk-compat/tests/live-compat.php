@@ -83,7 +83,9 @@ $legacyShortcodes=['change_ad','change_advert','change_calendar','change_cards',
 $missingShort=array_values(array_filter($legacyShortcodes,fn($n)=>!shortcode_exists($n)));
 ccheck('compat-shortcodes-defined', $missingShort===[], implode(',',$missingShort));
 ccheck('compat-account-shortcode', str_contains(do_shortcode('[change_readers_account label="Account"]'),home_url('/account/')));
-ccheck('compat-retired-shortcode-empty', do_shortcode('[change_calendar]')==='');
+// Use a slot that cannot match any placement. The default front_grid slot can hold an
+// active ad from the ads suite or a live placement; the default slot must not make this check flaky.
+ccheck('compat-retired-shortcode-empty', do_shortcode('[change_advert slot="no_such_slot"]')==='');
 
 // 13. Migration path: dry run writes nothing, apply is idempotent, verify, rollback.
 $adminId=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0); wp_set_current_user($adminId);

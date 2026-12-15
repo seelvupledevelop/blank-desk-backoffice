@@ -14,7 +14,8 @@ Owns scoped REST routes, the idempotency store, HMAC webhook intake, job lookup,
 - Daily work runs on real cron, not WP-Cron. No code in this package may schedule its own WP-Cron event. Retention runs from `bd_cron_run()` at most once a day.
 - Queued jobs are worked oldest first, one attempt per run. Every attempt records started and finished times and the last error. A refused job is `failed`, not deleted.
 - Never send or bill from inside a publish request. Queue the job, let cron work it.
-- `bd_cron_run()` writes `bd_cron_last_run` and one audit row per run.
+- `bd_cron_run()` writes `bd_cron_last_run` and one audit row per run. It fires `bd_cron_tick`; plugins check their own due times there (backup, Morning mail).
+- Hermes newsletter commands: `draft-newsletter` needs `newsletter:draft`; `queue-morning-mail` needs `distribution:queue`. Morning mail stays off unless the operator turned it on.
 
 ## Checks
 

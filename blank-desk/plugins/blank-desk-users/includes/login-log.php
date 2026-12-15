@@ -54,7 +54,7 @@ add_action('plugins_loaded','bd_users_maybe_purge',9);
 function bd_users_record(string $result,int $user_id=0,string $login='',string $reason=''): int {
     global $wpdb;
     $result=sanitize_key($result);
-    if(!in_array($result,['ok','fail','reset','logout'],true)) return 0;
+    if(!in_array($result,['ok','fail','reset','logout','registered','verified','verify_failed','mfa_ok','mfa_fail','password_changed','session_revoked'],true)) return 0;
     $hash=$login===''?'':hash('sha256',strtolower(trim($login)));
     $ip=isset($_SERVER['REMOTE_ADDR'])?substr(sanitize_text_field((string)$_SERVER['REMOTE_ADDR']),0,64):'';
     $ok=$wpdb->insert(bd_users_table(),[
@@ -86,6 +86,24 @@ add_action('after_password_reset',function(\WP_User $user): void {
 add_action('wp_logout',function(int $uid): void {
     bd_users_record('logout',(int)$uid,'');
 });
+add_action('user_register',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('registered',$uid,$u?(string)$u->user_login:'');
+});
+add_action('bd_email_verified',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('verified',$uid,$u?(string)$u->user_login:'');
+});
+add_action('bd_mfa_verified',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('mfa_ok',$uid,$u?(string)$u->user_login:'');
+});
+add_action('bd_mfa_failed',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('mfa_fail',$uid,$u?(string)$u->user_login:'');
+});
+add_action('password_changed',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('password_changed',$uid,$u?(string)$u->user_login:'');
+});
+add_action('destroy_user_sessions',function(int $uid): void {
+    $u=get_userdata($uid); bd_users_record('session_revoked',$uid,$u?(string)$u->user_login:'');
+});
 
 /** Newest first. */
 function bd_users_recent(int $limit=50): array {
@@ -99,7 +117,7 @@ function bd_users_counts(int $days=7): array {
     global $wpdb;
     $since=gmdate('Y-m-d H:i:s',time()-max(1,$days)*86400);
     $rows=$wpdb->get_results($wpdb->prepare('SELECT result, COUNT(*) AS n FROM '.bd_users_table().' WHERE created_at >= %s GROUP BY result',$since),ARRAY_A)?:[];
-    $out=['ok'=>0,'fail'=>0,'reset'=>0,'logout'=>0];
+    $out=['ok'=>0,'fail'=>0,'reset'=>0,'logout'=>0,'registered'=>0,'verified'=>0,'verify_failed'=>0,'mfa_ok'=>0,'mfa_fail'=>0,'password_changed'=>0,'session_revoked'=>0];
     foreach($rows as $r) $out[(string)$r['result']]=(int)$r['n'];
     return $out;
 }

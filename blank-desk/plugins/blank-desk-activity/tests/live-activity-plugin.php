@@ -62,11 +62,12 @@ $gone=bd_activity_purge(180);
 acheck('purge-removes-old',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE id=%d",$old))===0,'removed='.$gone);
 acheck('purge-keeps-new',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $t WHERE id=%d",$id))===1);
 
-// No audit row is written by this plugin: the audit trail keeps its own events.
+// No audit row is written by this plugin: recording an activity event leaves bd_audit unchanged.
 $auditBefore=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit");
+$actProbe=bd_activity_record(['event'=>'act_probe','description'=>'no audit']);
 $before=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit");
-acheck('no-double-audit-write',$before===$auditBefore,'audit='.$before);
+acheck('no-double-audit-write',$actProbe>0&&$before===$auditBefore,'audit='.$before);
 
-$wpdb->query($wpdb->prepare("DELETE FROM $t WHERE event LIKE %s OR event IN ('act_probe','probe_old','storysaved')",'probe\_%'));
+$wpdb->query($wpdb->prepare("DELETE FROM $t WHERE event LIKE %s OR event IN ('act_probe','probe_old','storysaved','ai_command','settings_saved','story_submitted','probe_export')",'probe\_%'));
 echo "\n".$GLOBALS['a_ok'].' passed, '.$GLOBALS['a_fail']." failed\n";
 if($GLOBALS['a_fail']>0) exit(1);

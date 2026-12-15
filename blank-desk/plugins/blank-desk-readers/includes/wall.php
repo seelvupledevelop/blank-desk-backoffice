@@ -18,6 +18,10 @@ function bd_wall_gated(int $post_id, string $access): bool {
 // Shortcode: [bd_wall] renders the wall prompt for anonymous readers.
 add_shortcode('bd_wall', function ($atts) {
     $a = bd_reader_access(get_current_user_id());
+    $uid = (int) get_current_user_id();
+    if ($uid > 0 && ($a['access'] ?? '') === 'paid' && function_exists('bd_email_verified') && !bd_email_verified($uid)) {
+        $a = ['access' => 'free', 'plan' => (string) ($a['plan'] ?? 'free')];
+    }
     $copy = bd_wall_copy((string) $a['access']);
     if ($copy === '') return '';
     return '<p class="bd-wall" data-bd-wall="1">' . esc_html($copy) . '</p>';

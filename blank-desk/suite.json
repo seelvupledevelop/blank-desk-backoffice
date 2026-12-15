@@ -1,29 +1,29 @@
 {
   "name": "WordPress Plain Backend",
   "suite_version": "0.1.0",
-  "schema_target": 5,
+  "schema_target": 6,
   "php": "8.2",
   "wordpress": "6.5",
   "plugins": [
     {
       "dir": "blank-desk-core",
-      "test": "tests/live-acceptance.php, tests/live-integration.php, tests/live-upgrade.php, tests/live-stats.php, tests/live-newspaper.php, tests/live-global-desk.php, tests/verify.php"
+      "test": "tests/live-acceptance.php, tests/live-integration.php, tests/live-upgrade.php, tests/live-stats.php, tests/live-newspaper.php, tests/live-global-desk.php, tests/live-settings-capability.php, tests/live-ui.php, tests/live-i18n.php, tests/verify.php, tests/live-a11y.php"
     },
     {
       "dir": "blank-desk-editorial",
-      "test": "tests/live-admin.php"
+      "test": "tests/live-admin.php, tests/live-comments.php, tests/live-related.php, tests/live-issues.php, tests/live-quality.php, tests/live-headline-ab.php, tests/live-corrections-log.php, tests/live-versioning.php, tests/live-duplicate-detection.php, tests/live-calendar.php, tests/live-crowdfunding.php"
     },
     {
       "dir": "blank-desk-automation",
-      "test": "tests/live-cron.php, tests/live-ai.php, tests/live-cowboy.php, tests/live-automation.php"
+      "test": "tests/live-cron.php, tests/live-ai.php, tests/live-cowboy.php, tests/live-automation.php, tests/live-catalog.php, tests/live-events.php"
     },
     {
       "dir": "blank-desk-seo",
-      "test": "tests/live-seo.php"
+      "test": "tests/live-seo.php, tests/live-search.php, tests/live-structured.php, tests/live-feeds.php, tests/live-fulltext.php"
     },
     {
       "dir": "blank-desk-readers",
-      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php"
+      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-metered.php, tests/live-refund.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php, tests/live-dunning.php, tests/live-gifts.php, tests/live-micropay.php, tests/live-social-login.php, tests/live-magic-link.php, tests/live-onboarding.php, tests/live-paywall-ab.php, tests/live-gdpr-portability.php, tests/live-notes.php, tests/live-bookmarks.php, tests/live-reading-history.php, tests/live-donations.php"
     },
     {
       "dir": "blank-desk-ads",
@@ -31,15 +31,15 @@
     },
     {
       "dir": "blank-desk-distribution",
-      "test": "tests/live-distribution.php"
+      "test": "tests/live-distribution.php, tests/live-push-prefs.php"
     },
     {
       "dir": "blank-desk-media",
-      "test": "tests/live-media.php, tests/live-youtube-upload.php"
+      "test": "tests/live-media.php, tests/live-youtube-upload.php, tests/live-rights.php, tests/live-rights-auto.php"
     },
     {
       "dir": "blank-desk-guard",
-      "test": "tests/live-guard.php"
+      "test": "tests/live-guard.php, tests/live-headers.php, tests/live-cwv.php"
     },
     {
       "dir": "blank-desk-compat",
@@ -55,7 +55,7 @@
     },
     {
       "dir": "blank-desk-newsletter",
-      "test": "tests/live-newsletter.php"
+      "test": "tests/live-newsletter.php, tests/live-ab.php, tests/live-rss.php, tests/live-rfc8058.php, tests/live-archive.php, tests/live-author-newsletters.php"
     },
     {
       "dir": "blank-desk-mail",
@@ -67,7 +67,7 @@
     },
     {
       "dir": "blank-desk-statdesk",
-      "test": "tests/live-statdesk.php"
+      "test": "tests/live-statdesk.php, tests/live-analytics.php, tests/live-ltv.php"
     },
     {
       "dir": "blank-desk-scheduler",
@@ -76,6 +76,30 @@
     {
       "dir": "blank-desk-presentations",
       "test": "tests/live-presentations.php"
+    },
+    {
+      "dir": "blank-desk-backup",
+      "test": "tests/live-backup.php"
+    },
+    {
+      "dir": "blank-desk-newsdesk",
+      "test": "tests/live-newsdesk.php, tests/live-liveblog.php, tests/live-breaking.php"
+    },
+    {
+      "dir": "blank-desk-market",
+      "test": ""
+    },
+    {
+      "dir": "blank-desk-wire",
+      "test": ""
+    },
+    {
+      "dir": "blank-desk-series",
+      "test": ""
+    },
+    {
+      "dir": "blank-desk-blocks",
+      "test": ""
     }
   ],
   "tables": [
@@ -100,7 +124,15 @@
     "bd_issues",
     "bd_consent",
     "bd_newspaper_layout",
-    "bd_presentations"
+    "bd_presentations",
+    "bd_backups",
+    "bd_news_jobs",
+    "bd_news_items",
+    "bd_news_drafts",
+    "bd_news_reviews",
+    "bd_news_locks",
+    "bd_news_days",
+    "bd_news_intake"
   ],
   "special_commands": [
     "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",

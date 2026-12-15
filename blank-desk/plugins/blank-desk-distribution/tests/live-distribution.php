@@ -95,14 +95,15 @@ dcheck('newsletter-bad-desk', (bd_newsletter_signup('reader2@example.invalid','n
 dcheck('newsletter-shortcode', shortcode_exists('bd_newsletter_signup') && str_contains(do_shortcode('[bd_newsletter_signup edition="rome" language="it"]'),'name="consent"'));
 delete_option('bd_newsletter_subscribers');
 
-// 7. The suppression list is copied into the payload, so a worker can skip it.
+// 7. The suppression list is not copied into the payload; the sender filters by table status.
 $old=get_option('bd_newsletter_suppression',null);
 update_option('bd_newsletter_suppression',['blocked@example.invalid'=>1],false);
 $sid=bd_queue_newsletter('rome','it',[$published]);
 $madeJobs[]=$sid;
 $srow=$sid?$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobs WHERE id=%d",$sid),ARRAY_A):[];
 $sp=json_decode((string)($srow['payload']??''),true)?:[];
-dcheck('newsletter-suppression', in_array('blocked@example.invalid',(array)($sp['suppressed']??[]),true), json_encode($sp['suppressed']??null));
+dcheck('newsletter-no-suppression-payload', !array_key_exists('suppressed',$sp) && !str_contains((string)($srow['payload']??''),'blocked@example.invalid'), json_encode($sp));
+dcheck('newsletter-payload-start', ($sp['after_id']??null)===0, json_encode($sp));
 if($old===null) delete_option('bd_newsletter_suppression'); else update_option('bd_newsletter_suppression',$old,false);
 
 // Clean up what this test made.

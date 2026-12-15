@@ -32,6 +32,9 @@ pcheck('perf-cli-does-not-record', bd_perf_last() === $beforeLast);
 
 // One real web request is recorded by the shutdown hook. The probe string in the URL
 // makes the record identifiable, so a full ring cannot hide it.
+global $wpdb;
+$perfActivity = static fn(): int => (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}bd_activity WHERE event='settings_saved' AND target IN ('bd_perf_ring','bd_perf_last')");
+$perfActivityBefore = $perfActivity();
 $stamp = (string) time();
 $beforeRing = bd_perf_ring();
 $peerCount = count($beforeRing);
@@ -44,10 +47,16 @@ wp_cache_flush();
 $last = bd_perf_last();
 $afterRing = bd_perf_ring();
 pcheck('perf-web-request-recorded', str_contains((string) ($last['url'] ?? ''), 'bd_perf_probe=' . $stamp), json_encode($last));
+pcheck('perf-probe-adds-no-activity', $perfActivity() === $perfActivityBefore, 'activity ' . $perfActivityBefore . ' -> ' . $perfActivity());
 $bounded = count($afterRing) <= 20 && ($peerCount >= 20 ? count($afterRing) === 20 : count($afterRing) === $peerCount + 1);
 pcheck('perf-ring-stays-bounded', $bounded, 'ring ' . $peerCount . ' -> ' . count($afterRing));
 pcheck('perf-last-has-time-and-url', !empty($last['at']) && !empty($last['url']), json_encode($last));
 pcheck('perf-last-has-numbers', isset($last['queries'], $last['elapsed']) && is_numeric($last['queries']) && is_numeric($last['elapsed']), json_encode($last));
+pcheck('perf-should-record-helper', function_exists('bd_perf_should_record'));
+$lastBeforeNoise = bd_perf_last();
+wp_remote_get('http://wp/?bd_perf_noise=' . $stamp, ['timeout' => 10, 'redirection' => 0]);
+wp_cache_flush();
+pcheck('perf-anonymous-request-not-recorded', bd_perf_last() === $lastBeforeNoise, json_encode(bd_perf_last()));
 
 // The admin page renders the last entry and escapes it.
 wp_set_current_user((int) get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0]);

@@ -20,14 +20,14 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 /** Schema this release expects. Bump this and add one step per new version. */
-define('BD_SCHEMA_TARGET',5);
+define('BD_SCHEMA_TARGET',7);
 
 /**
  * The plugins of the package, in activation order. This list is the one place the package is declared, so the
  * doctor, the version stamp and the tests all read the same number. Add a plugin here and everywhere agrees.
  */
 function bd_plugin_dirs(): array {
-    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations'];
+    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations','blank-desk-backup','blank-desk-market','blank-desk-wire','blank-desk-series','blank-desk-blocks','blank-desk-newsdesk'];
 }
 
 /** The plugin folders that really exist on disk, in package order. */
@@ -58,6 +58,17 @@ function bd_versions_current(): array {
     return $out;
 }
 
+/** Cheap signature for the version cache: stat each plugin main file, never read it. */
+function bd_versions_signature(): string {
+    $parts=[];
+    foreach(bd_plugin_dirs() as $dir){
+        $file=WP_PLUGIN_DIR.'/'.$dir.'/'.$dir.'.php';
+        $st=@stat($file);
+        $parts[$dir]=$st?((int)$st['mtime'].':'.(int)$st['size']):'';
+    }
+    return md5((string)serialize($parts));
+}
+
 /** Version last seen on this site, per plugin. */
 function bd_versions_stamped(): array {
     $s=get_option('bd_plugin_versions',[]);
@@ -80,8 +91,20 @@ function bd_upgrade_log(int $limit=20): array {
 /**
  * Compare the versions on disk with the stamped ones, store the new set, and
  * log every change. Returns dir => ['from'=>x,'to'=>y] for what changed.
+ * Normal requests use a 10-minute transient keyed by a cheap stat signature;
+ * admin, cron, WP-CLI and upgrade paths always scan the plugin headers.
  */
-function bd_versions_stamp(): array {
+function bd_versions_stamp(bool $force=false): array {
+    $cacheKey='bd_versions_scan';
+    $always=$force||is_admin()||(defined('DOING_CRON')&&DOING_CRON)||(defined('WP_CLI')&&WP_CLI);
+    $signature='';
+    if(!$always){
+        $cached=get_transient($cacheKey);
+        if(is_array($cached)&&isset($cached['current'],$cached['signature'])&&is_array($cached['current'])&&$cached['current']!==[]){
+            $signature=bd_versions_signature();
+            if((string)$cached['signature']===$signature) return [];
+        }
+    }
     $current=bd_versions_current();
     if($current===[]) return [];
     $stamped=bd_versions_stamped();
@@ -97,6 +120,10 @@ function bd_versions_stamp(): array {
         bd_upgrade_note('suite_version',['to'=>BD_SUITE_VERSION]);
     }
     if($changed!==[]) bd_upgrade_note('plugin_version_changed',['changed'=>$changed]);
+    if(!$always){
+        if($signature==='') $signature=bd_versions_signature();
+        set_transient($cacheKey,['signature'=>$signature,'current'=>$current],10*MINUTE_IN_SECONDS);
+    }
     return $changed;
 }
 
@@ -110,22 +137,21 @@ function bd_migrate_steps(): array {
         3=>['label'=>'add the Italy desk and any desk missing from the seed','run'=>'bd_migrate_v3'],
         4=>['label'=>'mark YouTube upload jobs refused while the client is not built','run'=>'bd_migrate_v4'],
         5=>['label'=>'add the 36-city local desk roster, country/city fields and directory data','run'=>'bd_migrate_v5'],
+        6=>['label'=>'add webhook endpoints and outbox tables for signed outbound events','run'=>'bd_migrate_v6'],
+        7=>['label'=>'move newsletter suppression/soft bounce and Stripe customer maps from options to table rows and user meta','run'=>'bd_migrate_v7'],
     ];
 }
 
 /**
  * v2: readers written before subscription statuses existed get a safe default,
  * plan and customer values are trimmed and lowercased, and a customer id that
- * a reader already carries is added to the link map when the map lacks it.
+ * a reader already carries stays in bd_customer user meta (no option map write).
  * It only fills gaps; existing values win.
  */
 function bd_migrate_v2(): array {
     global $wpdb;
     $out=['readers'=>0,'status_filled'=>0,'plan_normalised'=>0,'customers_linked'=>0];
     $ids=$wpdb->get_col("SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key IN ('bd_plan','bd_customer','bd_subscription_status') AND user_id>0");
-    $map=get_option('bd_stripe_customers',[]);
-    $map=is_array($map)?$map:[];
-    $mapChanged=false;
     foreach((array)$ids as $uid){
         $uid=(int)$uid; if($uid<=0) continue;
         $out['readers']++;
@@ -140,11 +166,10 @@ function bd_migrate_v2(): array {
         if($status===''){ update_user_meta($uid,'bd_subscription_status','active'); $out['status_filled']++; }
         if($customer!==''){
             if((string)get_user_meta($uid,'bd_customer',true)!==$customer) update_user_meta($uid,'bd_customer',$customer);
-            if(!isset($map[$customer])){ $map[$customer]=$uid; $mapChanged=true; $out['customers_linked']++; }
+            $out['customers_linked']++;
         }
         if($planChanged) $out['plan_normalised']++;
     }
-    if($mapChanged) update_option('bd_stripe_customers',$map,false);
     // Late options: fill only when unset, so a real value always wins.
     if((string)get_option('bd_home_url','')==='') update_option('bd_home_url',home_url('/'),false);
     if(!get_option('bd_seeded_v1')) update_option('bd_seeded_v1',1,false);
@@ -216,6 +241,70 @@ function bd_migrate_v5(): array {
     return ['added'=>$added,'enriched'=>array_values(array_unique($enriched)),'desks'=>count($have),'roster'=>\EclecticEdition\BlankDesk\Editions::local_count()];
 }
 
+/**
+ * v6: create the webhook endpoints and outbox tables owned by blank-desk-automation.
+ * The installer is idempotent (dbDelta), so a second run changes nothing.
+ */
+function bd_migrate_v6(): array {
+    $installed=false;
+    if(function_exists('bd_events_install')){ bd_events_install(); $installed=true; }
+    return ['tables'=>['bd_webhook_endpoints','bd_webhook_outbox'],'installer'=>$installed?'automation':'not loaded'];
+}
+
+/**
+ * v7 (P3-13): copy legacy option maps into indexed storage once.
+ * - bd_newsletter_suppression -> bd_newsletter rows with status unsubscribed;
+ * - bd_newsletter_soft_bounce -> bd_newsletter.soft_bounce_count (bounced at 3);
+ * - bd_stripe_customers -> bd_customer user meta when the reader has none.
+ * Old options stay read-only for one release; runtime code no longer writes them.
+ */
+function bd_migrate_v7(): array {
+    global $wpdb;
+    $tbl=$wpdb->prefix.'bd_newsletter';
+    if(function_exists('bd_newsletter_table')) bd_newsletter_table();
+    $out=['suppression'=>0,'soft_bounce'=>0,'stripe_links'=>0,'rows_created'=>0];
+    $now=current_time('mysql');
+    $sup=get_option('bd_newsletter_suppression',[]);
+    if(is_array($sup)) foreach($sup as $email=>$at){
+        $email=strtolower(trim((string)$email)); if($email===''||!is_email($email)) continue;
+        $at=(int)$at; $when=$at>0?gmdate('Y-m-d H:i:s',$at):$now;
+        $row=$wpdb->get_row($wpdb->prepare("SELECT id,status FROM $tbl WHERE email=%s",$email),ARRAY_A);
+        if($row){
+            if(!in_array((string)$row['status'],['unsubscribed','bounced'],true)){
+                $wpdb->update($tbl,['status'=>'unsubscribed','unsubscribed_at'=>$when],['id'=>(int)$row['id']]);
+                $out['suppression']++;
+            }
+        } else {
+            $wpdb->insert($tbl,['email'=>$email,'user_id'=>0,'edition'=>'','language'=>'','status'=>'unsubscribed','token_hash'=>'','consent_version'=>'v1','created_at'=>$now,'confirmed_at'=>null,'unsubscribed_at'=>$when,'soft_bounce_count'=>0]);
+            $out['suppression']++; $out['rows_created']++;
+        }
+    }
+    $soft=get_option('bd_newsletter_soft_bounce',[]);
+    if(is_array($soft)) foreach($soft as $email=>$count){
+        $email=strtolower(trim((string)$email)); $count=(int)$count; if($email===''||!is_email($email)||$count<1) continue;
+        $row=$wpdb->get_row($wpdb->prepare("SELECT id,status,soft_bounce_count FROM $tbl WHERE email=%s",$email),ARRAY_A);
+        if($row){
+            $data=[];
+            if($count>(int)$row['soft_bounce_count']) $data['soft_bounce_count']=$count;
+            if($count>=3&&!in_array((string)$row['status'],['unsubscribed','bounced'],true)){ $data['status']='bounced'; $data['unsubscribed_at']=$now; }
+            if($data!==[]){ $wpdb->update($tbl,$data,['id'=>(int)$row['id']]); $out['soft_bounce']++; }
+        } else {
+            $hard=$count>=3;
+            $wpdb->insert($tbl,['email'=>$email,'user_id'=>0,'edition'=>'','language'=>'','status'=>$hard?'bounced':'pending','token_hash'=>'','consent_version'=>'v1','created_at'=>$now,'confirmed_at'=>null,'unsubscribed_at'=>$hard?$now:null,'soft_bounce_count'=>$count]);
+            $out['soft_bounce']++; $out['rows_created']++;
+        }
+    }
+    $map=get_option('bd_stripe_customers',[]);
+    if(is_array($map)) foreach($map as $customer=>$uid){
+        $customer=trim((string)$customer); $uid=(int)$uid;
+        if($customer===''||$uid<1||!get_userdata($uid)) continue;
+        $meta=trim((string)get_user_meta($uid,'bd_customer',true));
+        if($meta===''){ update_user_meta($uid,'bd_customer',$customer); $out['stripe_links']++; }
+        elseif($meta===$customer){ $out['stripe_links']++; }
+    }
+    return $out;
+}
+
 /** What is stored, what this release wants, and what is still to do. */
 function bd_migrate_status(): array {
     $stored=(int)get_option('bd_schema_version',0);
@@ -236,7 +325,7 @@ function bd_migrate_run(bool $force=false): array {
     $status=bd_migrate_status();
     $out=['from'=>$status['current'],'to'=>$status['current'],'ran'=>[],'skipped'=>true,'at'=>time()];
     if($status['stored']===0) update_option('bd_schema_version',1,false);
-    if($status['pending_count']===0&&!$force){ $out['versions']=bd_versions_stamp(); return $out; }
+    if($status['pending_count']===0&&!$force){ $out['versions']=bd_versions_stamp(true); return $out; }
     $out['skipped']=false;
     foreach(bd_migrate_steps() as $version=>$step){
         $current=(int)get_option('bd_schema_version',1);
@@ -248,7 +337,7 @@ function bd_migrate_run(bool $force=false): array {
         bd_upgrade_note('migrated',['version'=>(int)$version,'label'=>(string)$step['label'],'result'=>$result]);
     }
     $out['to']=(int)get_option('bd_schema_version',0);
-    $out['versions']=bd_versions_stamp();
+    $out['versions']=bd_versions_stamp(true);
     return $out;
 }
 

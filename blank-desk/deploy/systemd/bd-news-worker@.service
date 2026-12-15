@@ -1,0 +1,40 @@
+[Unit]
+Description=Blank Desk newsdesk worker %i
+After=network-online.target mariadb.service
+Wants=network-online.target
+# An alert fires when the unit enters the failed state (for example after the
+# start limit is hit while Restart=always is looping on a fatal error).
+OnFailure=bd-news-alert@%N.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/html
+Environment=BD_WP_ROOT=/var/www/html
+# AI, feed and alert env vars live in /etc/default/bd-news (optional).
+# Install deploy/default/bd-news as /etc/default/bd-news; keep it 0640 root:www-data.
+EnvironmentFile=-/etc/default/bd-news
+ExecStart=/usr/local/bin/wp bd-news worker --stage=%i --idle-timeout=300 --allow-root --path=/var/www/html
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+# Logs go to journald: journalctl -u bd-news-worker@<stage>
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bd-news-worker
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

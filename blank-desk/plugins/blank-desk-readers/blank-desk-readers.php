@@ -26,6 +26,19 @@ require_once __DIR__.'/includes/admin.php';
 // Activity and login logs moved to blank-desk-activity and blank-desk-users (BD-701, BD-702):
 // one table, one owner. Login hooks and bd_activity_log() now live there.
 require_once __DIR__.'/includes/wall.php';
+require_once __DIR__.'/includes/metered.php';
+require_once __DIR__.'/includes/dunning.php';
+require_once __DIR__.'/includes/gifts.php';
+require_once __DIR__.'/includes/micropay.php';
+require_once __DIR__.'/includes/social-login.php';
+require_once __DIR__.'/includes/magic-link.php';
+require_once __DIR__.'/includes/onboarding.php';
+require_once __DIR__.'/includes/paywall-ab.php';
+require_once __DIR__.'/includes/gdpr-portability.php';
+require_once __DIR__.'/includes/notes.php';
+require_once __DIR__.'/includes/bookmarks.php';
+require_once __DIR__.'/includes/reading-history.php';
+require_once __DIR__.'/includes/donations.php';
 
 // --- Access level: staff | paid | free | expired | anonymous ---
 function bd_reader_access(int $uid=0): array {
@@ -40,11 +53,41 @@ function bd_plan_label(int $uid=0): string { $a=bd_reader_access($uid); return $
 
 // Single render path: article body, excerpt, feed and REST all come through here.
 function bd_story_body(int $id,array $access): string {
+    // An unverified new reader cannot use paid access yet. This is a render gate;
+    // bd_reader_access() remains the single read function.
+    $reader=(int)get_current_user_id();
+    if($reader>0 && ($access['access']??'')==='paid' && function_exists('bd_email_verified') && !bd_email_verified($reader)){
+        $access=['access'=>'free','plan'=>(string)($access['plan']??'free')];
+    }
     $blocks=get_post_meta($id,'bd_blocks',true); if(!is_array($blocks)||!$blocks) $blocks=[['type'=>'paragraph','text'=>wp_strip_all_tags((string)get_post_field('post_content',$id))]];
-    $kept=Paywall::stripFor($blocks,(string)$access['access'],(string)$access['plan']);
-    $html='<div class="bd-story">'.bd_render_blocks($kept).'</div>';
-    $wall=$access['access']==='anonymous'?get_option('bd_wall_copy','Subscribe to read the full story.'):get_option('bd_wall_copy_free','Subscribe to read the full story.');
-    if(count($kept)<count($blocks)) $html.='<p class="bd-wall" data-bd-wall="1">'.esc_html((string)$wall).'</p>';
+    // Metered paywall: a non-paid reader may read N free stories per month.
+    $metered = function_exists('bd_metered_status') && bd_metered_status($id);
+    $full = false;
+    if ($metered) {
+        if ($reader <= 0) {
+            $full = true; // anonymous and crawlers get the free reads
+        } elseif (bd_is_paid($reader) || ($access['access'] ?? '') === 'staff') {
+            $full = true;
+        } elseif (function_exists('bd_metered_can_read') && bd_metered_can_read($reader, $id)) {
+            $full = true;
+            if (function_exists('bd_metered_record')) bd_metered_record($reader, $id);
+        }
+    }
+    if ($full) {
+        $kept = $blocks;
+    } else {
+        $kept = Paywall::stripFor($blocks, (string)$access['access'], (string)$access['plan']);
+    }
+    $html = '<div class="bd-story">'.bd_render_blocks($kept).'</div>';
+    // Public correction / retraction notes.
+    $corr = get_post_meta($id,'bd_correction',true);
+    if (is_array($corr) && !empty($corr['note'])) $html .= '<p class="bd-correction" data-bd-correction="1">Correction: '.esc_html((string)$corr['note']).'</p>';
+    $retr = get_post_meta($id,'bd_retraction',true);
+    if (is_array($retr) && !empty($retr['reason'])) $html .= '<p class="bd-retraction" data-bd-retraction="1">Retracted: '.esc_html((string)$retr['reason']).'</p>';
+    if (count($kept) < count($blocks)) {
+        $wall = $metered ? (string) get_option('bd_wall_copy_metered', 'You have used your free reads this month. Subscribe to keep reading.') : ($access['access']==='anonymous' ? get_option('bd_wall_copy','Subscribe to read the full story.') : get_option('bd_wall_copy_free','Subscribe to read the full story.'));
+        $html .= '<p class="bd-wall" data-bd-wall="1">'.esc_html($wall).'</p>';
+    }
     return $html;
 }
 add_filter('the_content',function($c){ if(!is_singular('bd_story')) return $c; return bd_story_body(get_queried_object_id(),bd_reader_access(get_current_user_id())); },20);
@@ -53,9 +96,12 @@ add_filter('the_content_feed',function($c){ if(get_post_type()!=='bd_story') ret
 add_filter('the_excerpt_rss',function($e){ if(get_post_type()!=='bd_story') return $e; return (string)get_post_meta(get_queried_object_id(),'bd_lead',true); });
 
 // --- Entitlement write path (used by tests, CLI and the future Stripe adapter) ---
-function bd_apply_entitlement(int $uid,string $plan,string $status,string $customer=''): void {
+function bd_apply_entitlement(int $uid,string $plan,string $status,string $customer='',string $reason=''): void {
     update_user_meta($uid,'bd_plan',$plan); update_user_meta($uid,'bd_subscription_status',$status); if($customer!=='') update_user_meta($uid,'bd_customer',$customer);
-    bd_audit($uid,"reader:$uid",'entitlement:'.$status,'ok');
+    $action='entitlement:'.$status;
+    if($reason!==''){ $action.=':'.substr(sanitize_key($reason),0,40); update_user_meta($uid,'bd_manual_access',1); }
+    else delete_user_meta($uid,'bd_manual_access');
+    bd_audit($uid,"reader:$uid",$action,'ok');
 }
 
 // --- Privacy: verified deletion only. Email alone is not enough. ---
@@ -78,25 +124,49 @@ function bd_erase_reader($email,$page=1){
     $u=get_user_by('email',$email);
     // Email alone is never authorization: a verified privacy request must exist.
     if(!$u || !bd_privacy_request_verified($email)) return ['items_removed'=>false,'items_retained'=>true,'messages'=>['Deletion requires a verified request.'],'done'=>true];
-    foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login'] as $k) delete_user_meta($u->ID,$k);
+    foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login','bd_access_until','bd_email_verified','bd_email_verify_hash','bd_email_verify_expires','bd_metered_reads','bd_metered_month'] as $k) delete_user_meta($u->ID,$k);
     $anon='deleted+'.$u->ID.'@example.invalid'; $plain=strtolower($u->user_email);
     $wpdb->update("{$wpdb->prefix}bd_newsletter",['email'=>$anon,'status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['email'=>$plain]);
     $wpdb->update("{$wpdb->prefix}bd_consent",['email'=>$anon],['email'=>$plain]);
+    if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_activity'")==="{$wpdb->prefix}bd_activity") $wpdb->update("{$wpdb->prefix}bd_activity",['user_id'=>0],['user_id'=>$u->ID]);
+    if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_mail_log'")==="{$wpdb->prefix}bd_mail_log") $wpdb->update("{$wpdb->prefix}bd_mail_log",['to_address'=>$anon],['to_address'=>$plain]);
+    if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_memberships'")==="{$wpdb->prefix}bd_memberships") $wpdb->delete("{$wpdb->prefix}bd_memberships",['user_id'=>$u->ID]);
     wp_update_user(['ID'=>$u->ID,'user_email'=>$anon,'display_name'=>'Deleted reader']);
     bd_audit(0,"reader:$u->ID",'erase','ok');
     return ['items_removed'=>true,'items_retained'=>false,'messages'=>[],'done'=>true];
 }
 function bd_privacy_request_verified(string $email): bool { $r=get_option('bd_privacy_requests',[]); return is_array($r)&&!empty($r[strtolower($email)]['verified']); }
 /** Issue a one-time, one-hour token for an operator-assisted privacy request. The raw token is returned once and never stored. */
-function bd_privacy_request_issue(string $email): array {
+function bd_privacy_request_issue(string $email,string $purpose='export'): array {
     $email=strtolower(sanitize_email($email));
     if(!is_email($email)) return ['ok'=>false,'error'=>'bad_email'];
+    if(!in_array($purpose,['export','erase'],true)) return ['ok'=>false,'error'=>'bad_purpose'];
     $token=bin2hex(random_bytes(32));
     $r=get_option('bd_privacy_requests',[])?:[];
-    $r[$email]=['verified'=>false,'at'=>time(),'expires'=>time()+3600,'token_hash'=>hash('sha256',$token)];
+    $r[$email]=['verified'=>false,'purpose'=>$purpose,'at'=>time(),'expires'=>time()+3600,'token_hash'=>hash('sha256',$token)];
     update_option('bd_privacy_requests',$r,false);
     return ['ok'=>true,'token'=>$token,'expires'=>$r[$email]['expires']];
 }
+function bd_privacy_request_purpose(string $email): string {
+    $row=(get_option('bd_privacy_requests',[])?:[])[strtolower(sanitize_email($email))]??[];
+    return in_array(($row['purpose']??''),['export','erase'],true)?(string)$row['purpose']:'export';
+}
+/** Send a self-service privacy link through the transactional stream. The raw token is never in the option. */
+function bd_privacy_request_mail(int $uid,string $purpose): array {
+    $u=get_userdata($uid); if(!$u) return ['ok'=>false,'error'=>'no_user'];
+    $issued=bd_privacy_request_issue($u->user_email,$purpose);
+    if(empty($issued['ok'])) return $issued;
+    $link=add_query_arg(['bd_email'=>rawurlencode($u->user_email),'bd_token'=>(string)$issued['token']],bd_account_url('privacy'));
+    $html=bd_mail_wrap('Your privacy request link',
+        '<p>Hello '.esc_html($u->display_name).',</p><p>Use this one-time link to continue your privacy request. It expires in one hour.</p>'
+        .'<p><a href="'.esc_url($link).'" style="display:inline-block;padding:10px 16px;background:#0b5cad;color:#fff;text-decoration:none">Open the privacy page</a></p>'
+        .'<p>If the button does not work, open this link:<br>'.esc_html($link).'</p>'
+        .'<p>If you did not ask for this, ignore this email.</p>');
+    $text="Your privacy request link (one hour): $link\n";
+    $mail=bd_mail_outbox('privacy_request',$u->user_email,'Your privacy request link',$text,$html,['email'=>$u->user_email,'link'=>$link,'purpose'=>$purpose]);
+    return ['ok'=>($mail['ok']??false)===true,'job_id'=>(int)($mail['job_id']??0),'link'=>$link,'error'=>(string)($mail['error']??'')];
+}
+
 /** Verify the one-time token. A wrong, missing, used or expired token changes nothing. */
 function bd_privacy_request_verify(string $email,string $token): bool {
     $email=strtolower(sanitize_email($email)); if(!is_email($email)||$token==='') return false;
@@ -110,3 +180,19 @@ function bd_privacy_request_verify(string $email,string $token): bool {
 /** A story body depends on reader access, so no shared page cache may store it. */
 function bd_story_cache_policy(): array { return ['cacheable'=>false,'vary'=>'reader_access','reason'=>'Story HTML depends on the signed-in reader level.']; }
 add_action('template_redirect',function(){ if(!is_singular('bd_story')) return; if(!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE',true); nocache_headers(); },1);
+/** A reader may be shown in public author/profile surfaces only after verification. Existing readers have no flag and stay visible. */
+function bd_reader_public(int $uid): bool { return $uid>0 && bd_email_verified($uid); }
+add_action('template_redirect',function(){
+    if(!is_author()) return;
+    $uid=(int)get_queried_object_id();
+    if($uid>0 && !bd_reader_public($uid)){
+        global $wp_query; $wp_query->set_404(); status_header(404); nocache_headers(); include get_query_template('404'); exit;
+    }
+},2);
+add_filter('rest_user_query',function(array $args,$request): array {
+    if(is_user_logged_in()&&current_user_can('list_users')) return $args;
+    $mq=(array)($args['meta_query']??[]);
+    $mq[]=['relation'=>'OR',['key'=>'bd_email_verified','value'=>'0','compare'=>'!='],['key'=>'bd_email_verified','compare'=>'NOT EXISTS']];
+    $args['meta_query']=$mq;
+    return $args;
+},10,2);

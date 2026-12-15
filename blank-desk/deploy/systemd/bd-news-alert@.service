@@ -1,0 +1,25 @@
+[Unit]
+Description=Blank Desk newsdesk failure alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+# Alert channels live in /etc/default/bd-news. The wrapper logs the alert to
+# the journal and POSTs JSON to BD_NEWS_ALERT_WEBHOOK when it is set.
+EnvironmentFile=-/etc/default/bd-news
+ExecStart=/usr/local/bin/bd-news-cron.sh alert %i
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bd-news-alert
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

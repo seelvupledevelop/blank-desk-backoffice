@@ -1,0 +1,29 @@
+name: CI
+
+# One job, one entry point. This repository is self-contained: a fresh checkout has the workflow,
+# the scripts and the package. The uncommitted-free run needs no second repository, submodule or token.
+# blank-desk/scripts/ci-local.sh downloads the gitignored dev plugins (Action Scheduler 4.2.0,
+# Query Monitor 4.2.0) and the WordPress core tarballs it needs from public wordpress.org URLs,
+# starts its own private staging and plain stacks, runs check-all --both --install and removes them.
+"on":
+  push:
+
+jobs:
+  check-all:
+    name: Local CI/CD environment (check-all --both --install)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Run the local CI/CD environment
+        run: bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt
+
+      - name: Upload the check-all report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-all-report
+          path: blank-desk/reports/check-all-ci-github.txt
+          if-no-files-found: warn

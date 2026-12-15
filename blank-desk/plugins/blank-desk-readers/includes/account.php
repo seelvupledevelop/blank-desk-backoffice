@@ -34,7 +34,61 @@ function bd_account_messages(): array {
         'reset_queued'=>'If that email exists, a reset link is queued for sending.',
         'rate_limited'=>'Too many attempts. Wait a minute and try again.',
         'mail_failed'=>'We could not send the reset mail. The mail server may be down; please try again later.',
+        'verify_sent'=>'Check your email and open the verification link before using paid access.',
+        'verify_failed'=>'The verification mail could not be sent. Try again from your dashboard.',
+        'email_verified'=>'Your email is verified. Paid access is now available.',
+        'email_already_verified'=>'Your email is already verified.',
+        'email_bad_token'=>'That verification link is not valid.',
+        'email_expired'=>'That verification link has expired. Request a new one from your dashboard.',
+        'verification_required'=>'Verify your email before using paid access.',
+        'privacy_queued'=>'A one-time privacy link is queued for your email. It expires in one hour.',
+        'privacy_failed'=>'The privacy mail could not be sent. Try again later.',
+        'privacy_erased'=>'Your reader account was erased. You are logged out.',
+        'privacy_bad_token'=>'That privacy link is not valid or has expired.',
+        'privacy_wrong_reader'=>'That privacy link belongs to another reader.',
+        'privacy_login'=>'Log in to open your privacy page.',
     ];
+}
+
+/** Existing readers have no flag and stay verified; only a new signup writes 0. */
+function bd_email_verified(int $uid): bool {
+    if($uid<1) return false;
+    $v=get_user_meta($uid,'bd_email_verified',true);
+    if($v==='') return true;
+    return !in_array((string)$v,['0','pending','false','no'],true);
+}
+/** Send one fresh verification link. The old hash is replaced, so only the newest link works. */
+function bd_email_verification_send(int $uid): array {
+    $u=get_userdata($uid); if(!$u) return ['status'=>'no_user'];
+    if(bd_email_verified($uid)) return ['status'=>'already'];
+    $token=bin2hex(random_bytes(32));
+    update_user_meta($uid,'bd_email_verify_hash',hash('sha256',$token));
+    update_user_meta($uid,'bd_email_verify_expires',time()+DAY_IN_SECONDS);
+    $link=add_query_arg(['bd_email'=>rawurlencode($u->user_email),'bd_token'=>$token],bd_account_url('verify'));
+    $html=bd_mail_wrap('Verify your reader email',
+        '<p>Hello '.esc_html($u->display_name).',</p><p>Confirm your email to finish your reader account and unlock paid stories after a plan is active.</p>'
+        .'<p><a href="'.esc_url($link).'" style="display:inline-block;padding:10px 16px;background:#8a1c1c;color:#fff;text-decoration:none">Verify my email</a></p>'
+        .'<p>If the button does not work, open this link:<br>'.esc_html($link).'</p>'
+        .'<p>This link expires in 24 hours.</p>');
+    $text="Verify your reader email (24 hours): $link\n";
+    $mail=bd_mail_outbox('email_verify',$u->user_email,'Verify your reader email',$text,$html,['email'=>$u->user_email,'link'=>$link]);
+    return ['status'=>($mail['ok']??false)?'sent':'failed','link'=>$link,'job_id'=>(int)($mail['job_id']??0),'error'=>(string)($mail['error']??'')];
+}
+/** Consume one verification token. A wrong, reused or expired token changes nothing. */
+function bd_email_verify(string $email,string $token): array {
+    $u=get_user_by('email',sanitize_email($email));
+    if(!$u) return ['status'=>'bad_token'];
+    if(bd_email_verified((int)$u->ID)) return ['status'=>'already'];
+    $hash=(string)get_user_meta($u->ID,'bd_email_verify_hash',true);
+    $exp=(int)get_user_meta($u->ID,'bd_email_verify_expires',true);
+    if($exp>0 && $exp<time()) return ['status'=>'expired'];
+    if($hash===''||$token===''||!hash_equals($hash,hash('sha256',$token))) return ['status'=>'bad_token'];
+    update_user_meta((int)$u->ID,'bd_email_verified',1);
+    delete_user_meta((int)$u->ID,'bd_email_verify_hash');
+    delete_user_meta((int)$u->ID,'bd_email_verify_expires');
+    if(function_exists('bd_audit')) bd_audit((int)$u->ID,'reader:'.$u->ID,'email_verify','ok');
+    do_action('bd_email_verified',(int)$u->ID);
+    return ['status'=>'verified','user_id'=>(int)$u->ID];
 }
 
 add_action('init',function(){
@@ -43,6 +97,8 @@ add_action('init',function(){
     add_rewrite_rule('^account/lost-password/?$','index.php?bd_account=lost','top');
     add_rewrite_rule('^account/confirm/?$','index.php?bd_account=confirm','top');
     add_rewrite_rule('^account/unsubscribe/?$','index.php?bd_account=unsubscribe','top');
+    add_rewrite_rule('^account/verify/?$','index.php?bd_account=verify','top');
+    add_rewrite_rule('^account/privacy/?$','index.php?bd_account=privacy','top');
     add_filter('query_vars',function($v){ return array_merge($v,['bd_account','bd_email','bd_token']); });
 });
 add_action('template_redirect',function(){
@@ -58,6 +114,17 @@ function bd_account_render(string $page): string {
     $prefs=bd_prefs_get();
     $wrap=function(string $inner)use($prefs){ return '<div class="bd-account" data-bd-theme="'.esc_attr($prefs['theme']).'" data-bd-lang="'.esc_attr($prefs['language']).'">'.$inner.'</div>'; };
 
+    if($page==='verify'){
+        $email=isset($_GET['bd_email'])?sanitize_email(rawurldecode((string)$_GET['bd_email'])):'';
+        $token=isset($_GET['bd_token'])?preg_replace('/[^a-f0-9]/','',(string)$_GET['bd_token']):'';
+        $out=bd_email_verify($email,(string)$token);
+        $key=$out['status']==='verified'?'email_verified':($out['status']==='already'?'email_already_verified':($out['status']==='expired'?'email_expired':'email_bad_token'));
+        $link=$out['status']==='verified'?bd_account_url('dashboard'):bd_account_url();
+        return $wrap('<h1>'.esc_html('Email verification').'</h1><p data-bd-email-verified="'.esc_attr((string)$out['status']).'">'.esc_html(bd_account_messages()[$key]).'</p><p><a href="'.esc_url($link).'">'.esc_html($out['status']==='verified'?'Open your dashboard':'Open your account').'</a></p>');
+    }
+    if($page==='privacy'){
+        return $wrap($note.bd_account_privacy_html());
+    }
     if($page==='confirm'||$page==='unsubscribe'){
         $email=isset($_GET['bd_email'])?sanitize_email(rawurldecode((string)$_GET['bd_email'])):'';
         $token=isset($_GET['bd_token'])?preg_replace('/[^a-f0-9]/','',(string)$_GET['bd_token']):'';
@@ -76,6 +143,33 @@ function bd_account_render(string $page): string {
         return $wrap('<h1>'.esc_html('Your account').'</h1><p>'.esc_html('You are logged in as '.wp_get_current_user()->display_name.'.').'</p><p><a class="bd-btn" href="'.esc_url(bd_account_url('dashboard')).'">'.esc_html('Open your dashboard').'</a></p>'.$note);
     }
     return $wrap('<h1>'.esc_html('Log in').'</h1>'.$note.bd_account_login_form().'<h2>'.esc_html('Create a reader account').'</h2>'.bd_account_register_form());
+}
+
+function bd_account_privacy_html(): string {
+    if(!is_user_logged_in()) return '<h1>'.esc_html('Privacy').'</h1><p data-bd-privacy="login">'.esc_html(bd_account_messages()['privacy_login']).'</p><p><a href="'.esc_url(bd_account_url()).'">'.esc_html('Log in').'</a></p>';
+    $u=wp_get_current_user();
+    $email=isset($_GET['bd_email'])?sanitize_email(rawurldecode((string)$_GET['bd_email'])):'';
+    $token=isset($_GET['bd_token'])?preg_replace('/[^a-f0-9]/','',(string)$_GET['bd_token']):'';
+    if($token!==''){
+        if($email===''||strcasecmp($u->user_email,$email)!==0){
+            return '<h1>'.esc_html('Privacy').'</h1><p data-bd-privacy="wrong_reader">'.esc_html(bd_account_messages()['privacy_wrong_reader']).'</p>';
+        }
+        if(!bd_privacy_request_verify($email,(string)$token)){
+            return '<h1>'.esc_html('Privacy').'</h1><p data-bd-privacy="bad_token">'.esc_html(bd_account_messages()['privacy_bad_token']).'</p>';
+        }
+        if(bd_privacy_request_purpose($email)==='export'){
+            $data=bd_export_reader($email);
+            return '<h1>'.esc_html('Your data export').'</h1><p data-bd-privacy="export" data-bd-privacy-email="'.esc_attr($email).'">'.esc_html('This export belongs to the signed-in reader.').'</p><pre style="white-space:pre-wrap">'.esc_html((string)wp_json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)).'</pre>';
+        }
+        $h='<h1>'.esc_html('Erase your reader account').'</h1><p data-bd-privacy="erase_confirm">'.esc_html('The link is verified. This action anonymises your account, removes reader data and logs you out. It cannot be undone.').'</p>';
+        $h.='<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_privacy_erase">'.wp_nonce_field('bd_privacy_erase','_wpnonce',true,false);
+        $h.='<p><button type="submit">'.esc_html('Erase my account now').'</button></p></form>';
+        return $h;
+    }
+    $h='<h1>'.esc_html('Privacy').'</h1><p data-bd-privacy="home">'.esc_html('Request a copy of your reader data or erase your account. We send a one-time link to your email. It expires in one hour.').'</p>';
+    $h.='<h2>'.esc_html('Export my data').'</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_privacy_request"><input type="hidden" name="purpose" value="export">'.wp_nonce_field('bd_privacy_request','_wpnonce',true,false).'<p><button type="submit">'.esc_html('Email me an export link').'</button></p></form>';
+    $h.='<h2>'.esc_html('Erase my account').'</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_privacy_request"><input type="hidden" name="purpose" value="erase">'.wp_nonce_field('bd_privacy_request','_wpnonce',true,false).'<p><button type="submit">'.esc_html('Email me an erasure link').'</button></p></form>';
+    return $h;
 }
 
 function bd_account_login_form(): string {
@@ -131,7 +225,13 @@ function bd_account_dashboard_html(): string {
     $h='<h1>'.esc_html('Your dashboard').'</h1>';
     $h.='<p class="bd-reader-name" data-bd-reader="'.esc_attr($u->display_name).'">'.esc_html($u->display_name).'</p>';
     $h.='<p class="bd-plan" data-bd-access="'.esc_attr($access['access']).'" data-bd-plan="'.esc_attr((string)$access['plan']).'">'.esc_html(bd_plan_label($uid)).'</p>';
-    if($access['access']==='paid') $h.='<p class="bd-prefs-note">'.esc_html('You can read every story in full.').'</p>';
+    $verified=bd_email_verified($uid);
+    $h.='<p class="bd-prefs-note" data-bd-email-verified="'.esc_attr($verified?'1':'0').'">'.esc_html($verified?'Email verified.':'Email not verified.').'</p>';
+    if(!$verified){
+        $h.='<form class="bd-form" method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_verify_resend">'.wp_nonce_field('bd_verify_resend','_wpnonce',true,false).'<p><button type="submit">'.esc_html('Send the verification link again').'</button></p></form>';
+    }
+    if($access['access']==='paid' && $verified) $h.='<p class="bd-prefs-note">'.esc_html('You can read every story in full.').'</p>';
+    elseif($access['access']==='paid') $h.='<p class="bd-prefs-note">'.esc_html('Verify your email to read full paid stories.').'</p>';
     elseif($access['access']==='expired') $h.='<p class="bd-prefs-note">'.esc_html('Your subscription ended. Renew to read full stories again.').'</p>';
     else $h.='<p class="bd-prefs-note">'.esc_html('Free account: you read the teaser of paid stories.').'</p>';
 
@@ -181,6 +281,7 @@ function bd_account_dashboard_html(): string {
             $h.='</select></label></p><p><button type="submit">'.esc_html('Pay').'</button></p></form>';
         }
     }
+    $h.='<h2>'.esc_html('Privacy and my data').'</h2><p><a href="'.esc_url(bd_account_url('privacy')).'">'.esc_html('Request an export or erase your account').'</a></p>';
     $h.='<p><a href="'.esc_url(wp_logout_url(add_query_arg('bd_msg','logged_out',bd_account_url()))).'">'.esc_html('Log out').'</a></p>';
     return $h;
 }
@@ -207,11 +308,14 @@ function bd_register_reader(array $in): array {
     if(is_wp_error($uid)) return ['error'=>'bad_email'];
     bd_consent_record($email,'terms','v1',(int)$uid);
     update_user_meta((int)$uid,'bd_plan','free'); update_user_meta((int)$uid,'bd_subscription_status','none');
+    update_user_meta((int)$uid,'bd_email_verified',0);
     update_user_meta((int)$uid,'bd_last_login',current_time('mysql'));
     bd_prefs_save(['theme'=>(string)($in['theme']??'1'),'language'=>(string)($in['language']??''),'edition'=>(string)($in['edition']??'')],(int)$uid);
     $nl=null; if(!empty($in['newsletter'])) $nl=bd_newsletter_subscribe($email,(string)($in['edition']??''),(string)($in['language']??''),(int)$uid);
+    $verify=bd_email_verification_send((int)$uid);
     bd_audit((int)$uid,"reader:$uid",'register','ok');
-    return ['user_id'=>(int)$uid,'email'=>$email,'newsletter'=>$nl];
+    do_action('bd_reader_registered',(int)$uid);
+    return ['user_id'=>(int)$uid,'email'=>$email,'newsletter'=>$nl,'verification'=>$verify];
 }
 function bd_unique_login(string $email): string {
     $base=sanitize_user(strstr($email,'@',true)?:$email,true); if($base==='') $base='reader';
@@ -290,6 +394,32 @@ function bd_handle_newsletter(): void {
     $msg=match($out['status']){ 'pending'=>'newsletter_pending','already'=>'newsletter_already','suppressed'=>'newsletter_suppressed',default=>'bad_email' };
     wp_safe_redirect(add_query_arg('bd_msg',$msg,is_user_logged_in()?bd_account_url('dashboard'):bd_account_url())); exit;
 }
+function bd_handle_verify_resend(): void {
+    check_admin_referer('bd_verify_resend');
+    if(!is_user_logged_in()){ wp_safe_redirect(add_query_arg('bd_msg','login_required',bd_account_url())); exit; }
+    $uid=get_current_user_id();
+    if(bd_rate_limited('verify_resend',5,60,(string)$uid)){ wp_safe_redirect(add_query_arg('bd_msg','rate_limited',bd_account_url('dashboard'))); exit; }
+    $r=bd_email_verification_send($uid);
+    $msg=$r['status']==='sent'?'verify_sent':($r['status']==='already'?'email_already_verified':'verify_failed');
+    wp_safe_redirect(add_query_arg('bd_msg',$msg,bd_account_url('dashboard'))); exit;
+}
+function bd_handle_privacy_request(): void {
+    check_admin_referer('bd_privacy_request');
+    if(!is_user_logged_in()){ wp_safe_redirect(add_query_arg('bd_msg','login_required',bd_account_url())); exit; }
+    $purpose=(string)($_POST['purpose']??'export');
+    $r=bd_privacy_request_mail(get_current_user_id(),$purpose);
+    $msg=($r['ok']??false)?'privacy_queued':'privacy_failed';
+    wp_safe_redirect(add_query_arg('bd_msg',$msg,bd_account_url('privacy'))); exit;
+}
+function bd_handle_privacy_erase(): void {
+    check_admin_referer('bd_privacy_erase');
+    if(!is_user_logged_in()){ wp_safe_redirect(add_query_arg('bd_msg','login_required',bd_account_url())); exit; }
+    $u=wp_get_current_user(); $email=strtolower((string)$u->user_email);
+    if(!bd_privacy_request_verified($email) || bd_privacy_request_purpose($email)!=='erase'){ wp_safe_redirect(add_query_arg('bd_msg','privacy_bad_token',bd_account_url('privacy'))); exit; }
+    bd_erase_reader($email);
+    wp_logout();
+    wp_safe_redirect(add_query_arg('bd_msg','privacy_erased',bd_account_url())); exit;
+}
 add_action('admin_post_bd_register','bd_handle_register');
 add_action('admin_post_nopriv_bd_register','bd_handle_register');
 add_action('admin_post_bd_login','bd_handle_login');
@@ -298,6 +428,9 @@ add_action('admin_post_bd_logout','bd_handle_logout');
 add_action('admin_post_nopriv_bd_logout','bd_handle_logout');
 add_action('admin_post_bd_lost','bd_handle_lost');
 add_action('admin_post_nopriv_bd_lost','bd_handle_lost');
+add_action('admin_post_bd_verify_resend','bd_handle_verify_resend');
+add_action('admin_post_bd_privacy_request','bd_handle_privacy_request');
+add_action('admin_post_bd_privacy_erase','bd_handle_privacy_erase');
 add_action('admin_post_bd_newsletter','bd_handle_newsletter');
 add_action('admin_post_nopriv_bd_newsletter','bd_handle_newsletter');
 add_action('wp_login',function($login,$user){ update_user_meta($user->ID,'bd_last_login',current_time('mysql')); },10,2);

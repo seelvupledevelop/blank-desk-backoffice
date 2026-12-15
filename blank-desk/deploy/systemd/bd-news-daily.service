@@ -1,0 +1,32 @@
+[Unit]
+Description=Blank Desk newsdesk daily roster
+After=network-online.target mariadb.service
+Wants=network-online.target
+OnFailure=bd-news-alert@%N.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/html
+Environment=BD_WP_ROOT=/var/www/html
+# AI, feed and alert env vars live in /etc/default/bd-news (optional).
+EnvironmentFile=-/etc/default/bd-news
+ExecStart=/usr/local/bin/wp bd-news run-all --desks=roster --limit=20 --concurrency=12 --stagger-ms=30000 --allow-root --path=/var/www/html
+# A roster run can exceed the 90s default oneshot timeout; allow up to 2h,
+# then fail (and alert through OnFailure).
+TimeoutStartSec=2h
+TimeoutStopSec=30
+# Logs go to journald: journalctl -u bd-news-daily
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bd-news-daily
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

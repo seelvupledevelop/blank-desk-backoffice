@@ -92,10 +92,19 @@ function bd_statdesk_record(string $country,string $desk,string $language,?strin
     global $wpdb;
     if(!bd_statdesk_consent_ok()) return false;
     $country=bd_statdesk_country_code($country);
-    $desk=sanitize_key($desk);
-    if(strlen($desk)>64) $desk=substr($desk,0,64);
-    $language=preg_replace('/[^a-z]/','',strtolower($language))??'';
-    if(strlen($language)>16) $language=substr($language,0,16);
+    // Data collection level gates how much we store. Without the consent plugin,
+    // keep the previous full behaviour so installs without consent still work.
+    if(function_exists('bd_data_level_includes')){
+        $deskLevel=bd_data_level_includes('desk');
+        $langLevel=bd_data_level_includes('language');
+        $hourLevel=bd_data_level_includes('hour');
+    } else {
+        $deskLevel=true; $langLevel=true; $hourLevel=true;
+    }
+    $desk=$deskLevel?sanitize_key($desk):'';
+    if($deskLevel&&strlen($desk)>64) $desk=substr($desk,0,64);
+    $language=$langLevel?(preg_replace('/[^a-z]/','',strtolower($language))??''):'';
+    if($langLevel&&strlen($language)>16) $language=substr($language,0,16);
     $day=$day??current_time('Y-m-d');
     $hour=$hour===null? (int)current_time('G') : max(0,min(23,$hour));
     $geo=bd_statdesk_geo_table();
@@ -106,11 +115,13 @@ function bd_statdesk_record(string $country,string $desk,string $language,?strin
         $country,$desk,$language,$day
     ));
     if($ok===false) return false;
-    $wpdb->query($wpdb->prepare(
-        "INSERT INTO {$heat} (day,hour,views) VALUES (%s,%d,1)
-         ON DUPLICATE KEY UPDATE views=views+1",
-        $day,$hour
-    ));
+    if($hourLevel){
+        $wpdb->query($wpdb->prepare(
+            "INSERT INTO {$heat} (day,hour,views) VALUES (%s,%d,1)
+             ON DUPLICATE KEY UPDATE views=views+1",
+            $day,$hour
+        ));
+    }
     $last=(string)get_option('bd_statdesk_last_purge','');
     if($last!==current_time('Y-m-d')){ bd_statdesk_purge_old(); update_option('bd_statdesk_last_purge',current_time('Y-m-d'),false); }
     return true;
@@ -171,11 +182,32 @@ function bd_statdesk_top_stories(string $from,string $to,int $limit=10): array {
     return $out;
 }
 
+/** Delete all collected geo and heat rows (used on policy change). */
+function bd_statdesk_purge_all(): void {
+    global $wpdb;
+    $wpdb->query('TRUNCATE TABLE '.bd_statdesk_geo_table());
+    $wpdb->query('TRUNCATE TABLE '.bd_statdesk_heat_table());
+}
+
+/** Trim stored geo/heat data to the given data level. */
+function bd_statdesk_trim_to_level(string $level): void {
+    global $wpdb;
+    $geo=bd_statdesk_geo_table();
+    $heat=bd_statdesk_heat_table();
+    if($level==='minimal'||$level==='standard') {
+        $wpdb->query("TRUNCATE TABLE {$heat}");
+    }
+    if($level==='minimal') {
+        $wpdb->query("UPDATE {$geo} SET desk='', language=''");
+    }
+}
+
 /** Remove rows older than the retention window from both tables. Returns the deleted count. */
 function bd_statdesk_purge_old(?string $today=null): int {
     global $wpdb;
     $today=$today??current_time('Y-m-d');
-    $cut=gmdate('Y-m-d',strtotime($today.' 00:00:00 UTC')-BD_STATDESK_RETENTION_DAYS*86400);
+    $days=function_exists('bd_retention_days')?bd_retention_days():BD_STATDESK_RETENTION_DAYS;
+    $cut=gmdate('Y-m-d',strtotime($today.' 00:00:00 UTC')-$days*86400);
     $n=(int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_statdesk_geo_table().' WHERE day < %s',$cut));
     $n+=(int)$wpdb->query($wpdb->prepare('DELETE FROM '.bd_statdesk_heat_table().' WHERE day < %s',$cut));
     return $n;

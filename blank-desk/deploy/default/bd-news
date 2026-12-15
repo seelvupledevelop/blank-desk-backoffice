@@ -1,0 +1,48 @@
+# /etc/default/bd-news — Blank Desk newsdesk production settings
+#
+# Install:
+#   sudo install -d /etc/default
+#   sudo install -m 0640 -g www-data deploy/default/bd-news /etc/default/bd-news
+# Edit as root. Keep the file out of version control once real secrets are added.
+#
+# EnvironmentFile=-/etc/default/bd-news is read by the systemd units.
+# scripts/bd-news-cron.sh (cron alternative) reads the same file with its
+# simple KEY=VALUE parser. Use one KEY=VALUE per line, no shell expansion.
+
+# WordPress root and WP-CLI (used by the cron wrapper; adjust systemd unit paths
+# if WordPress is not at /var/www/html or WP-CLI is not at /usr/local/bin/wp).
+BD_WP_ROOT=/var/www/html
+BD_NEWS_WP_CLI=/usr/local/bin/wp
+
+# Cron wrapper log file. The file must be writable by www-data; the install
+# steps create it with: install -o www-data -g adm -m 0640 /dev/null /var/log/bd-news.log
+# Set to an empty value to log to stdout/journal only.
+BD_NEWS_LOG_FILE=/var/log/bd-news.log
+
+# Daily roster defaults (mirror the systemd daily unit).
+BD_NEWS_DESKS=roster
+BD_NEWS_LIMIT=20
+BD_NEWS_CONCURRENCY=12
+BD_NEWS_STAGGER_MS=30000
+# Optional fixed day (YYYY-MM-DD). Leave empty for the WP-CLI UTC default.
+# BD_NEWS_DAY=
+
+# Failure alert webhook. Receives a JSON POST with source, host, service,
+# status, exit_code, message, timestamp, and Slack/Discord-friendly "text"
+# and "content" fields. Leave empty to log alerts to the journal/log file only.
+BD_NEWS_ALERT_WEBHOOK=
+BD_NEWS_ALERT_TIMEOUT=10
+
+# Optional worker wrapper defaults (not used by the systemd worker unit, which
+# passes --stage=%i and --idle-timeout=300 directly).
+# BD_NEWS_WORKER_IDLE=300
+
+# Pipeline settings (same names as the staging compose file):
+# BD_AI_PROVIDER=http
+# BD_AI_BASE_URL=
+# BD_AI_MODEL=
+# BD_AI_API_KEY=
+# BD_AI_TIMEOUT=45
+# BD_NEWS_SOURCE=auto
+# BD_NEWS_FEEDS=
+# BD_NEWS_FORCE_FAIL=

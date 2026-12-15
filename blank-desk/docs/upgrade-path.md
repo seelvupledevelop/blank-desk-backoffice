@@ -11,9 +11,11 @@ from one release to the next, and what proves it.
 | Upgrade log | option `bd_upgrade_log` (last 50) | `plugin_version_changed` and `migrated` events, with time and schema |
 | Schema version | option `bd_schema_version` | the data schema this desk is at; `BD_SCHEMA_TARGET` in `plugins/blank-desk-core/includes/migrate.php` is what the code expects |
 
-`bd_versions_stamp()` compares the headers on disk with the stored map on every
-load, stores the new map, and logs each change. A plugin upgrade therefore leaves a
-dated line even when no migration is needed.
+`bd_versions_stamp()` compares the headers on disk with the stored map, stores the
+new map, and logs each change. Normal front requests read a 10-minute transient keyed
+by a stat-only signature of the plugin main files; a changed file or expired cache
+rescans the headers. Admin, cron, WP-CLI and `bd_migrate_run()` always scan. A plugin
+upgrade therefore leaves a dated line even when no migration is needed.
 
 ## Migration runner
 
@@ -38,7 +40,7 @@ Rules a step must follow:
   stored one.
 - Registers its version in `bd_migrate_steps()`. `BD_SCHEMA_TARGET` moves with it.
 
-### Version 2, the current step
+### Version 2
 
 `bd_migrate_v2()` fills what older readers lack and links what older billing left
 out:
@@ -46,17 +48,32 @@ out:
 - a reader with no `bd_subscription_status` gets `active` (rows written before
   statuses existed);
 - `bd_plan` is normalised with `sanitize_key()`, so `Pro` becomes `pro`;
-- `bd_customer` is trimmed, and a customer id the reader already carries is added
-  to the `bd_stripe_customers` link map when the map lacks it;
+- `bd_customer` is trimmed, and a customer id the reader already carries stays in
+  `bd_customer` user meta (v2 no longer writes the legacy link map option);
 - `bd_home_url` and `bd_seeded_v1` are filled only when unset.
 
 Existing values always win. The step returns counts so the log shows its work.
+
+### Version 7, the current step (P3-13)
+
+`bd_migrate_v7()` runs once and is idempotent. It first refreshes the
+`bd_newsletter` table (adds `soft_bounce_count` and the keyset index), then:
+
+- copies `bd_newsletter_suppression` entries into `bd_newsletter` rows with
+  `status='unsubscribed'` (or leaves an already unsubscribed/bounced row);
+- copies `bd_newsletter_soft_bounce` counts into `soft_bounce_count` and marks
+  rows with 3 or more soft bounces `bounced`;
+- copies `bd_stripe_customers` entries into `bd_customer` user meta when the
+  reader has no customer value yet (existing user meta wins).
+
+The old options are left untouched as a read-only fallback for one release.
+Runtime code writes only table rows and user meta after this step.
 
 ## Upgrade procedure
 
 1. Take a dump: `sh scripts/restore-package.sh` dumps the source desk and proves a
    restore from the package first (see below).
-2. Replace the 18 plugin folders in `wp-content/plugins` with the new release.
+2. Replace the 19 plugin folders in `wp-content/plugins` with the new release.
 3. Load the site once, or wait for one cron tick. `bd_migrate_run()` applies the
    pending steps.
 4. `sh scripts/install-package.sh --doctor NAME`. The desk is ready when
@@ -99,16 +116,15 @@ The suite has one version for the whole package, not one per plugin. It lives in
 | `suite.json` | `"suite_version"` |
 | `blank-desk-core.php` | `BD_SUITE_VERSION` |
 
-The **baseline is 0.1.0**: the first release of the whole package of 18 plugins. `sh scripts/version.sh --check`
+The **baseline is 0.1.0**: the first release of the whole package of 24 plugins. `sh scripts/version.sh --check`
 fails when the three copies disagree; it prints `VERSION_OK 0.1.0` on a clean tree.
 `sh scripts/version.sh --bump patch` moves all three, then `sh scripts/build-zips.sh` rebuilds the release and
 `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install` proves the new number end to end.
 
-The measured state of this tree, from one content state (plugin set hash
-`876d767c33e01cf0e62a8b2c7e6ffad4ab14e4883edbbb145c69900cb877c636`, unchanged during both runs):
-39 suites, 1,028 passed on staging and on the plain stack, 0 failed on both, 18 plugins declared and on disk,
-18 zips with `sha256sum -c` 18 of 18 OK. Reports: `reports/check-all-staging-v0.1.0.txt` and
-`reports/check-all-plain-v0.1.0.txt`.
+The measured state of this tree, from one content state, unchanged during both runs:
+48 suites, 1,464 passed on staging and on the plain stack, 0 failed on both, 24 plugins declared and on disk,
+24 zips with `sha256sum -c` 24 of 24 OK. Reports: `reports/check-all-staging-docs-sync-2026-12-15.txt` and
+`reports/check-all-plain-docs-sync-2026-12-15.txt`.
 
 An installed desk records the version it loaded in option `bd_suite_version`. The doctor shows it as
 `suite version 0.1.0 (stamped 0.1.0)`, and `/wp-json/blank-desk/v1/health` carries it as `suite`.

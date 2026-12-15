@@ -17,7 +17,7 @@ function bd_retention_run(?array $policy=null): array { // called once a day by 
     global $wpdb;
     $policy=Retention::policy($policy??(array)get_option('bd_retention',[]));
     $now=time(); $cut=fn(int $d)=>gmdate('Y-m-d H:i:s',$now-$d*86400);
-    $out=['audit'=>0,'jobs'=>0,'newsletter'=>0,'privacy_requests'=>0,'anonymized'=>0];
+    $out=['audit'=>0,'jobs'=>0,'newsletter'=>0,'privacy_requests'=>0,'anonymized'=>0,'manual_expired'=>0];
 
     if($policy['audit_days']>0){ $out['audit']=(int)$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}bd_audit WHERE created_at < %s",$cut($policy['audit_days']))); }
     if($policy['jobs_days']>0){ $out['jobs']=(int)$wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}bd_jobs WHERE status IN ('done','failed') AND created_at < %s",$cut($policy['jobs_days']))); }
@@ -41,10 +41,15 @@ function bd_retention_run(?array $policy=null): array { // called once a day by 
             // consent record either.
             $wpdb->update("{$wpdb->prefix}bd_newsletter",['email'=>$anon],['email'=>$plain]);
             $wpdb->update("{$wpdb->prefix}bd_consent",['email'=>$anon],['email'=>$plain]);
+            // Anonymise across the remaining surfaces that carry the reader address or id.
+            if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_activity'")==="{$wpdb->prefix}bd_activity") $wpdb->update("{$wpdb->prefix}bd_activity",['user_id'=>0],['user_id'=>$u->ID]);
+            if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_mail_log'")==="{$wpdb->prefix}bd_mail_log") $wpdb->update("{$wpdb->prefix}bd_mail_log",['to_address'=>$anon],['to_address'=>$plain]);
+            if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_memberships'")==="{$wpdb->prefix}bd_memberships") $wpdb->delete("{$wpdb->prefix}bd_memberships",['user_id'=>$u->ID]);
             foreach(['bd_prefs','bd_saved'] as $k) delete_user_meta($u->ID,$k);
             $out['anonymized']++;
         }
     }
+    if(function_exists('bd_manual_entitlements_expire')) $out['manual_expired']=bd_manual_entitlements_expire();
     update_option('bd_retention_last_run',['at'=>current_time('mysql'),'counts'=>$out],false);
     bd_audit(0,'retention','run','ok');
     return $out;

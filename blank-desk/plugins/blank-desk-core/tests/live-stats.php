@@ -30,11 +30,11 @@ bd_stats_record($storyId);
 $rows=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE story_id=%d AND day=%s",$storyId,$day));
 scheck('stats-one-row-per-day', $rows===1 && bd_stats_views($storyId)===2, 'rows='.$rows.' views='.bd_stats_views($storyId));
 
-// Desk and language come from the story, not from the request.
+// Default data level is 'minimal', so desk and language are blanked from the first view.
 $deskRow=(string)$wpdb->get_var($wpdb->prepare("SELECT desk FROM $table WHERE story_id=%d AND day=%s",$storyId,$day));
 $langRow=(string)$wpdb->get_var($wpdb->prepare("SELECT language FROM $table WHERE story_id=%d AND day=%s",$storyId,$day));
-scheck('stats-desk-recorded', $deskRow!=='', $deskRow);
-scheck('stats-language-recorded', $langRow!=='', $langRow);
+scheck('stats-desk-blanked', $deskRow==='', $deskRow);
+scheck('stats-language-blanked', $langRow==='', $langRow);
 
 // Nothing personal is stored: the table has no column for it.
 scheck('stats-no-personal-columns', array_filter($cols,fn($c)=>preg_match('/ip|user|cookie|agent|session/i',$c))===[]);

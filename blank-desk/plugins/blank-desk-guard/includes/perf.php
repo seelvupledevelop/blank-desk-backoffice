@@ -5,8 +5,21 @@ defined('ABSPATH') || exit;
 // Ring buffer size.
 define('BD_PERF_RING', 20);
 
+/** Record only probes, signed-in admins, or a 1-in-100 anonymous sample; never WP-CLI. */
+function bd_perf_should_record(): bool {
+    if (defined('WP_CLI') && WP_CLI) return false;
+    if (isset($_GET['bd_perf_probe'])) return true;
+    if (function_exists('is_user_logged_in') && is_user_logged_in() && current_user_can('manage_options')) return true;
+    $rate = (int) apply_filters('bd_perf_sample_rate', 100);
+    if ($rate < 1) return false;
+    if ($rate === 1) return true;
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if ($ip === '127.0.0.1' || $ip === '::1') return false;
+    return wp_rand(1, $rate) === 1;
+}
+
 function bd_perf_record(): void {
-    if (defined('WP_CLI') && WP_CLI) return;
+    if (!bd_perf_should_record()) return;
     global $wpdb;
     $queries = (int) (is_array($wpdb->queries) ? count($wpdb->queries) : 0);
     // SAVEQUERIES may be off; fall back to 0.

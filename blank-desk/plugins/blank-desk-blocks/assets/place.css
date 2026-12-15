@@ -1,0 +1,142 @@
+/*
+ * The four places of a tape: the bar along the top, and the two side rails.
+ *
+ * The bar is one line, 40px high, with no shadow. The rails show from 900px,
+ * and the page keeps a margin of 260px, so a rail never covers the text.
+ */
+
+.cb-topbar {
+	border-bottom: 1px solid rgba(11, 11, 11, .12);
+	background: #fbfaf7;
+	color: #0b0b0b;
+}
+
+.cb-topbar__inner {
+	display: flex;
+	align-items: center;
+	height: 40px;
+	max-width: 100%;
+	overflow: hidden;
+}
+
+.cb-topbar__inner > .cb {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+	background: none;
+}
+
+.cb-topbar .change-ticker {
+	width: 100%;
+	height: 40px;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+.cb-topbar .change-ticker__window,
+.cb-topbar .change-ticker__track {
+	height: 40px;
+}
+
+/* The theme gave no wp_body_open, so the bar sits at the top of the screen. */
+.cb-topbar--fixed {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 9990;
+}
+
+/* The side rails */
+
+.cb-rail {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	display: none;
+	width: 240px;
+	padding: .8rem .7rem;
+	overflow: hidden;
+	background: #fbfaf7;
+	color: #0b0b0b;
+	z-index: 9989;
+}
+
+.cb-rail--side-left {
+	left: 0;
+	border-right: 1px solid rgba(11, 11, 11, .12);
+}
+
+.cb-rail--side-right {
+	right: 0;
+	border-left: 1px solid rgba(11, 11, 11, .12);
+}
+
+.cb-rail__inner > .cb {
+	padding: 0;
+	margin: 0;
+	background: none;
+}
+
+.cb-rail .change-ticker {
+	width: 100%;
+	border: 0;
+	background: none;
+}
+
+/* A rail shows the still line: one narrow column, no movement. */
+.cb-rail .change-ticker__track {
+	animation: none !important;
+	transform: none !important;
+}
+
+.cb-rail .change-ticker__group[aria-hidden="true"] {
+	display: none;
+}
+
+.cb-rail .change-ticker__group {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: .45rem;
+}
+
+@media (min-width: 900px) {
+	.cb-rail {
+		display: block;
+	}
+
+	body.cb-has-side-left {
+		padding-inline-start: 260px;
+	}
+
+	body.cb-has-side-right {
+		padding-inline-end: 260px;
+	}
+}
+
+@media (max-width: 899px) {
+	.cb-rail {
+		display: none;
+	}
+
+	body.cb-has-side-left,
+	body.cb-has-side-right {
+		padding-inline: 0;
+	}
+}
+
+@media print {
+	.cb-topbar,
+	.cb-rail {
+		display: none !important;
+	}
+
+	body.cb-has-side-left,
+	body.cb-has-side-right {
+		padding-inline: 0;
+	}
+}

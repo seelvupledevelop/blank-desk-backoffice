@@ -1,0 +1,74 @@
+ Container blank-desk-db-1 Running 
+ Container blank-desk-mail-1 Running 
+ Container blank-desk-wp-1 Running 
+ Container blank-desk-db-1 Waiting 
+ Container blank-desk-db-1 Healthy 
+ Container blank-desk-cli-run-371dba1703d8 Creating 
+ Container blank-desk-cli-run-371dba1703d8 Created 
+run-desk desk=rome day=2026-12-15 languages=it,en exit=0 enqueued_collect=new
+quota=20 status=shortfall fetched=4 dup_url=0 dup_text=0 unique=4 kept_local=4 from_nearby=5 from_global=0 over_quota=0 shortfall=11
+items=9 drafts=18 stories_published=9 versions_published=18
+jobs total=19 done=19 failed=0 pending=0 stale_leases=0 workers_seen=2 reviews_open=0 locks_held=0
+worker exit=0 {"worker":"w-7-cc6bbfe6","completed":13,"failed":0,"requeued":0,"pending":0}
+worker exit=0 {"worker":"w-8-14d4924c","completed":6,"failed":0,"requeued":0,"pending":0}
+=== STATUS ===
+status desk=rome day=2026-12-15 items=9 drafts=18 stories_published=9 versions_published=18
+job collect:done=1
+job publish:done=9
+job rewrite:done=9
+jobs total=19 done=19 failed=0 pending=0 stale_leases=0 workers_seen=2 reviews_open=0 locks_held=0
+day desk=rome day=2026-12-15 quota=20 status=shortfall fetched=4 dup_url=0 dup_text=0 unique=4 kept_local=4 nearby=5 global=0 over_quota=0 shortfall=11 published_stories=9 published_versions=18
+=== VERIFY DAY ===
+desk=rome day=2026-12-15
+items=9
+drafts=18
+drafts_with_post=18
+draft_languages=en=9,it=9
+posts_published=18
+jobs_total=19
+jobs_done=19
+jobs_failed=0
+jobs_pending=0
+duplicate_job_groups=0
+jobs_attempts_not_1=0
+distinct_workers=2
+stale_leases=0
+locks_held=0
+open_reviews=0
+daylog=status:shortfall quota:20 fetched:4 dup_url:0 dup_text:0 unique:4 kept_local:4 from_nearby:5 from_global:0 over_quota:0 shortfall:11 published_stories:9 published_versions:18 languages:it,en
+sample_post=14326 translations=2 langs=it,en group=news-rome-b2b4adfd70a7
+meta_checks_bad=0
+=== DB DETAILS ===
+daylog status=shortfall quota=20 fetched=4 unique=4 kept_local=4 from_nearby=5 from_global=0 shortfall=11 published_stories=9 published_versions=18 languages=it,en
+daylog warnings=[] policy=local > nearby desks in same country > Global stories via bd_local_desks; never invented
+items=9
+item origin=local origin_desk= source="Roma notizie when:1d" - Google News section=economy published=2026-12-15 05:14:56 url=https://news.google.com/rss/articles/CBMilwFBVV95cUxQYzU4UGRxUFphZHNnWW1ISmFMRXc0aEVpOGtIX083cVhGc3ViMjdELXk4cUJEVEEzaklCYXFQR0dyaFZEeExsU2JOMkJnSVY4bTdrNXo0VV9SV0c2eEdsbERfMmZ3RUNhQ2RZdG16bXhuVkJ5dVFkUGRfajlIQ1RPZ3I2UzhJdW5aVEZMNUtxR09uRG5iRjg0?oc=5 title=Il malore a Roma, la paura di perdere il suo cane e il lieto fine: a 82 anni torna in Austria insieme al suo i
+item origin=local origin_desk= source="Roma notizie when:1d" - Google News section=global-politics published=2026-12-15 04:00:44 url=https://news.google.com/rss/articles/CBMidkFVX3lxTFBJY251Z0o1UkwwTFgzQjN6RHhPcUpwUXplRzF2ZWRsd05FV3lVMTVGY05SV3h4NzVpZFNHSzdmZE8wTWxfSDVzMnNoak5uaWc4dkNEX2Z4NmwtMTg5ZzlNRWxCejJNMGh0NVpaOVNhRlRHZGZra3c?oc=5 title=Bando di gara Licei “B. da Norcia” di Roma - Vendingnews
+item origin=local origin_desk= source="Roma notizie when:1d" - Google News section=science published=2026-12-15 01:54:34 url=https://news.google.com/rss/articles/CBMivwFBVV95cUxPS21vMkNITllqVmN3b3JJbjRWVzhfQ1pCSUVmRC1vVk81SkRQMTVkOXhMODZTaUtoOFV2QUotcW9BdlJ0elY1VHR0TjFhMzZoQkpZRFA4MXp0RTdGU3RqYzh6MFp1d1RoODhpc3FDbTdLdHNvLWpZMHd5RDJPMFNGTUpGZnBMMEdBbU1KWGN4MTVTU3Uyb1pidmVrNXE4MUtFMmE2N3Z4bzVzbVp3bjAzUDI1OFNWdDFDbDM3amtiSdIBkgFBVV95cUxNQTZxelhnWDN6VHBESzJYTzdhUktKYUlqU2o4Q0NrSks4aDJsUGo4b18tMDVwd3FrS1k3NkZoZ0w4RE1YTktFaGFCcENha1pNZjQtYkZydWlsa1EyX0JNa2xyc1hCLUdRdHg2cHd3NUJoRWQ0R2Q3VW5pWUhWTXVCUktiWS11NzNHYWFjN3V6MThlZw?oc=5 title=Roma, manifestazione degli studenti all'Eur - Il Messaggero
+item origin=local origin_desk= source="Roma notizie when:1d" - Google News section=stocks published=2026-12-15 01:50:34 url=https://news.google.com/rss/articles/CBMiswFBVV95cUxPN0ppQ3c5VE1HMDRvUFlXZmpaX0pCTUJmZ3hBTVlRUTR0eExVQ25sOFRoaTJjcVBMamcxQllGV0pwUWZUTTFkTllkcDdCRXNiaTRObE5BUXVQaHFhSFpHaTBpa254SFBRMXdLQ2h1SFprdjBsWkZZeDZWcy1JeTlmR1BLQXRkVS12SVEwVlVDTWFQT2hBakFvQmc4UE9hYjJmMS1iRWp0WGRMLU9kbi1JdER2QdIBhwFBVV95cUxPdWFJQ0FXRW8tT1p4SGktYWtmQ2w4NVdQcmo0SmhHamtoUl9FWndYaFNkaUwzX19BRS1DYlBVdnhGTThHZlpnQzVHR3JucF9hUk5BcnR6M1B2MzdubE94aElQYkJqcFVkV1hoOEg2ODNUaFY4VElaOTV4ZTM0aDRhbFRoczR0SlE?oc=5 title=Roma, partenza blindata per Milano: arrivo in pista e controllo della temperatura - Il Messaggero
+item origin=nearby origin_desk=milan source="Milano notizie when:1d" - Google News section=science published=2026-12-15 04:08:49 url=https://news.google.com/rss/articles/CBMibEFVX3lxTE8xN3puS0E3a0Z0RFpwOGl4NlpiNFpGRHNRSjNpTlJ5UXF3S1RxcXNYYjdGNVFMRGNpcmdSQVE3SC1UeEJDeXBJZTRRcXFMbTJ3U1RlZm5qMzVoYVNIOE55Y3JST0QxaHczbWxhVw?oc=5 title=Video tg4: guarda gli ultimi video e notizie - Libero
+item origin=nearby origin_desk=milan source="Milano notizie when:1d" - Google News section=science published=2026-12-15 01:37:16 url=https://news.google.com/rss/articles/CBMipgFBVV95cUxPODlHX1ZORU9peGpETVdQQ1BSRGp6Z0tLRlMyZjl2YTdYRk12Z2xKZHBxODVqRVdva1lOTjVJMHRGZktTZTdNV2l2RDJ0enZqQ04wdVdtYzdBTFRVSWdCVXFMZmtoZWU2YTJBV3htbTA5OGNZajFFMUhXQmdBTHk4b2lid0hsZjFOTlZ5QmdXWXpIbUhqRVhYSmNuNjZoMlNRejNRXzJn?oc=5 title=Notizie su Coro Polifonico Jubilate Deo E Corale Santa Cecilia Novate Milanese a Milano - MilanoToday
+item origin=nearby origin_desk=milan source="Milano notizie when:1d" - Google News section=interviews published=2026-12-15 01:08:14 url=https://news.google.com/rss/articles/CBMi3wFBVV95cUxQcHB5VkFZTGVJeXVPUTRxbFVhUUozNHpiQzI5c1FGOGhlRzRKZmlTNG5qbTVfNE16N2lqM1lnaWVqWUlLdC1hc3JjNllYdkIyWmhCTHBFWHc1MVhGWFpRbUtsOWlQZUtEQlFQVjQ0X0l1eDM3dDJfZlAyYm9aT0szQXZTeWU4M0YxemdZbDJFOHE1YVVvejV3SXhVR1Baam04WWVXdUx2b3dkU21kOXRoSmFGQl9HR0dnMVJPVzJrbmZJcUFXbnJzeHFJeUVPSmRyUnVJY1BvQl9DOVd5VU9F?oc=5 title=Bagni pubblici a Milano: dove trovarli, quali alternative usare e come pianificare una giornata in città - Mil
+item origin=nearby origin_desk=milan source="Milano notizie when:1d" - Google News section=business published=2026-12-15 01:06:48 url=https://news.google.com/rss/articles/CBMi2gFBVV95cUxPbWNGU0tNaGdCN3gtcy1jZGZadWxRVnU0bVl3NC1wc3hLVGZiVTB4MUJLSXg4bGEyNDZabUc4ZTRsYmRCejB4LUFVSFBoaHAwS0IyQlVhU3BoOG4wNU1VNGVPalhSQzhUVml0a1FUX2ptRUluQUFDSGZNWUFjdWIwa1hHNm1NZGtUcWxPUnEyWDF5V3FBcE4wQS1kdWV0RGZudldBc25sRjd0RmpPU3ZPZnhYdlN3WDZvOXJCVy14Uk95aG9KWFN6OGl6ZEJ1aWliR0RBdEQzNWdwZw?oc=5 title=Cenacolo Vinciano a Milano: come prenotare la visita, arrivare in anticipo e organizzare il percorso - MilanoL
+item origin=nearby origin_desk=milan source="Milano notizie when:1d" - Google News section=stocks published=2026-12-15 00:37:55 url=https://news.google.com/rss/articles/CBMivwFBVV95cUxPY0g3QnE0aFhvMTVNanBTcHNWeXhnajJWeVB6TG9WTlJUR1V3d3BZMTBoOHpyQ1JFVWFPWUJhSk1idlRxSjhzaDViT19KYnM4YXdkUzhZckxCMGY3SUNuZHhDbklTcTdJZzJMaXRRNnZsZTlkMHRTVEY3RElTSlVNZ3VVLVp3dTg5VmNpenBjMzlTMzdXaWxYcmh2STVvWE1pRkVndmNxQjE2MDN5TjN1VUtOSTJnb0NVZ3puOGxQQQ?oc=5 title=Irama all’Unipol Dome di Milano il 16 dicembre 2026: orario e possibile scaletta - MilanoLife
+draft_providers=[{"provider":"http:free-ai","language":"en","n":"9"},{"provider":"http:free-ai","language":"it","n":"9"}]
+draft lang=en provider=http:free-ai post=14323 section=economy title=82-Year-Old Austrian Tourist Reunited with Dog After Health Scare in Rome lead=A heartwarming resolution has emerged for an elderly Austrian visitor who suffered a medical emergency in Rome, fearing he would be separated from his beloved pet. body_chars=625
+draft lang=it provider=http:free-ai post=14324 section=economy title=Lieto fine per l'anziano austriaco ricoverato a Roma: torna in patria con il suo cane lead=Un episodio di cuore che si è trasformato in una storia di affetto e solidarietà: un ottuagenario austriaco, colto da malore durante un viaggio a Roma, è riuscito a tornare nel suo body_chars=672
+post id=14323 status=publish lang=en section=economy edition=rome day=2026-12-15 source_key=14c1da9bfc7f9b3e blocks=2 lead_chars=163 url=http://127.0.0.1:8181/bd_story/82-year-old-austrian-tourist-reunited-with-dog-after-health-scare-in-rome-14c1da9b/
+post id=14324 status=publish lang=it section=economy edition=rome day=2026-12-15 source_key=14c1da9bfc7f9b3e blocks=2 lead_chars=237 url=http://127.0.0.1:8181/bd_story/lieto-fine-per-lanziano-austriaco-ricoverato-a-roma-torna-in-patria-con-il-suo-cane-14c1da9b/
+post id=14335 status=publish lang=en section=interviews edition=rome day=2026-12-15 source_key=158f64411228fcbc blocks=3 lead_chars=188 url=http://127.0.0.1:8181/bd_story/navigating-milans-public-restrooms-a-guide-for-visitors-158f6441/
+post id=14336 status=publish lang=it section=interviews edition=rome day=2026-12-15 source_key=158f64411228fcbc blocks=3 lead_chars=243 url=http://127.0.0.1:8181/bd_story/igiene-urbana-a-milano-guida-ai-servizi-igienici-e-alternative-per-i-cittadini-158f6441/
+reviews_open=0
+=== SAMPLE PUBLISHED ROUTES ===
+sample_post=14326 translations=2 langs=it,en group=news-rome-b2b4adfd70a7
+  post=14326 lang=it edition=rome section=global-politics path=/Rome/Italian/Global Politics/pubblicato-il-bando-di-gara-per-i-servizi-presso-il-liceo-b-da-norcia-di-roma-b2b4adfd resolve=article/rome/it/global-politics/pubblicato-il-bando-di-gara-per-i-servizi-presso-il-liceo-b-da-norcia-di-roma-b2b4adfd
+  post=14325 lang=en edition=rome section=global-politics path=/Rome/English/Global Politics/public-tender-launched-for-vending-services-at-romes-b-da-norcia-high-schools-b2b4adfd resolve=article/rome/en/global-politics/public-tender-launched-for-vending-services-at-romes-b-da-norcia-high-schools-b2b4adfd
+=== HTTP PUBLISHED PAGES ===
+url=http://127.0.0.1:8181/Rome/Italian/Global http=404 bytes=63157 title=Page not found &#8211; Eclectic Edition Plain lead_hit=0
+url=Politics/pubblicato-il-bando-di-gara-per-i-servizi-presso-il-liceo-b-da-norcia-di-roma-b2b4adfd http=000 bytes=63157 title=Page not found &#8211; Eclectic Edition Plain lead_hit=0
+url=http://127.0.0.1:8181/Rome/Italian/Economy/lieto-fine-per-lanziano-austriaco-ricoverato-a-roma-torna-in-patria-con-il-suo-cane-14c1da9b http=200 bytes=83369 title=Lieto fine per l&#8217;anziano austriaco ricoverato a Roma: torna in patria con il suo cane &#8211; Eclectic Edition Plain lead_hit=7
+=== HTTP PUBLISHED EN/IT PAGES ===
+url=http://127.0.0.1:8181/Rome/Italian/Global%20Politics/pubblicato-il-bando-di-gara-per-i-servizi-presso-il-liceo-b-da-norcia-di-roma-b2b4adfd http=200 bytes=82996 title=Pubblicato il bando di gara per i servizi presso il Liceo &#8220;B. da Norcia&#8221; di Roma &#8211; Eclectic Edition Plain body_has_provider_text=17
+url=http://127.0.0.1:8181/Rome/Italian/Economy/lieto-fine-per-lanziano-austriaco-ricoverato-a-roma-torna-in-patria-con-il-suo-cane-14c1da9b http=200 bytes=83369 title=Lieto fine per l&#8217;anziano austriaco ricoverato a Roma: torna in patria con il suo cane &#8211; Eclectic Edition Plain body_has_provider_text=1
+=== DEFAULT FEEDS VALIDATION (staging, 2026-12-15) ===
+FEEDS_SUMMARY desks=39 unique_https_urls=39 ok=39 fail=0 raw_items=3049 today_items=613 day=2026-12-15

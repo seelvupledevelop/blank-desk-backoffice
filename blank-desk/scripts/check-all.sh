@@ -49,6 +49,17 @@ fi
 COMPOSE_DISPLAY="$COMPOSE"
 [ -n "$COMPOSE" ] && [ -f "$COMPOSE" ] && COMPOSE="$(cd "$(dirname "$COMPOSE")" && pwd)/$(basename "$COMPOSE")"
 [ -n "$PLUGINS_DIR" ] || { if [ "$MODE" = wp ]; then PLUGINS_DIR="$WP_PATH/wp-content/plugins"; else PLUGINS_DIR="$ROOT/plugins"; fi; }
+# One gate per stack at a time. Test suites write and restore shared rows (ads, backup
+# restore, compat migration), so two gates on the same database make each other fail.
+# Wait for the other gate to finish instead of colliding with it.
+LOCK_KEY=""
+if [ "$MODE" = compose ] && [ -n "$COMPOSE" ]; then LOCK_KEY="$COMPOSE"; elif [ -n "$WP_PATH" ]; then LOCK_KEY="$WP_PATH"; fi
+# BusyBox flock (the Alpine wp-cli image) has no -w flag: check for it first and skip the lock there.
+if [ -n "$LOCK_KEY" ] && command -v flock >/dev/null 2>&1 && flock -w 0 /dev/null true 2>/dev/null; then
+  LOCK_FILE="${TMPDIR:-/tmp}/bd-check-all-$(printf '%s' "$LOCK_KEY" | md5sum | cut -d' ' -f1).lock"
+  exec 9>"$LOCK_FILE"
+  if ! flock -w 3600 9; then echo "FAIL: another check-all is still running for this stack ($LOCK_KEY)" >&2; exit 2; fi
+fi
 mkdir -p "$ROOT/reports" 2>/dev/null || true
 WANTED="$REPORT"
 [ -n "$REPORT" ] || REPORT="$ROOT/reports/check-all-$(date -u +%Y%m%dT%H%M%SZ).txt"
@@ -217,10 +228,28 @@ DOC=$(wp_call eval-file "$(rel "$PLUGINS_DIR/blank-desk-core/install/doctor.php"
 doc_report "$STACK_LABEL" "$DOC"
 area_end "doctor ($STACK_LABEL)" "$(doc_count "$DOC" '^PASS') PASS, $(doc_count "$DOC" '^WARN') WARN, $(doc_count "$DOC" '^FAIL') FAIL"
 
+# ---------- 3c. Suite smoke ----------
+area "3c. Suite smoke"
+if [ "$MODE" = compose ]; then SMOKE_PATH=/bd-scripts/suite-smoke.php; else SMOKE_PATH="$ROOT/scripts/suite-smoke.php"; fi
+if [ -f "$ROOT/scripts/suite-smoke.php" ]; then
+  SMOKE=$(wp_call eval-file "$SMOKE_PATH")
+  SMLINE=$(printf '%s\n' "$SMOKE" | grep -E '^SUITE_SMOKE pass=[0-9]+ fail=[0-9]+' | tail -1)
+  case "$SMLINE" in
+    *"fail=0"*) ok "suite smoke" "$SMLINE";;
+    *) bad "suite smoke" "${SMLINE:-no SUITE_SMOKE line}: $(printf '%s\n' "$SMOKE" | grep -E '^FAIL' | head -5 | tr '\n' ' ')";;
+  esac
+else
+  skp "suite smoke" "scripts/suite-smoke.php not found"
+fi
+area_end "suite smoke" "19 submenu checks, top menus, REST OPTIONS/GET under 500, no PHP notices"
+
 if [ "$BOTH" -eq 1 ] && [ "$MODE" = compose ]; then
   area "3b. Doctor on the plain stack"
-  PLAIN_DIR="$ROOT/../wordpress-plain"
-  [ -f "$PLAIN_DIR/docker-compose.yml" ] || PLAIN_DIR="$ROOT/../../wordpress-plain"
+  # BD_PLAIN_DIR names the plain stack folder for an isolated run (the CI/CD environment uses it).
+  if [ -n "${BD_PLAIN_DIR:-}" ]; then PLAIN_DIR="$BD_PLAIN_DIR"; else
+    PLAIN_DIR="$ROOT/../wordpress-plain"
+    [ -f "$PLAIN_DIR/docker-compose.yml" ] || PLAIN_DIR="$ROOT/../../wordpress-plain"
+  fi
   if [ -f "$PLAIN_DIR/docker-compose.yml" ]; then
     DOC2=$( cd "$PLAIN_DIR" && docker compose --profile cli run --rm -e BD_SITE_PROBE=http://wp/ cli wp eval-file wp-content/plugins/blank-desk-core/install/doctor.php --allow-root 2>&1 )
     doc_report "plain" "$DOC2"
@@ -329,6 +358,11 @@ if [ -d "$DIST" ]; then
   CHK=$(cd "$DIST" && sha256sum -c checksums.txt 2>/dev/null | grep -c ': OK')
   [ "$ZIPS" -gt 0 ] && [ "$ZIPS" = "$CHK" ] && ok "zips and checksums" "$ZIPS zips, $CHK OK" || bad "zips and checksums" "$ZIPS zips, $CHK OK"
   [ "$DECL" = "$ZIPS" ] && ok "a zip for every plugin" "$DECL in suite.json, $ZIPS in dist" || bad "a zip for every plugin" "$DECL in suite.json, $ZIPS in dist"
+  if grep -q '"query-monitor"' "$ROOT/suite.json" 2>/dev/null || ls "$DIST"/query-monitor*.zip >/dev/null 2>&1 || [ -d "$ROOT/plugins/query-monitor" ]; then
+    bad "query-monitor is dev-only" "found in suite.json, plugins or dist"
+  else
+    ok "query-monitor is dev-only" "absent from suite.json, plugins and dist"
+  fi
 else
   skp "release zips" "no dist/ beside this script (normal on a VPS)"
 fi

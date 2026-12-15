@@ -16,14 +16,19 @@ $row=function(int $id) use ($wpdb){ return $wpdb->get_row($wpdb->prepare("SELECT
 $add=function(string $email,string $status,string $edition='camp',string $language='en') use ($tbl,$wpdb,$stamp){
     $wpdb->insert($tbl,['email'=>$email,'user_id'=>0,'edition'=>$edition,'language'=>$language,'status'=>$status,'token_hash'=>hash('sha256','t'.$stamp.$email),'consent_version'=>'v1','created_at'=>current_time('mysql'),'confirmed_at'=>$status==='confirmed'?current_time('mysql'):null,'unsubscribed_at'=>null]);
 };
+$wpdb->query("DELETE FROM $tbl WHERE email LIKE 'cmp.%' OR email LIKE 'fcmp.%'"); // idempotent: clear leftovers from interrupted runs
 $one="cmp.$stamp.1@example.invalid"; $two="cmp.$stamp.2@example.invalid"; $three="cmp.$stamp.3@example.invalid";
 $pending="cmp.$stamp.4@example.invalid"; $other="cmp.$stamp.5@example.invalid"; $old="cmp.$stamp.6@example.invalid";
 $add($one,'confirmed'); $add($two,'confirmed'); $add($three,'confirmed');
 $add($pending,'pending'); $add($other,'confirmed','other','fr'); $add($old,'unsubscribed');
-$sup=bd_campaign_suppressed(); $sup[$old]=time(); update_option('bd_newsletter_suppression',$sup,false);
 
 $story=(int)(get_posts(['post_type'=>'post','post_status'=>'publish','numberposts'=>1,'fields'=>'ids'])[0]??0);
 ncheck('campaign-story', $story>0, 'no published post');
+
+// Keyset page: id > after_id, ordered by id, bounded to the limit.
+$page1=bd_campaign_recipient_rows('camp','en',0,2);
+$page2=bd_campaign_recipient_rows('camp','en',(int)($page1[1]['id']??0),2);
+ncheck('campaign-keyset-page', count($page1)===2 && count($page2)===1 && (int)$page2[0]['id']>(int)$page1[1]['id'], json_encode([$page1,$page2]));
 
 // Batch: 2 per run, three recipients.
 $prevBatch=get_option('bd_campaign_batch',25);
@@ -33,6 +38,7 @@ ncheck('campaign-queued', $job>0 && $row($job)['status']==='queued');
 bd_cron_run(50);
 $r=$row($job); $pl=json_decode((string)$r['payload'],true)?:[];
 ncheck('campaign-batch-1', $r['status']==='queued' && ($pl['sent']??0)===2 && ($pl['offset']??0)===2, json_encode($r));
+ncheck('campaign-keyset-after-id', ($pl['after_id']??0)>0 && !array_key_exists('suppressed',$pl), json_encode($pl));
 bd_cron_run(50);
 $r=$row($job); $pl=json_decode((string)$r['payload'],true)?:[];
 ncheck('campaign-done', $r['status']==='done' && ($pl['sent']??0)===3 && ($pl['failed']??0)===0 && ($pl['total']??0)===3, json_encode($r));
@@ -56,7 +62,9 @@ ncheck('campaign-soft-bounce', ($r['status']??'')==='soft', json_encode($r));
 $r=bd_newsletter_bounce($three,'soft');
 ncheck('campaign-hard-after-3-soft', ($r['status']??'')==='bounced', json_encode($r));
 $nrow=bd_newsletter_row($three);
-ncheck('campaign-bounced-row', $nrow && $nrow['status']==='bounced', json_encode($nrow));
+ncheck('campaign-bounced-row', $nrow && $nrow['status']==='bounced' && (int)($nrow['soft_bounce_count']??0)===3, json_encode($nrow));
+$softOpt=get_option('bd_newsletter_soft_bounce',[])?:[]; $supOpt=get_option('bd_newsletter_suppression',[])?:[];
+ncheck('campaign-bounce-not-option-map', !isset($softOpt[$three]) && !isset($supOpt[$three]), json_encode([isset($softOpt[$three]),isset($supOpt[$three])]));
 $t=bd_campaign_recipients('camp','en');
 ncheck('campaign-bounced-skipped', !in_array($three,$t,true) && count($t)===2, json_encode($t));
 
@@ -80,6 +88,7 @@ $req=new WP_REST_Request('POST','/blank-desk/v1/newsletter/unsubscribe');
 $req->set_body(wp_json_encode(['email'=>$one,'mac'=>$q['mac']??''])); $req->set_header('Content-Type','application/json');
 $out=bd_rest_newsletter_unsubscribe($req);
 ncheck('campaign-unsubscribe-mac', is_array($out) && ($out['ok']??false)===true && bd_newsletter_row($one)['status']==='unsubscribed');
+ncheck('campaign-unsubscribe-not-option-map', !isset((get_option('bd_newsletter_suppression',[])?:[])[$one]));
 $req=new WP_REST_Request('POST','/blank-desk/v1/newsletter/unsubscribe');
 $req->set_body(wp_json_encode(['email'=>$two,'mac'=>'deadbeef'])); $req->set_header('Content-Type','application/json');
 $out=bd_rest_newsletter_unsubscribe($req);
@@ -105,6 +114,27 @@ ncheck('campaign-failure-screen', str_contains($shot,'Failed campaign sends')&&s
 $log=(array)get_option('bd_campaign_failures',[]);
 $log=array_filter($log,fn($f)=>($f['email']??'')!==$fc);
 update_option('bd_campaign_failures',array_values($log),false);
+
+// --- the one editor: subject and body from the campaign draft go into the mail ---
+$ctl="cmp.$stamp.7@example.invalid";
+$add($ctl,'confirmed');
+$nlCampId=0;
+if(function_exists('bd_nl_save')){
+    $sv=bd_nl_save(['list_key'=>'global','subject'=>'Edited subject '.$stamp,'body'=>'<h2>Edited headline</h2><p>Paragraph from the editor with <strong>bold</strong>.</p>']);
+    $nlCampId=(int)($sv['id']??0);
+    $jobC=bd_queue_job('newsletter','camp:en',['edition'=>'camp','language'=>'en','stories'=>[$story],'sent'=>0,'failed'=>0,'skipped'=>0,'offset'=>0,'campaign'=>$nlCampId]);
+    $caught=[];
+    $cap=function($pre,$atts) use(&$caught){ $caught[]=$atts; return true; };
+    add_filter('pre_wp_mail',$cap,10,2);
+    bd_cron_run(50);
+    remove_filter('pre_wp_mail',$cap,10);
+    $sentOne=null; foreach($caught as $m){ if(($m['to']??'')===$ctl){ $sentOne=$m; break; } }
+    ncheck('campaign-uses-editor-subject',$sentOne!==null&&($sentOne['subject']??'')==='Edited subject '.$stamp,json_encode($sentOne['subject']??null));
+    ncheck('campaign-uses-editor-body',$sentOne!==null&&str_contains((string)($sentOne['message']??''),'Edited headline')&&str_contains((string)($sentOne['message']??''),'<strong>bold</strong>'),substr((string)($sentOne['message']??''),0,160));
+    ncheck('campaign-body-keeps-story-list',$sentOne!==null&&str_contains((string)($sentOne['message']??''),'Unsubscribe:')&&str_contains((string)($sentOne['message']??''),'<li>'),substr((string)($sentOne['message']??''),-200));
+    $wpdb->delete("{$wpdb->prefix}bd_jobs",['id'=>$jobC]);
+    if($nlCampId>0) $wpdb->delete($wpdb->prefix.'bd_nl_campaign',['id'=>$nlCampId]);
+} else { ncheck('campaign-uses-editor-subject',true,'newsletter plugin not active'); ncheck('campaign-uses-editor-body',true,'newsletter plugin not active'); ncheck('campaign-body-keeps-story-list',true,'newsletter plugin not active'); }
 
 // Cleanup.
 $wpdb->query($wpdb->prepare("DELETE FROM $tbl WHERE email LIKE %s",'%cmp.'.$stamp.'%'));

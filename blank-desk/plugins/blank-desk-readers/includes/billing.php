@@ -58,7 +58,22 @@ function bd_stripe_mark_seen(string $id): void {
     $ids=(array)get_option('bd_stripe_event_ids',[]); $ids[]=$id;
     update_option('bd_stripe_event_ids',array_slice($ids,-300),false);
 }
-function bd_stripe_customers(): array { $m=get_option('bd_stripe_customers',[]); return is_array($m)?$m:[]; }
+/** Customer id => user id from bd_customer user meta, plus the legacy option as a read-only fallback. */
+function bd_stripe_customers(): array {
+    global $wpdb;
+    $m=[];
+    $rows=$wpdb->get_results($wpdb->prepare("SELECT user_id,meta_value FROM {$wpdb->usermeta} WHERE meta_key=%s AND meta_value<>''",'bd_customer'),ARRAY_A)?:[];
+    foreach($rows as $r){ $c=trim((string)$r['meta_value']); $u=(int)$r['user_id']; if($c!==''&&$u>0&&!isset($m[$c])) $m[$c]=$u; }
+    $legacy=get_option('bd_stripe_customers',[]);
+    if(is_array($legacy)) foreach($legacy as $c=>$u){ $c=trim((string)$c); $u=(int)$u; if($c!==''&&$u>0&&!isset($m[$c])) $m[$c]=$u; }
+    return $m;
+}
+function bd_stripe_customer_linked(int $uid): bool {
+    if($uid<1) return false;
+    if(trim((string)get_user_meta($uid,'bd_customer',true))!=='') return true;
+    $legacy=get_option('bd_stripe_customers',[]);
+    return is_array($legacy)&&in_array($uid,array_map('intval',$legacy),true);
+}
 
 /** Bounded outcome log for the Readers admin screen. Newest last. */
 function bd_stripe_log_outcome(array $row): void {
@@ -75,16 +90,27 @@ function bd_stripe_outcomes(int $limit=50): array {
 }
 function bd_stripe_link_customer(string $customer,int $uid): void {
     if($customer===''||$uid<1) return;
-    $m=bd_stripe_customers(); $m[$customer]=$uid; update_option('bd_stripe_customers',$m,false);
+    $customer=trim($customer);
+    if($customer===''||!get_userdata($uid)) return;
+    update_user_meta($uid,'bd_customer',$customer);
 }
 function bd_stripe_user_for(string $customer,int $userId=0): int {
+    $customer=trim($customer);
     if($userId>0&&get_userdata($userId)){ if($customer!=='') bd_stripe_link_customer($customer,$userId); return $userId; }
     if($customer==='') return 0;
-    $map=bd_stripe_customers(); if(isset($map[$customer])&&get_userdata((int)$map[$customer])) return (int)$map[$customer];
-    // No map yet: accept the meta lookup only when exactly one user owns this customer id.
+    // bd_customer user meta is the source of truth; accept it only when exactly one user owns this customer id.
     $users=get_users(['meta_key'=>'bd_customer','meta_value'=>$customer,'number'=>2,'fields'=>'ID']);
     if(count($users)===1){ bd_stripe_link_customer($customer,(int)$users[0]); return (int)$users[0]; }
-    if(count($users)>1){ bd_audit(0,'stripe:'.$customer,'ambiguous_customer','denied'); }
+    if(count($users)>1){ bd_audit(0,'stripe:'.$customer,'ambiguous_customer','denied'); return 0; }
+    // Read-only legacy fallback for links not yet migrated to user meta.
+    $legacy=get_option('bd_stripe_customers',[]);
+    if(is_array($legacy)&&isset($legacy[$customer])){
+        $uid=(int)$legacy[$customer];
+        if($uid>0&&get_userdata($uid)){
+            if(trim((string)get_user_meta($uid,'bd_customer',true))==='') update_user_meta($uid,'bd_customer',$customer);
+            return $uid;
+        }
+    }
     return 0;
 }
 
@@ -338,6 +364,73 @@ function bd_rest_billing_portal(WP_REST_Request $r): array|WP_Error {
     $out=bd_billing_portal(get_current_user_id());
     if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],$out['error'],['status'=>in_array($out['error'],['not_configured','live_key_in_test_mode'],true)?503:502]);
     return $out;
+}
+
+/* --- Refunds and prices (FU-002) --- */
+
+/** Price in cents for one plan from config. 0 means unknown. */
+function bd_stripe_price_for(string $plan): int {
+    $c=bd_stripe_config();
+    $plan=sanitize_key($plan);
+    return (int)($c['prices'][$plan]??0);
+}
+
+/** Configured prices as plan=>cents. */
+function bd_billing_prices(): array {
+    $c=bd_stripe_config();
+    return (array)($c['prices']??[]);
+}
+
+/** Create a refund for a payment intent or charge. Amount 0 means full refund. */
+function bd_stripe_refund(string $paymentIntent,string $charge='',int $amount=0,string $reason=''): array {
+    $c=bd_stripe_config();
+    if($c['secret_key']==='') return ['error'=>'not_configured'];
+    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return ['error'=>'live_key_in_test_mode'];
+    $paymentIntent=trim($paymentIntent); $charge=trim($charge);
+    if($paymentIntent===''&&$charge==='') return ['error'=>'no_payment'];
+    $params=[];
+    if($paymentIntent!=='') $params['payment_intent']=$paymentIntent;
+    elseif($charge!=='') $params['charge']=$charge;
+    if($amount>0) $params['amount']=$amount;
+    if($reason!=='') $params['reason']=sanitize_key($reason);
+    $res=bd_stripe_api_post('refunds',$params);
+    if(!is_array($res)||empty($res['id'])) return ['error'=>'api_failed'];
+    $uid=0;
+    if($paymentIntent!==''){
+        // best-effort link via payment intent metadata not available here; audit as system
+    }
+    bd_audit(0,'stripe:refund:'.(string)$res['id'],'created','ok');
+    bd_stripe_log_outcome(['id'=>(string)$res['id'],'outcome'=>'refund','amount'=>(int)($res['amount']??$amount)]);
+    return ['id'=>(string)$res['id'],'status'=>(string)($res['status']??''),'amount'=>(int)($res['amount']??$amount),'currency'=>(string)($res['currency']??$c['currency'])];
+}
+
+function bd_billing_refund(string $paymentIntent,string $charge='',int $amount=0,string $reason=''): array {
+    return bd_stripe_refund($paymentIntent,$charge,$amount,$reason);
+}
+
+function bd_billing_can_refund(): bool { return current_user_can('manage_options'); }
+
+add_action('rest_api_init',function(){
+    register_rest_route('blank-desk/v1','billing/refund',[
+        ['methods'=>'POST','callback'=>'bd_rest_billing_refund','permission_callback'=>'bd_billing_can_refund'],
+    ]);
+    register_rest_route('blank-desk/v1','billing/prices',[
+        ['methods'=>'GET','callback'=>'bd_rest_billing_prices','permission_callback'=>function(){ return is_user_logged_in(); }],
+    ]);
+});
+
+function bd_rest_billing_refund(WP_REST_Request $r): array|WP_Error {
+    $out=bd_billing_refund(
+        trim((string)($r->get_param('payment_intent')??'')),
+        trim((string)($r->get_param('charge')??'')),
+        (int)($r->get_param('amount')??0),
+        (string)($r->get_param('reason')??'')
+    );
+    if(isset($out['error'])) return new WP_Error('bd_'.$out['error'],$out['error'],['status'=>in_array($out['error'],['not_configured','live_key_in_test_mode'],true)?503:400]);
+    return $out;
+}
+function bd_rest_billing_prices(WP_REST_Request $r): array {
+    return ['prices'=>bd_billing_prices(),'currency'=>bd_stripe_config()['currency']];
 }
 
 /* Dashboard forms. POST to admin-post and redirect to the provider page. */
