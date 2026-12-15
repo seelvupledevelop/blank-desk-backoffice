@@ -27,6 +27,9 @@ rcheck('register-duplicate-rejected', (bd_register_reader(['email'=>$email,'pass
 rcheck('register-bad-email', (bd_register_reader(['email'=>'nope','password'=>'longenough1','consent'=>'1'])['error']??'')==='bad_email');
 rcheck('register-weak-password', (bd_register_reader(['email'=>"x.$stamp@example.invalid",'password'=>'short','consent'=>'1'])['error']??'')==='weak_password');
 rcheck('register-needs-consent', (bd_register_reader(['email'=>"y.$stamp@example.invalid",'password'=>'longenough1'])['error']??'')==='no_consent');
+$anonReg=bd_register_reader(['email'=>"anon.$stamp@example.invalid",'password'=>'longenough1','consent'=>'1']);
+$anonUser=(int)($anonReg['user_id']??0);
+rcheck('register-display-name-not-email', $anonUser>0 && get_userdata($anonUser)->display_name!=="anon.$stamp@example.invalid", json_encode($anonReg));
 
 // --- login ---
 $ok=bd_login_reader($email,'longenough1');

@@ -19,8 +19,8 @@ state.
 
 ## Comparison: custom wall against Paid Memberships Pro
 
-PMPro facts from its own feature and add-on pages (read 2026-12-14):
-<https://www.paidmembershipspro.com/features>, <https://www.paidmembershipspro.com/llms.txt>.
+PMPro facts from its own feature, add-on and pricing pages (read 2026-12-15):
+<https://www.paidmembershipspro.com/features>, <https://www.paidmembershipspro.com/llms.txt>, <https://www.paidmembershipspro.com/pricing/>.
 
 | Capability | Custom wall | PMPro | We have | We miss |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@ PMPro facts from its own feature and add-on pages (read 2026-12-14):
 | Reports | audit trail and view counts | revenue and member reports | partly | revenue report |
 | Discount codes, gifts, groups | no | core and add-ons | no | offers, gifts, group seats |
 | Email confirmation at signup | newsletter double opt-in only | add-on | partly | signup confirmation |
-| Price | 0, part of the package | free core, paid add-ons from about $174 a year | — | — |
+| Price | 0, part of the package | free core; Standard $49/month or $499/year for all premium add-ons | — | — |
 
 ## Decision
 
@@ -49,8 +49,8 @@ The custom readers plugin stays the one authority for subscription state. Reason
 3. The parts we miss (drip, gifts, groups, a second gateway, revenue reports) are offers for later, not gaps in
    the wall. None of them is needed to sell one digital plan.
 
-What we take from PMPro without taking its code: per-story teaser length, category rules, and a revenue report.
-They are listed as ideas in `concurrent-working/AI/BD-705.md`, not built.
+What we take from PMPro without taking its code: per-story teaser length, category rules, email confirmation,
+manual grants and a revenue report. They are listed as ideas in `docs/architecture/16-membership-suite.md`, not built.
 
 ## Measured proof (staging 8181, 2026-12-14)
 
@@ -67,7 +67,6 @@ They are listed as ideas in `concurrent-working/AI/BD-705.md`, not built.
 | two levels in a row | two different answers, no shared cached copy |
 | state | `bd_plan` and `bd_subscription_status` in user meta; no `bd_plan`, `bd_subscription` or `bd_member` table |
 
-The honest limit: there is no page cache in this package, so "a paid copy in a cache" cannot happen yet. The test
-proves the render path gives a different answer per level, which is the property a cache must keep when one is
-added. A server-level cache would need a per-level cache key, and that is written down in
-`docs/architecture/10-security-ops.md` as a rule for the day a cache arrives.
+Cache hardening: story pages define `DONOTCACHEPAGE` and send `no-cache` headers. `bd_story_cache_policy()`
+records the rule, and `live-membership.php` checks it. There is still no shared page cache in this package.
+The full benchmark, integration map and remaining gaps are in `docs/architecture/16-membership-suite.md`.

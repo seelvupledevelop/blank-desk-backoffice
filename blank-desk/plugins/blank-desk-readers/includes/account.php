@@ -203,7 +203,7 @@ function bd_register_reader(array $in): array {
     if(strlen($password)<8) return ['error'=>'weak_password'];
     if(empty($in['consent'])) return ['error'=>'no_consent'];
     if(get_user_by('email',$email)) return ['error'=>'exists'];
-    $uid=wp_insert_user(['user_login'=>bd_unique_login($email),'user_email'=>$email,'user_pass'=>$password,'display_name'=>$name!==''?$name:$email,'role'=>'subscriber']);
+    $uid=wp_insert_user(['user_login'=>bd_unique_login($email),'user_email'=>$email,'user_pass'=>$password,'display_name'=>$name!==''?$name:'Reader','role'=>'subscriber']);
     if(is_wp_error($uid)) return ['error'=>'bad_email'];
     bd_consent_record($email,'terms','v1',(int)$uid);
     update_user_meta((int)$uid,'bd_plan','free'); update_user_meta((int)$uid,'bd_subscription_status','none');

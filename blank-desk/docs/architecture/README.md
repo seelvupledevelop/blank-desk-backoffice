@@ -17,6 +17,7 @@ Read in order:
 13-acceptance-tests.md
 14-readers-accounts-gdpr.md
 15-admin-screens.md
+16-membership-suite.md
 
 Other docs in `docs/`:
 
@@ -32,6 +33,7 @@ Other docs in `docs/`:
 | `activity-log.md` | Reader login and logout activity in `bd_activity`. |
 | `perf-log.md` | Per-request performance in `bd_perf_last` and the `bd_perf_ring` buffer. |
 | `membership-wall.md` | How a story is gated for readers, and what the wall reads. |
+| `architecture/16-membership-suite.md` | PMPro benchmark, one-authority contract, integration map, privacy limits and settings inventory. |
 | `ads-social.md` | Ad slots, house ads, newsletter and social sends. |
 | `frontpage-media.md` | The front page editor and the media rights fields. |
 | `cowboy.md` | Cowboy / Hermes readiness. The client itself is external. |

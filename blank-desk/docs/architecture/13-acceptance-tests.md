@@ -200,7 +200,7 @@ there, and it is gone from the tree, so the acceptance checks are counted once.
 | `plugins/blank-desk-ads/tests/live-ads.php` | 51 passed, 0 failed | 51 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-ai.php` | 20 passed, 0 failed | 20 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-automation.php` | 18 passed, 0 failed | 18 passed, 0 failed |
-| `plugins/blank-desk-automation/tests/live-cowboy.php` | 4 passed, 0 failed | 4 passed, 0 failed |
+| `plugins/blank-desk-automation/tests/live-cowboy.php` | 3 passed, 0 failed | 4 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-cron.php` | 45 passed, 0 failed | 45 passed, 0 failed |
 | `plugins/blank-desk-compat/tests/live-compat.php` | 26 passed, 0 failed | 26 passed, 0 failed |
 | `plugins/blank-desk-consent/tests/live-consent.php` | 24 passed, 0 failed | 24 passed, 0 failed |
@@ -221,8 +221,8 @@ there, and it is gone from the tree, so the acceptance checks are counted once.
 | `plugins/blank-desk-presentations/tests/live-presentations.php` | 19 passed, 0 failed | 19 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-campaign.php` | 19 passed, 0 failed | 19 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-checkout.php` | 15 passed, 0 failed | 15 passed, 0 failed |
-| `plugins/blank-desk-readers/tests/live-membership.php` | 20 passed, 0 failed | 20 passed, 0 failed |
-| `plugins/blank-desk-readers/tests/live-readers.php` | 58 passed, 0 failed | 58 passed, 0 failed |
+| `plugins/blank-desk-readers/tests/live-membership.php` | 23 passed, 0 failed | 23 passed, 0 failed |
+| `plugins/blank-desk-readers/tests/live-readers.php` | 64 passed, 0 failed | 64 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-recon.php` | 20 passed, 0 failed | 20 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-saved.php` | 14 passed, 0 failed | 14 passed, 0 failed |
 | `plugins/blank-desk-readers/tests/live-stripe.php` | 23 passed, 0 failed | 23 passed, 0 failed |
@@ -235,7 +235,7 @@ there, and it is gone from the tree, so the acceptance checks are counted once.
 | `tests/live-frontpage.php` | 7 passed, 0 failed | 7 passed, 0 failed |
 | `tests/live-perf.php` | 13 passed, 0 failed | 13 passed, 0 failed |
 | `tests/live-wall.php` | 14 passed, 0 failed | 14 passed, 0 failed |
-| **Total (39 suites)** | **1019 passed, 0 failed** | **1019 passed, 0 failed** |
+| **Total (39 suites)** | **1027 passed, 0 failed** | **1028 passed, 0 failed** |
 
 Both stacks printed the same per-suite names and pass counts (the sorted diff is empty).
 

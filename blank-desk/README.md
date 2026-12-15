@@ -87,7 +87,7 @@ sh scripts/install-package.sh --selfcheck <name>   # self-check on a running cle
 | doctor (both stacks) | the full doctor on the stack under test, and with `--both` on the plain stack too |
 | Hermes AI setup | the 6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an anonymous caller, and the model endpoint: none is configured, by design, because the commands run in-process (`BD_AI_ENDPOINT` makes the run fetch an endpoint and FAIL if it does not answer) |
 | unit suite | `tests/run.php`, 71 checks |
-| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 39 suites, 1018 checks on staging and 1019 on the plain stack. The old root copy `tests/live-acceptance.php` was deleted, so the acceptance checks are counted once, from the core plugin |
+| live suites | every `plugins/*/tests/*.php` and `tests/*.php` that prints its own count, found by discovery: 39 suites, 1027 checks on staging and 1028 on the plain stack. The old root copy `tests/live-acceptance.php` was deleted, so the acceptance checks are counted once, from the core plugin |
 | zip build and checksums | 18 zips, 18 checksums OK, 18 declared |
 | clean-room install | `dist/` alone into an empty stack, `INSTALL_OK`, then the packaged self-check `SELFCHECK|pass=42 fail=0` |
 
@@ -107,7 +107,7 @@ WORKING  plugin inventory — 18 blank-desk plugins, each listed above
 WORKING  doctor (wp) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1019 passed, 0 failed
+WORKING  live suites — 39 suites, 1028 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
@@ -124,11 +124,11 @@ The real end of the staging run on 2026-12-15 (`--both --install`, exit code 0):
 PER-AREA SUMMARY
 WORKING  package, versions and settings — plugins, suite version, schema, tables, desks, sections, lists, permalinks, cron, mail, retention
 WORKING  plugin inventory — 18 blank-desk plugins, each listed above
-WORKING  doctor (staging) — 66 PASS, 2 WARN, 0 FAIL
+WORKING  doctor (staging) — 67 PASS, 1 WARN, 0 FAIL
 WORKING  doctor (plain) — 67 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 39 suites, 1018 passed, 0 failed
+WORKING  live suites — 39 suites, 1027 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 

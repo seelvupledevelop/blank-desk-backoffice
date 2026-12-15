@@ -26,7 +26,7 @@ Decision: keep one narrow module inside `blank-desk-readers`. It uses the WordPr
 | `/account/confirm/` | Newsletter double opt-in confirmation |
 | `/account/unsubscribe/` | Newsletter unsubscribe, account kept |
 
-All forms post to `admin-post.php` with a nonce. No theme edit is needed.
+All forms post to `admin-post.php` with a nonce. No theme edit is needed. MFA is available through `blank-desk-guard` for any reader who enables it.
 
 ## Paid and not paid
 - Plan and status live in user meta: `bd_plan` (free, digital, premium, annual) and `bd_subscription_status` (none, active, expired).
@@ -44,7 +44,7 @@ All forms post to `admin-post.php` with a nonce. No theme edit is needed.
 ## Newsletter
 - One row per email in `bd_newsletter`: pending, confirmed, unsubscribed.
 - Double opt-in: the confirmation link is written into the job queue (`newsletter_confirm`). Sending is the mail worker's job; this module never sends.
-- Unsubscribe sets `unsubscribed` and adds the address to `bd_newsletter_suppression`. The reader account is never deleted by unsubscribe.
+- Unsubscribe requires the hashed token from the link, sets `unsubscribed` and adds the address to `bd_newsletter_suppression`. A server-side one-click MAC caller may skip the token. The reader account is never deleted by unsubscribe.
 - Consent rows go to `bd_consent` (kind `terms` or `newsletter`, version, granted time, revoked time).
 
 ## Data we store and how long
@@ -62,8 +62,8 @@ All forms post to `admin-post.php` with a nonce. No theme edit is needed.
 Policy lives in one option (`bd_retention`). The daily run comes from `bd_cron_run()` (real cron), at most once a day. Admin screen: Blank Desk, Retention, with "Run retention now". Every run writes one audit row.
 
 ## Deletion and export
-- Export and erase are the WordPress privacy hooks. Email alone is never authorization: a verified request record must exist (`bd_privacy_request_verify`).
-- Erase removes plan, status, customer id, preferences and last login, unsubscribes the newsletter, and replaces the email and display name. It also deletes the `bd_saved` key, although no saved-story feature writes it yet.
+- Export and erase are the WordPress privacy hooks. Email alone is never authorization: a one-time, one-hour token must be issued (`bd_privacy_request_issue`) and verified (`bd_privacy_request_verify`). The raw token is never stored.
+- Erase removes plan, status, customer id, preferences and last login, unsubscribes the newsletter, and replaces the email and display name. It also deletes the `bd_saved` key used by the saved-story feature.
 - Backups are covered by the operator runbook: after a restore, re-apply deletion records.
 
 ## Mail transport
@@ -80,7 +80,7 @@ Dev: the compose stack starts Mailpit. WordPress sends over SMTP to it, so every
 
 Constants win over environment variables, so a production `wp-config.php` needs no code change. With no host set, WordPress keeps its built-in `mail()` default.
 
-`bd_mail_send()` sets PHPMailer to SMTP, applies the from address, calls `wp_mail()` and returns the result. `bd_mail_outbox()` writes one `bd_jobs` row per message with status `sent` or `failed`, the subject, both bodies and the link. That row is the outbox record and the audit trail.
+`bd_mail_send()` sets PHPMailer to SMTP, applies the from address, calls `wp_mail()` and returns the result. `bd_mail_outbox()` writes one `bd_jobs` row per message with status `sent` or `failed`, the subject, both bodies and the link. That row is the outbox record and the audit trail. After a successful reset or confirmation send, the runner replaces the payload with `{to, redacted:true}` so the bearer link is not retained.
 
 Emails sent by the module:
 - Newsletter double opt-in: confirm link and unsubscribe link in one mail.
@@ -89,6 +89,6 @@ Emails sent by the module:
 
 ## Limits
 - Mail: every reader email goes through real SMTP (see Mail transport).
-- Consent covers account terms and newsletter only. Cookie banners and analytics consent are not built.
+- Consent covers account terms and newsletter here. Cookie, statistics, ads and media consent are owned by `blank-desk-consent`; scripts stay out until the choice is saved.
 - The dev catcher accepts any sender and keeps 500 messages. It is not a production sender; set the `BD_SMTP_*` constants for real delivery.
 - Legal review is still needed. This document is a data map, not a compliance certificate.

@@ -1,6 +1,6 @@
 # 08 Readers, Billing, Privacy
 
-Accounts: WordPress registration, email check, login, reset, dashboard. There is no saved-story feature yet.
+Accounts: WordPress registration, login, reset, dashboard, saved stories and reader preferences.
 
 Plans: Digital, Premium, Annual. Tier is not interval. Price, currency and market are config, not code.
 
@@ -42,11 +42,11 @@ Not implemented: live mode run, refunds, price lookup from the Stripe API. Plan 
 
 ## Paywall
 - Levels: anonymous, free, expired, paid, staff.
-- Full text is protected in HTML, excerpt, feed, REST and search. Verified on both installs.
+- Full text is protected in HTML, excerpt and feed. The story type has no public REST content route; the editor REST route is permission-gated. Story pages send no-cache headers, so a shared cache cannot mix access levels. Verified on both installs.
 - The wall copy is stored in the `bd_wall_copy` and `bd_wall_copy_free` options.
 
 ## Privacy
-- Export and erase sit on the WordPress privacy hooks. A verified request record is required; email alone is not proof.
+- Export and erase sit on the WordPress privacy hooks. A one-time, one-hour token is required; email alone is not proof. The raw token is never stored.
 - Erase removes plan, status, customer id, preferences and last login, unsubscribes the newsletter and replaces email and display name. The `bd_saved` key is removed as a precaution although no feature writes it.
 - Unsubscribe is not account deletion.
 - Legal review is required. Do not claim full compliance.
