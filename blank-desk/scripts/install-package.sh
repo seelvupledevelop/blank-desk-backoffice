@@ -83,13 +83,19 @@ done
 
 # 1. the package zips: one zip per plugin, every zip verified. The count comes from checksums.txt and from the
 #    package itself, never from a number written into this script.
-if [ -x "$HERE/build-zips.sh" ] || [ -f "$HERE/build-zips.sh" ]; then
-  echo "   building zips from the plugins"
-  sh "$HERE/build-zips.sh" >/dev/null
-fi
 N=$(ls "$ZIPDIR"/blank-desk-*.zip 2>/dev/null | wc -l)
 ZIPS=$(ls "$ZIPDIR"/*.zip 2>/dev/null | wc -l | tr -d ' ')
 CHECKS=$(cd "$ZIPDIR" && sha256sum -c checksums.txt 2>/dev/null | grep -c ': OK')
+# Build only when the package is missing or does not verify. Building over a good dist/ rewrites every zip
+# and makes the source tree look changed after a run that only measured it.
+if { [ -x "$HERE/build-zips.sh" ] || [ -f "$HERE/build-zips.sh" ]; } \
+    && { [ "$N" -eq 0 ] || [ "$ZIPS" -eq 0 ] || [ "$CHECKS" -ne "$ZIPS" ] || [ "$N" -ne "$ZIPS" ]; }; then
+  echo "   building zips from the plugins (dist/ was missing or did not verify)"
+  sh "$HERE/build-zips.sh" >/dev/null
+  N=$(ls "$ZIPDIR"/blank-desk-*.zip 2>/dev/null | wc -l)
+  ZIPS=$(ls "$ZIPDIR"/*.zip 2>/dev/null | wc -l | tr -d ' ')
+  CHECKS=$(cd "$ZIPDIR" && sha256sum -c checksums.txt 2>/dev/null | grep -c ': OK')
+fi
 if [ "$N" -eq 0 ] || [ "$CHECKS" -ne "$ZIPS" ] || [ "$N" -ne "$ZIPS" ]; then
   echo "FAIL: $N plugin zips, $ZIPS zips in dist, $CHECKS checksum OK. Build the package where the plugins are."
   exit 1
