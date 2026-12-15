@@ -184,7 +184,7 @@ function bd_hermes_command_registry(): array {
                 'subject'=>['type'=>'string'],'body'=>['type'=>'string'],
             ]],
         ],
-        'queue-morning-mail'=>[
+                 'queue-morning-mail'=>[
             'description'=>'Queue Morning mail for one list or all lists. Morning mail must be on.',
             'ability'=>'distribution:queue','kind'=>'write','maps_to'=>'newsletter','handler'=>'bd_rest_queue_morning_mail',
             'schema'=>['type'=>'object','properties'=>[

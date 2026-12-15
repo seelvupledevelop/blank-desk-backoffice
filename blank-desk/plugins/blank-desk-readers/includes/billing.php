@@ -141,6 +141,19 @@ function bd_stripe_handle(WP_REST_Request $r): array|WP_Error {
 function bd_stripe_apply_event(array $event,string $source='webhook'): array {
     $id=(string)($event['id']??'');
     $type=(string)($event['type']??'');
+    // Guest support (coffee) payments do not need a reader account.
+    if($type==='checkout.session.completed' && function_exists('bd_support_mark_paid_from_event')){
+        $obj=(array)($event['data']['object']??[]);
+        $meta=(array)($obj['metadata']??[]);
+        if(($meta['bd_type']??'')==='support'){
+            if($id!==''){ if(bd_stripe_seen($id)){ bd_stripe_log_outcome(['id'=>$id,'outcome'=>'replay','type'=>$type]); return ['ok'=>true,'replay'=>true,'id'=>$id,'type'=>$type]; } }
+            $out=bd_support_mark_paid_from_event($event);
+            if($id!=='') bd_stripe_mark_seen($id);
+            bd_stripe_log_outcome(['id'=>$id,'outcome'=>'support_paid','type'=>$type]);
+            if(function_exists('bd_audit')) bd_audit(0,'stripe:'.$id,'support_paid','ok');
+            return array_merge(['ok'=>true,'type'=>$type],$out);
+        }
+    }
     if($id!==''){ if(bd_stripe_seen($id)){ bd_stripe_log_outcome(['id'=>$id,'outcome'=>'replay','type'=>$type]); return ['ok'=>true,'replay'=>true,'id'=>$id,'type'=>$type]; } }
     $norm=StripeEvent::normalize($event);
     if($norm===null){ if($id!=='') bd_stripe_mark_seen($id); bd_stripe_log_outcome(['id'=>$id,'outcome'=>'ignored','type'=>$type]); return ['ok'=>true,'ignored'=>true,'id'=>$id,'type'=>$type]; }
