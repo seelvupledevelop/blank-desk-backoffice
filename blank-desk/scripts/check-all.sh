@@ -104,8 +104,17 @@ disp(){
   printf '%s' "$p"
 }
 
+# The tree the check measured: a report that names no tree cannot be compared with a later one.
+GIT_SHA=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)
+GIT_BRANCH=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 say "Blank Desk check — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 say "mode: $MODE${COMPOSE_DISPLAY:+ ($(disp "$COMPOSE_DISPLAY"))}${WP_PATH:+ ($WP_PATH)}"
+if [ -n "$GIT_SHA" ]; then
+  say "tree: $GIT_SHA${GIT_BRANCH:+ on $GIT_BRANCH}${GIT_DIRTY:+, $GIT_DIRTY uncommitted file(s)}"
+else
+  say "tree: no git checkout beside this script (a packaged install)"
+fi
 if [ "$MODE" = compose ]; then STACK_LABEL=$(basename "$COMPOSE" .yml); STACK_LABEL="${STACK_LABEL#docker-compose.}"; else STACK_LABEL="wp"; fi
 say "plugins: $(disp "$PLUGINS_DIR")"
 say "report: $(disp "$REPORT")"

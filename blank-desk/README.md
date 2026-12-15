@@ -140,6 +140,10 @@ Above that block the report lists every check on its own line, the doctor warnin
 The committed proofs are `reports/check-all-staging-v0.1.0.txt` (both stacks and the clean-room install) and
 `reports/check-all-plain-v0.1.0.txt` (the `--wp` run on the plain stack).
 
+The header of every report names the tree it measured: `tree: <sha> on <branch>, N uncommitted file(s)`. A run
+with uncommitted files says so, so a report can never be read as a proof of a commit it did not measure. On a
+packaged install with no git checkout the line reads `tree: no git checkout beside this script`.
+
 ### The exit code
 
 - `0` — every area WORKING or SKIPPED, nothing FAILED.
