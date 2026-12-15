@@ -86,11 +86,16 @@ function bd_newsletter_confirm(string $email,string $token): array {
     bd_audit(0,'newsletter:'.strtolower($email),'confirm','ok');
     return ['status'=>'confirmed'];
 }
-function bd_newsletter_unsubscribe(string $email,string $token=''): array {
+function bd_newsletter_unsubscribe(string $email,string $token='',bool $internal=false): array {
     global $wpdb;
     $row=bd_newsletter_row($email);
     if(!$row) return ['status'=>'unknown'];
-    if($token!=='' && !hash_equals((string)$row['token_hash'],hash('sha256',$token))) return ['status'=>'bad_token'];
+    // A public unsubscribe link must carry the token. Only a server-side caller that has
+    // already checked a signed one-click MAC may skip it.
+    if(!$internal){
+        if($token==='') return ['status'=>'bad_token'];
+        if(!hash_equals((string)$row['token_hash'],hash('sha256',$token))) return ['status'=>'bad_token'];
+    }
     $wpdb->update("{$wpdb->prefix}bd_newsletter",['status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['id'=>$row['id']]);
     $suppressed=get_option('bd_newsletter_suppression',[])?:[]; $suppressed[strtolower($email)]=time(); update_option('bd_newsletter_suppression',$suppressed,false);
     bd_consent_record($email,'newsletter','v1',(int)$row['user_id'],current_time('mysql'));

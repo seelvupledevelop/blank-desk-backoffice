@@ -66,6 +66,8 @@ $conf=bd_newsletter_confirm($email,(string)($q['bd_token']??''));
 rcheck('newsletter-confirm-works', ($conf['status']??'')==='confirmed', json_encode($conf));
 rcheck('newsletter-consent-recorded', (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_consent WHERE email=%s AND kind='newsletter' AND revoked_at IS NULL",$email))>=1);
 rcheck('newsletter-already-confirmed', (bd_newsletter_subscribe($email)['status']??'')==='already');
+$noTok=bd_newsletter_unsubscribe($email);
+rcheck('newsletter-unsubscribe-needs-token', ($noTok['status']??'')==='bad_token' && bd_newsletter_status($email)==='confirmed', json_encode($noTok));
 $un=bd_newsletter_unsubscribe($email,(string)($q['bd_token']??''));
 rcheck('newsletter-unsubscribe-works', ($un['status']??'')==='unsubscribed', json_encode($un));
 rcheck('unsubscribe-keeps-account', get_userdata($uid)!==false);
@@ -101,8 +103,10 @@ rcheck('retention-anonymise-clears-consent-email', $plainP===0);
 
 // --- privacy (kept working) ---
 rcheck('privacy-email-only-retained', (bd_erase_reader($email)['items_removed']??true)===false);
-bd_privacy_request_verify($email,'t');
-rcheck('privacy-verified-erases', (bd_erase_reader($email)['items_removed']??false)===true);
+$privacy=bd_privacy_request_issue($email);
+rcheck('privacy-request-token-issued', ($privacy['ok']??false)===true && strlen((string)($privacy['token']??''))===64);
+rcheck('privacy-wrong-token-refused', bd_privacy_request_verify($email,'wrong-token')===false);
+rcheck('privacy-verified-erases', bd_privacy_request_verify($email,(string)($privacy['token']??''))===true && (bd_erase_reader($email)['items_removed']??false)===true);
 // the privacy erase also renames the plain address in both tables
 $erC=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_newsletter WHERE email=%s",$email));
 $erP=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_consent WHERE email=%s",$email));
@@ -151,6 +155,14 @@ remove_filter('pre_wp_mail','bd_test_mail_down',10);
 rcheck('reset-job-queued', $jobId>0);
 $failJob=$wpdb->get_row($wpdb->prepare("SELECT status,last_error FROM {$wpdb->prefix}bd_jobs WHERE id=%d",$jobId),ARRAY_A);
 rcheck('failed-send-recorded', $failJob!==null && ($failJob['status']??'')==='failed' && str_contains((string)($failJob['last_error']??''),'SMTP down'), json_encode($failJob));
+// A successful send must not leave the one-time reset link in the job row.
+$okQueue=bd_send_password_reset('deskadmin@example.invalid');
+$okJob=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}bd_jobs WHERE kind='password_reset' AND target='deskadmin@example.invalid' AND status='queued' ORDER BY id DESC LIMIT 1"));
+bd_cron_run();
+$okRow=$wpdb->get_row($wpdb->prepare("SELECT status,payload FROM {$wpdb->prefix}bd_jobs WHERE id=%d",$okJob),ARRAY_A)?:[];
+$okPayload=json_decode((string)($okRow['payload']??''),true)?:[];
+rcheck('reset-link-not-persisted', $okQueue===true && ($okRow['status']??'')==='sent' && !str_contains((string)($okRow['payload']??''),'action=rp') && !str_contains((string)($okRow['payload']??''),'key='), json_encode($okRow));
+rcheck('reset-payload-redacted', ($okPayload['redacted']??false)===true);
 wp_set_current_user((int)get_user_by('login','deskadmin')->ID);
 ob_start(); bd_admin_readers(); $shot=(string)ob_get_clean();
 rcheck('failed-mail-screen', str_contains($shot,'Failed mail')&&str_contains($shot,'deskadmin@example.invalid')&&str_contains($shot,'SMTP down'));

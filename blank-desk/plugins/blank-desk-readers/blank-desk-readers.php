@@ -87,4 +87,26 @@ function bd_erase_reader($email,$page=1){
     return ['items_removed'=>true,'items_retained'=>false,'messages'=>[],'done'=>true];
 }
 function bd_privacy_request_verified(string $email): bool { $r=get_option('bd_privacy_requests',[]); return is_array($r)&&!empty($r[strtolower($email)]['verified']); }
-function bd_privacy_request_verify(string $email,string $token): bool { $r=get_option('bd_privacy_requests',[])?:[]; $r[strtolower($email)]=['verified'=>true,'at'=>time(),'token_hash'=>hash('sha256',$token)]; update_option('bd_privacy_requests',$r,false); return true; }
+/** Issue a one-time, one-hour token for an operator-assisted privacy request. The raw token is returned once and never stored. */
+function bd_privacy_request_issue(string $email): array {
+    $email=strtolower(sanitize_email($email));
+    if(!is_email($email)) return ['ok'=>false,'error'=>'bad_email'];
+    $token=bin2hex(random_bytes(32));
+    $r=get_option('bd_privacy_requests',[])?:[];
+    $r[$email]=['verified'=>false,'at'=>time(),'expires'=>time()+3600,'token_hash'=>hash('sha256',$token)];
+    update_option('bd_privacy_requests',$r,false);
+    return ['ok'=>true,'token'=>$token,'expires'=>$r[$email]['expires']];
+}
+/** Verify the one-time token. A wrong, missing, used or expired token changes nothing. */
+function bd_privacy_request_verify(string $email,string $token): bool {
+    $email=strtolower(sanitize_email($email)); if(!is_email($email)||$token==='') return false;
+    $r=get_option('bd_privacy_requests',[])?:[]; $row=$r[$email]??null;
+    if(!is_array($row)||empty($row['token_hash'])||empty($row['expires'])||(int)$row['expires']<time()) return false;
+    if(!hash_equals((string)$row['token_hash'],hash('sha256',$token))) return false;
+    $r[$email]['verified']=true; $r[$email]['verified_at']=time(); $r[$email]['expires']=0; unset($r[$email]['token_hash']);
+    update_option('bd_privacy_requests',$r,false);
+    return true;
+}
+/** A story body depends on reader access, so no shared page cache may store it. */
+function bd_story_cache_policy(): array { return ['cacheable'=>false,'vary'=>'reader_access','reason'=>'Story HTML depends on the signed-in reader level.']; }
+add_action('template_redirect',function(){ if(!is_singular('bd_story')) return; if(!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE',true); nocache_headers(); },1);

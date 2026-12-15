@@ -48,6 +48,8 @@ mcheck('anonymous-keeps-the-teaser',str_contains($htmlAnon,'Lead paragraph '.$ma
 mcheck('anonymous-loses-the-last-blocks',!str_contains($htmlAnon,'Third paragraph that a free reader must not see')&&!str_contains($htmlAnon,'Fourth paragraph that a free reader must not see'),'gated text absent');
 mcheck('paid-keeps-the-last-blocks',str_contains($htmlPaid,'Third paragraph that a free reader must not see')&&str_contains($htmlPaid,'Fourth paragraph that a free reader must not see'),'gated text present');
 mcheck('no-shared-result',md5($htmlAnon)!==md5($htmlPaid),'two cache keys, two answers');
+$cache=bd_story_cache_policy();
+mcheck('cache-policy-no-store',($cache['cacheable']??true)===false&&($cache['vary']??'')==='reader_access',json_encode($cache));
 
 // The feed uses the teaser, so a paid block never leaves in the feed.
 $GLOBALS['post']=get_post($story);
@@ -55,6 +57,13 @@ $feed=apply_filters('the_content_feed',(string)get_post_field('post_content',$st
 mcheck('feed-is-teaser',!str_contains($feed,'Third paragraph that a free reader must not see.'),'len='.strlen($feed));
 $excerpt=apply_filters('get_the_excerpt','');
 mcheck('excerpt-is-lead-only',is_string($excerpt)&&mb_strlen($excerpt)<400,'len='.mb_strlen($excerpt));
+
+// Public REST must not expose story content. The only story route is editor/service-gated.
+$rest=rest_do_request(new WP_REST_Request('GET','/blank-desk/v1/stories'));
+$restBody=wp_json_encode($rest->get_data());
+mcheck('rest-stories-anonymous-refused',in_array($rest->get_status(),[401,403],true)&&!str_contains((string)$restBody,$marker),'status='.$rest->get_status());
+$coreRest=rest_do_request(new WP_REST_Request('GET','/wp/v2/bd_story'));
+mcheck('rest-core-story-route-absent',$coreRest->get_status()===404,'status='.$coreRest->get_status());
 
 // Staff see everything.
 $admin=(int)$wpdb->get_var("SELECT ID FROM {$wpdb->users} WHERE user_login='admin' LIMIT 1");

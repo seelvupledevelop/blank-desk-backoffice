@@ -122,6 +122,11 @@ function bd_cron_run(int $limit=50): array {
         $r=bd_cron_run_job($job);
         $fields=['status'=>$r['status'],'finished_at'=>current_time('mysql'),'last_error'=>mb_substr((string)$r['error'],0,255),'external_id'=>$r['external_id']];
         if(isset($r['payload'])) $fields['payload']=$r['payload'];
+        // Reset and confirm links are bearer secrets. After a successful send, keep only
+        // the non-secret routing fields in the job row.
+        if($r['status']==='sent' && in_array((string)$job['kind'],['password_reset','newsletter_confirm'],true)){
+            $fields['payload']=wp_json_encode(['to'=>(string)($payload['to']??$job['target']),'redacted'=>true]);
+        }
         $wpdb->update("{$wpdb->prefix}bd_jobs",$fields,['id'=>(int)$job['id']]);
         $out['processed']++; if($r['status']==='failed') $out['failed']++; elseif($r['status']==='refused') $out['refused']++;
     }

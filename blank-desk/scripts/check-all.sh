@@ -117,7 +117,12 @@ case "$REPORT_ABS" in
     # porcelain paths are relative to the git top folder, which can sit above ROOT.
     GIT_PREFIX=$(git -C "$ROOT" rev-parse --show-prefix 2>/dev/null || true)
     REL_REPORT="${GIT_PREFIX}${REPORT_ABS#"$ROOT"/}"
-    GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | grep -v -F -e " $REL_REPORT" | wc -l | tr -d ' ')
+    # Leave out every named report: this run writes one, and a report from a previous run must not make the
+    # next report say the tree was dirty.
+    GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null \
+      | grep -v -F -e " $REL_REPORT" \
+      | grep -v -E " ${GIT_PREFIX}reports/check-all-[a-z0-9.-]+\\.txt$" \
+      | wc -l | tr -d ' ')
     ;;
 esac
 # A wp-cli container or a small VPS can have a .git folder and no git binary. Read the ref by hand then,

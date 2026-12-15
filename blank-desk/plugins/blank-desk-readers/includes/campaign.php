@@ -46,7 +46,7 @@ function bd_rest_newsletter_unsubscribe(WP_REST_Request $r): array|WP_Error {
     $email=sanitize_email((string)$r->get_param('email'));
     $mac=(string)$r->get_param('mac');
     if(!is_email($email)||!bd_campaign_unsub_ok($email,$mac)) return new WP_Error('bd_bad_request','Bad unsubscribe link',['status'=>400]);
-    bd_newsletter_unsubscribe($email);
+    bd_newsletter_unsubscribe($email,'',true);
     return ['ok'=>true,'message'=>'You are unsubscribed.'];
 }
 
