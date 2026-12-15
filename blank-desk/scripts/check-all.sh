@@ -122,13 +122,21 @@ case "$REPORT_ABS" in
 esac
 # A wp-cli container or a small VPS can have a .git folder and no git binary. Read the ref by hand then,
 # so the report still names the commit it measured (the uncommitted count needs git and is left out).
-if [ -z "$GIT_SHA" ] && [ -f "$ROOT/.git/HEAD" ]; then
-  GIT_REF=$(cat "$ROOT/.git/HEAD" 2>/dev/null)
+if [ -z "$GIT_SHA" ]; then
+  # The .git folder can sit above ROOT (this script lives in a subfolder of the repository).
+  GIT_DIR_FOUND=""; GIT_WALK=$ROOT
+  while [ -n "$GIT_WALK" ] && [ "$GIT_WALK" != "/" ]; do
+    if [ -f "$GIT_WALK/.git/HEAD" ]; then GIT_DIR_FOUND="$GIT_WALK/.git"; break; fi
+    GIT_WALK=$(dirname "$GIT_WALK")
+  done
+fi
+if [ -z "$GIT_SHA" ] && [ -n "${GIT_DIR_FOUND:-}" ]; then
+  GIT_REF=$(cat "$GIT_DIR_FOUND/HEAD" 2>/dev/null)
   case "$GIT_REF" in
     ref:\ *)
       GIT_BRANCH=$(basename "${GIT_REF#ref: }")
-      GIT_RAW=$(cat "$ROOT/.git/${GIT_REF#ref: }" 2>/dev/null)
-      [ -n "$GIT_RAW" ] || GIT_RAW=$(awk -v r="${GIT_REF#ref: }" '$2==r{print $1; exit}' "$ROOT/.git/packed-refs" 2>/dev/null)
+      GIT_RAW=$(cat "$GIT_DIR_FOUND/${GIT_REF#ref: }" 2>/dev/null)
+      [ -n "$GIT_RAW" ] || GIT_RAW=$(awk -v r="${GIT_REF#ref: }" '$2==r{print $1; exit}' "$GIT_DIR_FOUND/packed-refs" 2>/dev/null)
       ;;
     *) GIT_RAW=$GIT_REF; GIT_BRANCH="";;
   esac
