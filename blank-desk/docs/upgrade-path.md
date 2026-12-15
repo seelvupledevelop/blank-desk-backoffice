@@ -105,7 +105,7 @@ fails when the three copies disagree; it prints `VERSION_OK 0.1.0` on a clean tr
 `sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install` proves the new number end to end.
 
 The measured state of this tree, from one content state (plugin set hash
-`1b2a9740b3aaebf60f714d96bc6c67c3927e3a610908ead4583e0d4b3fef7f6a`, unchanged during both runs):
+`b633f9e519a3d2dc98596d69dadfa513d7a147e536a65e2708ffd403bff5f487`, unchanged during both runs):
 39 suites, 1,019 passed on staging and on the plain stack, 0 failed on both, 18 plugins declared and on disk,
 18 zips with `sha256sum -c` 18 of 18 OK. Reports: `reports/check-all-staging-v0.1.0.txt` and
 `reports/check-all-plain-v0.1.0.txt`.

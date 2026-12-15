@@ -32,7 +32,7 @@
 ### Measured run of this state, both installs
 
 `bash scripts/check-all.sh` on staging and on the plain stack, from the same tree content
-(plugin set hash `1b2a9740b3aaebf60f714d96bc6c67c3927e3a610908ead4583e0d4b3fef7f6a`, unchanged during
+(plugin set hash `b633f9e519a3d2dc98596d69dadfa513d7a147e536a65e2708ffd403bff5f487`, unchanged during
 each run): exit 0, `PASS  suite totals — 39 suites, 1019 passed, 0 failed` on staging and on the plain stack
 per-suite names and counts, `plugin count — 18 reported, 18 declared`, `zips and checksums — 18 zips,
 18 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
@@ -105,7 +105,7 @@ Each release states how to undo the change:
 4. Never roll back by editing live data by hand. Use the dump + verify path.
 
 ## 2026-12-14 Global Desk release
-- `blank-desk-presentations` 1.0.0 added as the 18th plugin and 5th sellable plugin (PageDesk): `bd_presentations` (22nd table), structured front-page settings, admin screen and shared REST route.
+- `blank-desk-presentations` 1.0.0 added as the 18th plugin and one of the 15 sellable plugins (PageDesk): `bd_presentations` (22nd table), structured front-page settings, admin screen and shared REST route.
 - Core schema 5: Global desk + 36 local city desks + Italy/Monaco dev desks, `country`/`city`, directory, translations, local appearance meta `bd_local_desks`; Global story on local landing keeps its Global URL with no copy.
 - Readers: saved articles (`bd_saved`, dashboard and `/saved` REST) and local-to-Global `mix` preference (balanced/local/global).
 - SEO: social preview metadata (og + twitter) and paywall markup (`isAccessibleForFree`, `hasPart`, `bd-paywall`).

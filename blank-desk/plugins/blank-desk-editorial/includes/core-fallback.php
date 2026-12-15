@@ -10,10 +10,11 @@ defined('ABSPATH')||exit;
 // The bundled copy is for a site without the core plugin. It must not load while core is only *not yet*
 // active, as during a fresh activation: that is how the same class or function gets declared twice.
 $GLOBALS['bd_active_plugins']=(array)get_option('active_plugins',[]);
-$GLOBALS['bd_core_active']=in_array('blank-desk-core/blank-desk-core.php',$GLOBALS['bd_active_plugins'],true);
-$GLOBALS['bd_guard_active']=in_array('blank-desk-guard/blank-desk-guard.php',$GLOBALS['bd_active_plugins'],true);
-$GLOBALS['bd_distribution_active']=in_array('blank-desk-distribution/blank-desk-distribution.php',$GLOBALS['bd_active_plugins'],true);
-$GLOBALS['bd_editorial_active']=in_array('blank-desk-editorial/blank-desk-editorial.php',$GLOBALS['bd_active_plugins'],true);
+$GLOBALS['bd_active_paths']=strtolower(implode("\n",$GLOBALS['bd_active_plugins']));
+$GLOBALS['bd_core_active']=str_contains($GLOBALS['bd_active_paths'],'blank-desk-core/')||str_contains($GLOBALS['bd_active_paths'],'atlasdesk')||str_contains($GLOBALS['bd_active_paths'],'multi-desk-newsroom');
+$GLOBALS['bd_guard_active']=str_contains($GLOBALS['bd_active_paths'],'blank-desk-guard/')||str_contains($GLOBALS['bd_active_paths'],'aegisdesk')||str_contains($GLOBALS['bd_active_paths'],'security-guard');
+$GLOBALS['bd_distribution_active']=str_contains($GLOBALS['bd_active_paths'],'blank-desk-distribution/')||str_contains($GLOBALS['bd_active_paths'],'relaydesk')||str_contains($GLOBALS['bd_active_paths'],'distribution-queue');
+$GLOBALS['bd_editorial_active']=str_contains($GLOBALS['bd_active_paths'],'blank-desk-editorial/')||str_contains($GLOBALS['bd_active_paths'],'quilldesk')||str_contains($GLOBALS['bd_active_paths'],'editorial-workflow');
 if(!$GLOBALS['bd_core_active'] && !class_exists('EclecticEdition\\BlankDesk\\Access')){
     require_once __DIR__.'/blankdesk-classes.php';
 }
