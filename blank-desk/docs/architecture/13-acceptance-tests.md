@@ -180,7 +180,7 @@ docker compose -f docker-compose.yml --profile cli run --rm cli \
 - Package of this tree: 18 plugins declared and on disk, 22 tables, schema 5 of 5, 18 zips, `sha256sum -c checksums.txt` 18 of 18 OK
   (staging `reports/check-all-staging-v0.1.0.txt`, plain `reports/check-all-plain-v0.1.0.txt`)
 - Pure: `tests/run.php` — `73 passed, 0 failed`
-- Live: `39 suites, 1028 passed, 0 failed` on staging and on the plain stack.
+- Live: `39 suites, 1027 passed, 0 failed` on staging and `39 suites, 1028 passed, 0 failed` on the plain stack.
   The per-suite counts are in the table below, and each line of it was printed by the run that made
   `reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`.
 - Restore verification: `stories=5 published=4 memberships=5 jobs=5 audit=10 redirects=9 episodes=1 billing_rows=1 (user meta `bd_plan` rows) assets=0`, `routes_ok=1 acl_ok=1`, `VERIFY_OK`
@@ -200,7 +200,7 @@ there, and it is gone from the tree, so the acceptance checks are counted once.
 | `plugins/blank-desk-ads/tests/live-ads.php` | 51 passed, 0 failed | 51 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-ai.php` | 20 passed, 0 failed | 20 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-automation.php` | 18 passed, 0 failed | 18 passed, 0 failed |
-| `plugins/blank-desk-automation/tests/live-cowboy.php` | 4 passed, 0 failed | 4 passed, 0 failed |
+| `plugins/blank-desk-automation/tests/live-cowboy.php` | 3 passed, 0 failed | 4 passed, 0 failed |
 | `plugins/blank-desk-automation/tests/live-cron.php` | 45 passed, 0 failed | 45 passed, 0 failed |
 | `plugins/blank-desk-compat/tests/live-compat.php` | 26 passed, 0 failed | 26 passed, 0 failed |
 | `plugins/blank-desk-consent/tests/live-consent.php` | 24 passed, 0 failed | 24 passed, 0 failed |
@@ -235,7 +235,7 @@ there, and it is gone from the tree, so the acceptance checks are counted once.
 | `tests/live-frontpage.php` | 7 passed, 0 failed | 7 passed, 0 failed |
 | `tests/live-perf.php` | 13 passed, 0 failed | 13 passed, 0 failed |
 | `tests/live-wall.php` | 14 passed, 0 failed | 14 passed, 0 failed |
-| **Total (39 suites)** | **1028 passed, 0 failed** | **1028 passed, 0 failed** |
+| **Total (39 suites)** | **1027 passed, 0 failed** | **1028 passed, 0 failed** |
 
 
 Both stacks printed the same per-suite names and pass counts (the sorted diff is empty).
@@ -252,9 +252,10 @@ Notes on this run:
 - `blank-desk-presentations` landed last and is counted here: `tests/live-presentations.php` (19 checks,
   edition + language settings row) and `tests/live-global-desk.php` (21 checks). Its table
   `bd_presentations` is in `03-data-model.md`. Its first run exposed a real defect: the install ran only
-  on activation, so an active site had no table and `tables-check.php` failed 4 passed, 1 failed
-  (913 passed, 1 failed). Fixed with `add_action('plugins_loaded','bd_pres_install',7)`, so the table
-  self-heals; the measured run after the fix is 39 suites, 1,028 passed, 0 failed on both stacks.
+  on activation, so an active site had no table and `tables-check.php` failed 4 passed, 1 failed.
+  Fixed with `add_action('plugins_loaded','bd_pres_install',7)`, so the table self-heals; the measured
+  run after the fix is 39 suites, 1,028 passed, 0 failed on both stacks.
+  SUPERSEDED history: that first, broken run read 913 passed and 1 failed. It is not the measured state.
 - `blank-desk-scheduler` landed last and is counted here: `tests/live-jobdesk.php` runs 38 checks
   (queue items, idempotency key, attempts and max attempts, outcome, retention) and its table
   `bd_sched_items` is in `03-data-model.md`.
@@ -293,7 +294,7 @@ Each plugin needs five records. All 18 plugins have all five.
 |---|---|---|---|---|---|
 | blank-desk-core | yes | yes | yes | yes | `live-acceptance.php` — 78, `live-global-desk.php` — 21, `live-stats.php` — 24, `live-newspaper.php` — 19, `live-integration.php` — 16, `tables-check.php` — 5, `verify.php` |
 | blank-desk-editorial | yes | yes | yes | yes | `live-admin.php` — 77 |
-| blank-desk-automation | yes | yes | yes | yes | `live-cron.php` — 45, `live-ai.php` — 20, `live-cowboy.php` — 4, `jobs-flow.sh` |
+| blank-desk-automation | yes | yes | yes | yes | `live-cron.php` — 45, `live-ai.php` — 20, `live-cowboy.php` — 3 staging / 4 plain, `jobs-flow.sh` |
 | blank-desk-seo | yes | yes | yes | yes | `live-seo.php` — 22 |
 | blank-desk-readers | yes | yes | yes | yes | `live-readers.php` — 64, `live-saved.php` — 14, `live-stripe.php` — 23, `live-campaign.php` — 19, `live-recon.php` — 20, `live-checkout.php` — 15, `live-membership.php` — 23 |
 | blank-desk-ads | yes | yes | yes | yes | `live-ads.php` — 44 |
