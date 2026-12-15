@@ -33,9 +33,9 @@
 
 `bash scripts/check-all.sh` on staging and on the plain stack, from the same tree content
 (plugin set hash `1b2a9740b3aaebf60f714d96bc6c67c3927e3a610908ead4583e0d4b3fef7f6a`, unchanged during
-each run): exit 0, `PASS  suite totals — 39 suites, 1018 passed, 0 failed` on staging and `39 suites, 1019 passed, 0 failed` on the plain stack
+each run): exit 0, `PASS  suite totals — 39 suites, 1019 passed, 0 failed` on staging and on the plain stack
 per-suite names and counts, `plugin count — 18 reported, 18 declared`, `zips and checksums — 18 zips,
-17 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
+18 OK`, `blank-desk-core/tables-check.php — 5 passed, 0 failed`. Reports:
 `reports/check-all-staging-v0.1.0.txt` and `reports/check-all-plain-v0.1.0.txt`.
 
 ### Earlier per-area numbers (history, superseded by the run above)
@@ -109,4 +109,4 @@ Each release states how to undo the change:
 - Core schema 5: Global desk + 36 local city desks + Italy/Monaco dev desks, `country`/`city`, directory, translations, local appearance meta `bd_local_desks`; Global story on local landing keeps its Global URL with no copy.
 - Readers: saved articles (`bd_saved`, dashboard and `/saved` REST) and local-to-Global `mix` preference (balanced/local/global).
 - SEO: social preview metadata (og + twitter) and paywall markup (`isAccessibleForFree`, `hasPart`, `bd-paywall`).
-- Proofs: install-package two clean rooms (INSTALL_OK, DOCTOR_OK, 133 smoke checks each, 26 admin screens HTTP 200 each, selfcheck 42/0), check-all --both 39 suites 1018/0 staging and 1019/0 plain, dist 18 zips, sale 5 zips.
+- Proofs: install-package two clean rooms (INSTALL_OK, DOCTOR_OK, 133 smoke checks each, 26 admin screens HTTP 200 each, selfcheck 42/0), check-all --both 39 suites 1019/0 on both stacks, dist 18 zips, sale 15 zips.

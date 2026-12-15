@@ -245,7 +245,7 @@ plugin inventory, one line per plugin; the doctor, and with `--both` the doctor 
 Hermes AI setup (6 commands, the `/ai/` route, the `hermes.service` identity, the health payload, a 401 to an
 anonymous caller, and the model endpoint — none is configured, by design, because the commands run in-process;
 set `BD_AI_ENDPOINT` to make the run fetch one and FAIL when it does not answer); the unit suite; every test file
-that prints its own count (39 suites, 1018 checks on staging, 1019 on the plain stack); the release zips with their checksums; and with `--install`
+that prints its own count (39 suites, 1,019 checks on staging and on the plain stack); the release zips with their checksums; and with `--install`
 the clean-room install from `dist/` alone plus the packaged self-check (`SELFCHECK|pass=42 fail=0`).
 
 One test needs a dev dependency that is not part of the package: `tests/live-action-scheduler.php`
@@ -266,7 +266,7 @@ WORKING  doctor (staging) — 62 PASS, 2 WARN, 0 FAIL
 WORKING  doctor (plain) — 63 PASS, 2 WARN, 0 FAIL
 WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 38 suites, 928 passed, 0 failed
+WORKING  live suites — 39 suites, 1,019 passed, 0 failed
 WORKING  zip build and checksums — 18 zips, 18 checksum OK, 18 declared
 WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 

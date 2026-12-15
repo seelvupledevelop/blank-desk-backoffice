@@ -1,6 +1,6 @@
 # Agents — Start Here
 
-Read `.rules/` first. Every change must append to the Mainchangelog .txt file (`Mainchangelog-YYYY-MM-DD.txt`) in the root folder. The package is 17 plugins and 21 `bd_*` tables.
+Read `.rules/` first. Every change must append to the Mainchangelog .txt file (`Mainchangelog-YYYY-MM-DD.txt`) in the root folder. The package is 18 plugins and 22 `bd_*` tables.
 
 ## Team and ownership
 | Agent file | Owns | Code and docs it works in |
@@ -83,7 +83,7 @@ cd blank-desk-backoffice/blank-desk && sh scripts/build-zips.sh
 # fresh blank WordPress from the 17 dist zips (clean room; uses ports 8481/3487/8425)
 sh scripts/install-package.sh bd-clean-a
 
-# full smoke inside the clean room (17 plugins, 21 tables, admin menus, REST routes, notices)
+# full smoke inside the clean room (18 plugins, 22 tables, admin menus, REST routes, notices)
 cp scripts/suite-smoke.php /tmp/bd-install-XXXXXX/www/suite-smoke.php
 wp eval-file suite-smoke.php --allow-root
 

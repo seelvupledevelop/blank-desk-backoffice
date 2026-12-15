@@ -110,9 +110,13 @@ GIT_BRANCH=$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 # This run rewrites its own report, so that file is always dirty. Leave it out of the count, or every report
 # would say "1 uncommitted file(s)" about itself.
-case "$REPORT" in
+REPORT_ABS=$REPORT
+case "$REPORT" in /*) ;; *) REPORT_ABS="$ROOT/$REPORT";; esac
+case "$REPORT_ABS" in
   "$ROOT"/*)
-    REL_REPORT=${REPORT#"$ROOT"/}
+    # porcelain paths are relative to the git top folder, which can sit above ROOT.
+    GIT_PREFIX=$(git -C "$ROOT" rev-parse --show-prefix 2>/dev/null || true)
+    REL_REPORT="${GIT_PREFIX}${REPORT_ABS#"$ROOT"/}"
     GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | grep -v -F -e " $REL_REPORT" | wc -l | tr -d ' ')
     ;;
 esac

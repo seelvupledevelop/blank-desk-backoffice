@@ -37,7 +37,7 @@ The readers mailer (`bd_mail_config`, `BD_SMTP_*`) stays for backwards compatibi
 - Delivery log: one row per send attempt, stream, kind, To, subject, status, error. No mail body. 90-day retention.
 - Test send works only to the local catcher. Refused on a real host.
 - Fake transport writes to a local box only, for tests.
-- Health: the mail plugin is part of the suite (17 plugins). The doctor checks the package list, so an untracked plugin is a FAIL.
+- Health: the mail plugin is part of the suite (18 plugins). The doctor checks the package list, so an untracked plugin is a FAIL.
 
 ## Not done
 

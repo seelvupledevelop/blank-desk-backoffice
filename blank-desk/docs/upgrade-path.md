@@ -56,7 +56,7 @@ Existing values always win. The step returns counts so the log shows its work.
 
 1. Take a dump: `sh scripts/restore-package.sh` dumps the source desk and proves a
    restore from the package first (see below).
-2. Replace the 17 plugin folders in `wp-content/plugins` with the new release.
+2. Replace the 18 plugin folders in `wp-content/plugins` with the new release.
 3. Load the site once, or wait for one cron tick. `bd_migrate_run()` applies the
    pending steps.
 4. `sh scripts/install-package.sh --doctor NAME`. The desk is ready when
@@ -106,7 +106,7 @@ fails when the three copies disagree; it prints `VERSION_OK 0.1.0` on a clean tr
 
 The measured state of this tree, from one content state (plugin set hash
 `1b2a9740b3aaebf60f714d96bc6c67c3927e3a610908ead4583e0d4b3fef7f6a`, unchanged during both runs):
-39 suites, 1018 passed on staging and 1019 passed on the plain stack, 0 failed on both, 18 plugins declared and on disk,
+39 suites, 1,019 passed on staging and on the plain stack, 0 failed on both, 18 plugins declared and on disk,
 18 zips with `sha256sum -c` 18 of 18 OK. Reports: `reports/check-all-staging-v0.1.0.txt` and
 `reports/check-all-plain-v0.1.0.txt`.
 
