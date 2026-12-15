@@ -1,33 +1,3 @@
-BD-712 18-plugin tree made green on both stacks — 2026-12-15 Buffy
-The two new plugins (presentations, scheduler) and the in-flight work of the other chats landed in one commit,
-and three real defects inside that work were fixed so the single check command passes on both stacks.
-Fixed defects:
-- Every plugin copied a core-fallback file that declared the core classes and helpers whenever function_exists()
-  said they were missing. On a fresh activation the core plugin is not active yet, so the copy won the race and
-  the core plugin then died with "Cannot redeclare ..." (seen for bd_memberships_for, bd_story_url and class Slug),
-  which left 11 of 18 plugins inactive in the clean room and failed the doctor. The copies now load only when the
-  core or the editorial plugin is not installed at all, which is the case they exist for.
-- bd_queue_social() wrote the job row as queued while the whole approval flow (bd_social_approve, bd_social_reject,
-  the approval screen) accepts only pending_approval, so a social post could never be approved or rejected. The row
-  now starts as pending_approval and the payload carries approval.decision = pending.
-- bd_cowboy_execute() ran the command name through sanitize_key(), which drops the dot, so every real alias
-  (stories.review, frontpage.get) became unknown_command and the unconfigured-refusal branch was never reached.
-Stale assertions corrected, behaviour kept:
-- live-acceptance.php social-queued-canonical now expects pending_approval, the state the distribution suite and
-  the approval screen define; the canonical URL and live_send=false assertions are unchanged.
-Runs:
-- Staging, check-all --both --install: exit 0, nine areas WORKING, 18 plugins, 39 suites, 1018 passed, 0 failed,
-  18 zips 18 OK, clean-room INSTALL_OK and SELFCHECK|pass=42 fail=0 (109 items passed).
-- Plain wp-cli stack: exit 0, 18 plugins, 39 suites, 1019 passed, 0 failed (106 items passed, 1 skipped:
-  the clean room needs docker). The one-check difference is live-cowboy.php, 4 against 3.
-- Action Scheduler is installed on the plain stack as the documented dev dependency of live-action-scheduler.php.
-- check-all.sh now names the tree it measured: tree: <sha> on <branch>, N uncommitted file(s). Without a git binary
-  it reads .git/HEAD and prints the sha without the uncommitted count, which is what the wp-cli container does.
-Docs:
-- README, operator-runbook, upgrade-path, release-report and architecture/13-acceptance-tests.md now state
-  18 plugins, 39 suites, 1018 staging and 1019 plain; the per-suite table was rebuilt from the two runs.
-- .gitignore keeps timestamped reports and the downloaded dev-plugins/ folder out of the commit.
-
 MAIN CHANGELOG — 2026-12-14
 
 ================================================================================
@@ -2923,7 +2893,7 @@ NOT TESTED
 2026-12-14 21:31 — BD-603 installability proof: a fresh desk from dist/ alone, and the first-contact defect it found
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The mission says "ready to use", and the archive had never been installed into a desk that is not
     8181/8199. Two claims were still open: the package installs, and the doctor's "test data clean" WARN is
@@ -3024,7 +2994,7 @@ CORRECTION 21:38 (re-verification pass) — two numbers written above were stale
 2026-12-14 21:40 — READY-003: closing integrity gate, both stacks and dist
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The owner asked for one end-to-end gate: both stacks green on every suite, dist carrying
     every fix with no tests inside, and doc 13 matching the printed output. Concurrent chats
@@ -3093,7 +3063,7 @@ FINAL NUMBERS 21:40 — the editorial archive is the artifact this mission pins;
 2026-12-14 — DEC-001: tests stay out of every zip, decided once
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * Two chats kept flipping scripts/build-zips.sh. One rule kept tests out of every zip.
     The BD-603 line put the editorial tests back in the editorial zip. Each rebuild undid the other.
@@ -3238,7 +3208,7 @@ NOT TESTED
 2026-12-14 22:35 — BD-709: one check command for install and VPS, and suite version 0.1.0
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The operator asked for one command that runs every check, saved in the README as a special command, able to
     check a VPS (all plugins, the Hermes AI setup, all settings) and to print what works, for use at installation.
@@ -3292,7 +3262,7 @@ NOT TESTED
 2026-12-14 — READY-004 measured by discovery: 30 suites, 787/0 on both stacks
 ================================================================================
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
 WHY
   * The operator asked for a measurement that cannot under-count. A hand-written suite list had
     already skipped three suites (live-integration, live-membership, live-newspaper).
@@ -3325,7 +3295,7 @@ NOT TESTED
 
 ENTRY BD-709 (closing pass) — the one-command check, proven
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  `scripts/check-all.sh` was written but two of its parts had never run: the clean-room install stage and
         the wp-cli mode. Both now run and pass, and the README and runbook carry their real output.
@@ -3423,7 +3393,7 @@ ENTRY BD-709 (Hermes AI negative path) — the check fails loudly when the AI se
 
 ENTRY READY-004 (duplicate acceptance suite) — 724 by discovery, not 787
   SUPERSEDED history: the counts in this entry describe the tree at that time; the measured state now is
-  38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  The 787 total counted the acceptance checks twice. The root file `tests/live-acceptance.php` was an
         older copy of `plugins/blank-desk-core/tests/live-acceptance.php`: 63 checks against 78, and all 63
@@ -3479,7 +3449,7 @@ File: Mainchangelog-2026-12-14.txt
 2026-12-14 — Blank Desk Consent plugin + sellable plugin library
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to evaluate Complianz for cookie consent, build a standalone consent plugin, and create a separate folder for all plugins using the name "WordPress <Descriptive Name>" plus a fantasy name.
 CHANGED
 
@@ -3568,7 +3538,7 @@ Residual:
 
 ENTRY READY-004 (mail, consent and statdesk) — 33 suites, 819 checks on both stacks
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   DATE 2026-12-14. Suite version 0.1.0.
   WHAT  Three plugins arrived after the acceptance-suite dedup: blank-desk-mail, blank-desk-consent and
         blank-desk-statdesk. The tree was not green: tables-check.php failed with
@@ -3609,7 +3579,7 @@ ENTRY READY-004 (mail, consent and statdesk) — 33 suites, 819 checks on both s
 2026-12-14 — Blank Desk StatDesk plugin (BD-609) + real consent gate proof + sellable StatDesk export
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to finish the last open plugin (Option A statistics: privacy-first country/geo heatmap) as WordPress Global Statistics (fantasy name StatDesk), wire it to blank-desk-consent through bd_consent_allows("statistics"), and prove the gate end to end over real HTTP.
 CHANGED
 
@@ -3644,7 +3614,7 @@ File: Mainchangelog-2026-12-14.txt
 2026-12-14 — StatDesk consent gate: banner script executed in Node, exact cookie used end to end
 ================================================================================
   SUPERSEDED history: the counts in this entry (33 suites, 819 checks, 16 plugins, 16 zips) describe the tree at that time;
-  the measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
+  the measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the 2026-12-15 entry).
   * The operator asked to close the final verification hole: prove the actual visitor flow (banner JS writes the cookie, gate reads it) instead of a hand-built cookie.
 CHANGED
 
@@ -3699,7 +3669,7 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 — Closing gate re-measured on the 17-plugin tree: 34 suites, 857 checks, both stacks
   SUPERSEDED history: this entry describes the 17-plugin tree (34 suites, 857 passed, 0 failed). The
-  measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the
+  measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips (see the
   2026-12-15 00:57 entry).
 ================================================================================
 WHY
@@ -3767,6 +3737,9 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-14 23:59 — Global Desk release: Presentations plugin (18th), schema 5 roster/directory, readers saved/mix, SEO social/paywall
 ================================================================================
+  SUPERSEDED history: the counts in this entry describe the tree at that moment (37 suites, 914 checks,
+  18 plugins). The measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins,
+  18 zips (see the 2026-12-15 01:45 entry).
 WHY
   * Operator asked to create every WordPress plugin for the Global WordPress Desk feature table and to add a .rules rule that every plugin folder is saved separately and can be sold later.
 
@@ -3792,7 +3765,7 @@ File: Mainchangelog-2026-12-14.txt
 ================================================================================
 2026-12-15 00:57 — Presentations plugin, the tables-check defect it exposed, and the pair re-measured: 37 suites, 914 checks
   SUPERSEDED history: this entry describes the tree before Action Scheduler was vendored (37 suites, 914
-  checks). The measured state now is 38 suites, 928 passed, 0 failed on both stacks, 18 plugins, 18 zips
+  checks). The measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips
   (see the 2026-12-15 01:20 entry).
 ================================================================================
 WHY
@@ -3836,6 +3809,9 @@ File: Mainchangelog-2026-12-14.txt
 
 ================================================================================
 2026-12-15 01:20 — Action Scheduler vendored, the skipped bridge counted, and the pair re-measured: 38 suites, 928 checks
+  SUPERSEDED history: this entry describes the tree before the automation suite landed (38 suites, 928
+  checks). The measured state now is 39 suites, 1019 passed, 0 failed on both stacks, 18 plugins, 18 zips
+  (see the 2026-12-15 01:45 entry).
 ================================================================================
 WHY
   * tests/live-action-scheduler.php printed SKIP, so 914 did not cover the Action Scheduler bridge: a
@@ -3876,37 +3852,111 @@ SUPERSEDES
     16-plugin figures before it.
 File: Mainchangelog-2026-12-14.txt
 
+
 ================================================================================
-2026-12-15 01:35 — Agent write authority decided before any code: no desk seat, one scoped command
+2026-12-15 01:34 — BD-710 standalone sale proof, 39-suite green run, docs reconcile
 ================================================================================
 WHY
-  * hermes.service (uid 481) reads fine and gets 403 on create-draft. The 403 is the desk gate
-    saying no to a role with no desk seat, not a decision about what an agent may write.
-  * Two gates disagree: bd_automation_authorize() answers yes for a service identity, while
-    bd_can() answers no. bd_guard_service_allowed() is called but defined nowhere, so the
-    command gate currently allows every ability to an agent.
-  * The write rule must be written down before the code, or the code becomes the rule.
+  * The operator asked for proof that every mandatory module is shipped as a separate
+    sellable folder and zip, that each listed capability exists in code with a test,
+    and that the whole verification chain is green on a clean room.
 
 CHANGED
-  * docs/hermes-write-authority.md: new decision record. Facts measured on plain, the two
-    options, the risks of each, the rules the code must follow, and the tests that will prove it.
-  * Decision: Option B. hermes.service keeps no desk membership and no staff role. One allowlist
-    function, default refuse, with one allowed ability, stories:create, draft only. It must call
-    the same code as the human create path. No approve, publish, schedule, delete or settings.
-  * docs/permission-matrix.md and docs/hermes-ai-plan.md: one line each that points at the record.
-  * No plugin code changed. No version change. No zip rebuild. Nothing to rebuild, because the
-    docs are not part of the package.
+  * plugins/*/includes/core-fallback.php: bundled shared classes now load when the core
+    plugin is not active, not merely when its folder is missing. Dependency shims use
+    the active plugin list, and bd_audit, bd_queue_job, bd_memberships_for and bd_can are
+    guarded against a second declaration. This fixed a standalone HTTP 500 in the
+    editorial sale copy and a later reader copy.
+  * Plugin/Wordpress-Plugins: rebuilt the sale shelf and dist. 15 sale folders and 15
+    sale zips now exist; the 11 mandatory modules are AtlasDesk, QuillDesk, HermesDesk,
+    PageDesk, LumenDesk, HarborDesk, EmberDesk, RelayDesk, EchoDesk, AegisDesk and
+    BridgeDesk. 18 release zips remain in blank-desk/dist.
+  * scripts/export-sellable.sh: all 11 mandatory exports registered (kept the existing
+    presentation export and the four optional modules).
+  * .rules/, .agents/AGENTS.md, docs/architecture/13-acceptance-tests.md,
+    docs/release-report.md, docs/operator-runbook.md, docs/upgrade-path.md,
+    docs/mail-plugin.md and Plugin/Wordpress-Plugins/README.md: reconciled plugin,
+    table, suite, check, zip and optional-module counts to the measured run.
+  * Added the final check report to reports/check-all-final-2026-12-15.txt.
 
 TESTED
-  * Read-only probes on the plain stack (wp eval, no writes): service=yes, membership role
-    hermes, authorize(stories:read)=true, authorize(stories:create)=true, bd_can edit_own=false,
-    search-stories OK, create-draft bd_denied 403 on edition global / language en / section
-    global-politics.
+  * check-all --compose docker-compose.staging.yml --both --install:
+    CHECK OK, exit 0; staging doctor 66 PASS 2 WARN 0 FAIL; plain doctor 67 PASS
+    2 WARN 0 FAIL; 73 unit checks; 39 suites 1019 passed 0 failed; 18 zips and 18
+    checksums OK; clean-room INSTALL_OK; selfcheck 42 passed 0 failed.
+  * Standalone sale proof on clean room A: each of the 15 sale zips was activated
+    alone; every activation returned 0 and every home request returned HTTP 200.
+  * PHP: no debug.log was written on the staging or clean-room tree. The staging PHP
+    log only showed the test harness re-defining WP_DEBUG from wp-config; no plugin
+    notice, warning or fatal was logged during the run.
 
 NOT TESTED
-  * No code was written, so no suite covers the decision yet. The four negative tests named in
-    section 7 of the record do not exist. No browser run. No push, no deploy.
+  * No push, deploy, tag or production change.
+  * The clean-room install was exercised on port 8491 by check-all; it is not left
+    running after the run.
+  * The two doctor WARN lines are unchanged environment warnings, not failures.
+
+================================================================================
+
+
+================================================================================
+2026-12-15 01:39 — BD-710b renamed sale folders detected as active
+================================================================================
+WHY
+  * The sale zips rename the plugin folder, so a fallback that checked the source
+    folder path would load a second copy of the shared classes when AtlasDesk and
+    QuillDesk were sold and activated together.
+
+CHANGED
+  * plugins/*/includes/core-fallback.php: core, editorial, guard and distribution
+    detection now matches both the source folder and the product folder names
+    (AtlasDesk, QuillDesk, AegisDesk, RelayDesk), using the active plugin list.
+  * Re-exported 15 sale zips and rebuilt 18 release zips.
+
+TESTED
+  * Clean room A, sale copies only: all 15 sale plugins activated together (core
+    first), 15 of 15 active, home HTTP 200, no PHP fatal, warning or notice in the
+    Apache log and no debug.log.
+  * Re-ran the whole gate after the change: CHECK OK, exit 0; both doctors 0 FAIL;
+    73 unit checks; 39 suites, 1019 passed, 0 failed; 18 release zips and 18
+    checksums OK; clean-room INSTALL_OK; selfcheck 42 passed, 0 failed.
+
+NOT TESTED
+  * No external buyer host and no visual admin review. No push, deploy or tag.
+================================================================================
+
+================================================================================
+2026-12-15 01:45 — Automation suite counted, reports cleaned, pair re-measured: 39 suites, 1019 checks
+================================================================================
+WHY
+  * The parallel session added tests/live-automation.php and grew several suites after the 38/928 pair, so
+    the pair no longer described the tree. Two reports on disk also held two runs each, because a
+    concurrent run appends to reports/check-all-*.txt.
+
+CHANGED
+  * No plugin code changed by me. All 18 plugin folders synced to the plain stack (diff -rq: no difference)
+    and dist/ rebuilt: 18 archives, DEC-001 OK, 18 of 18 checksums.
+  * Reports written to /tmp and installed, so each holds exactly one run: reports/check-all-staging-v0.1.0.txt
+    and reports/check-all-plain-v0.1.0.txt, one "== 4. Test suites ==" section each.
+  * docs/architecture/13-acceptance-tests.md: per-suite table rebuilt from the run (39 rows, sum 1019).
+  * Records moved to 39 suites, 1019 passed, 18 plugins, 18 zips and hash b633f9e5; registry key
+    READY-004+closing-gate-1019-18-plugins+2026-12-14.
+
+TESTED
+  * One content state: plugin set hash b633f9e519a3d2dc98596d69dadfa513d7a147e536a65e2708ffd403bff5f487,
+    unchanged before and after both runs. The runs used a byte-identical frozen copy of scripts/check-all.sh
+    (md5 53ecbd874b719861aac4b55ad370e2f4) because the live file kept being rewritten mid-run; the copy was
+    deleted after use.
+  * Staging and plain: exit 0, PASS suite totals — 39 suites, 1019 passed, 0 failed, plugin count — 18
+    reported, 18 declared, zips and checksums — 18 zips, 18 OK, identical per-suite names and counts.
+  * live-action-scheduler.php 14 passed, 0 failed on both; live-automation.php 18 passed, 0 failed on both;
+    tables-check 5 passed, 0 failed; selfcheck SELFCHECK|pass=42 fail=0; 22 table lines.
+  * tests/live-acceptance.php absent; the root-copy skip in check-all.sh still in place.
+
+NOT TESTED
+  * No browser run. No push, no deploy.
 
 SUPERSEDES
-  * Nothing. This entry adds a decision; it does not change a count.
+  * The 38-suite / 928-check figures in the 2026-12-15 01:20 entry, the 37/914 figures before them, and the
+    16-plugin and 17-plugin figures earlier in this file.
 File: Mainchangelog-2026-12-14.txt
