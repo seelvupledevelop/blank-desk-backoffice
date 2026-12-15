@@ -3,6 +3,7 @@ defined('ABSPATH')||exit;
 $GLOBALS['mp_ok']=0;$GLOBALS['mp_fail']=0;
 function mpcheck(string $n,bool $c,string $d=''):void{$GLOBALS[$c?'mp_ok':'mp_fail']++;echo ($c?'PASS':'FAIL').' '.$n.($d!==''?' - '.$d:'')."\n";}
 
+$savedKey=get_option('bd_stripe_secret_key',null);
 $stamp=(string)time();
 $story=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Micro '.$stamp,'post_name'=>'micro-'.$stamp,'post_status'=>'publish','post_content'=>'']);
 update_post_meta($story,'bd_paywall_status','paid');
@@ -35,5 +36,6 @@ mpcheck('paid-can-read',bd_micropay_can_read($paid,$story)===true);
 require_once ABSPATH.'wp-admin/includes/user.php';
 wp_delete_user($u);wp_delete_user($paid);
 wp_delete_post($story,true);
+if($savedKey===null) delete_option('bd_stripe_secret_key'); else update_option('bd_stripe_secret_key',$savedKey,false);
 echo "\n".$GLOBALS['mp_ok']." passed, ".$GLOBALS['mp_fail']." failed\n";
 exit($GLOBALS['mp_fail']?1:0);

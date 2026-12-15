@@ -13,6 +13,7 @@ function bd_gdpr_export_json(int $uid): string {
         'subscription_status'=>(string)get_user_meta($uid,'bd_subscription_status',true),
         'preferences'=>bd_prefs_for_user($uid),
         'saved'=>(array)get_user_meta($uid,'bd_saved',true),
+        'votes'=>function_exists('bd_vote_export_for_user')?bd_vote_export_for_user($uid):[],
         'onboarding'=>bd_onboarding_get($uid),
         'push_prefs'=>bd_push_prefs($uid),
         'pref_centre'=>bd_pref_centre_get($uid),

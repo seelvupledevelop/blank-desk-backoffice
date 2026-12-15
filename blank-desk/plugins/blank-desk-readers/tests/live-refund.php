@@ -6,6 +6,7 @@ function rfcheck(string $name,bool $pass,string $detail=''): void {
     if($pass){ $GLOBALS['rf_ok']++; echo "PASS $name\n"; }
     else { $GLOBALS['rf_fail']++; echo "FAIL $name $detail\n"; }
 }
+$savedStripe=[]; foreach(['bd_stripe_mode','bd_stripe_secret_key','bd_stripe_webhook_secret','bd_stripe_prices','bd_stripe_periods','bd_stripe_currency','bd_stripe_outcomes'] as $k) $savedStripe[$k]=get_option($k,null);
 $stamp=(string)time();
 
 // Prices helper with configured prices.
@@ -69,6 +70,6 @@ rfcheck('prices-rest-ok', $pres->get_status()===200 && is_array($pres->get_data(
 
 // Cleanup.
 remove_all_filters('bd_stripe_api_post');
-delete_option('bd_stripe_secret_key'); delete_option('bd_stripe_mode'); delete_option('bd_stripe_prices');
+foreach($savedStripe as $k=>$v){ if($v===null) delete_option($k); else update_option($k,$v,false); }
 echo "\n".$GLOBALS['rf_ok']." passed, ".$GLOBALS['rf_fail']." failed\n";
 exit($GLOBALS['rf_fail']?1:0);

@@ -1,3 +1,7 @@
+> Current suite (25 plugins): see `blank-desk/README.md` for the plugin list, the podcast player and checks.
+> MCP server: `blank-desk/docs/mcp-server.md`. Release zips: `blank-desk/dist/`.
+> The `change-*` sections below are the older desk plugins kept for legacy compatibility.
+
 Blank Desk — plain WordPress back office for one newspaper
 ==========================================================
 

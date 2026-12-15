@@ -14,3 +14,7 @@ The desk sends events to active endpoints kept in `bd_webhook_endpoints`. The de
 - 2xx is `delivered`. Anything else (HTTP error or transport error) retries after 1 min, 5 min, 30 min, 2 h and 6 h. After the sixth failed attempt the row is `failed` (visible in the delivery log and replayable with `bd_events_replay()`). An endpoint that is inactive or deleted at delivery time fails the row with `endpoint inactive` or `endpoint missing`.
 - Admin screen: Automation -> Webhook endpoints (add, edit, enable/disable, rotate secret shown once, delete) and Outbound delivery log (newest 50 rows, attempts, next attempt, last error, Replay). Admin only (`manage_options`). The secret is never shown in the list or in audit rows.
 - Live test: `plugins/blank-desk-automation/tests/live-events.php`. It verifies signature, retry schedule, terminal failure, replay, PII scrub, rotation and the admin screen with a fake HTTP transport (`pre_http_request`). No real external endpoint has received an event yet.
+
+## Webhook guide for AI clients
+
+`GET /wp-json/blank-desk/v1/ai/catalog` has a `webhooks` key from `bd_events_manifest()`: outbound subscribe steps, headers, signature rule, retry schedule, the event list from `bd_events_catalog()`, and the inbound route and signature rule. No secrets are in it. Hermes AI reads this one catalog for commands, MCP how-to and webhooks.

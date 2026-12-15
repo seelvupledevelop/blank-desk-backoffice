@@ -18,8 +18,9 @@ $stamp=(string)time();
 $cmds=bd_ai_commands();
 $schema=json_decode((string)@file_get_contents(dirname(__DIR__).'/schemas/commands.json'),true)?:[];
 $schemaCmds=array_map('strval',(array)($schema['commands']??[]));
-aucheck('automation-command-count', count($cmds)===14, (string)count($cmds));
+aucheck('automation-command-count', count($cmds)>=16 && isset($cmds['search-stories'],$cmds['save-editions']), (string)count($cmds));
 aucheck('automation-schema-covers-map', $schemaCmds!==[] && array_diff($schemaCmds,array_keys($cmds))===[], implode(',',array_diff($schemaCmds,array_keys($cmds))));
+aucheck('automation-map-covers-schema', array_diff(array_keys($cmds),$schemaCmds)===[], implode(',',array_diff(array_keys($cmds),$schemaCmds)));
 
 // --- shared permission gate: admin, desk chief, service, subscriber ---
 $sub=(int)wp_insert_user(['user_login'=>'automation.reader.'.$stamp,'user_email'=>'automation.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);

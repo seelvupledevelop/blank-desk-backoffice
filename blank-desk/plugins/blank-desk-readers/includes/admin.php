@@ -26,7 +26,9 @@ function bd_admin_readers(): void {
     bd_ui_header('Readers','Reader accounts, access, plan, newsletter state and provider status.');
     if(isset($_GET['bd_msg'])){
         $m=sanitize_key((string)$_GET['bd_msg']); $why=isset($_GET['bd_reason'])?sanitize_key((string)$_GET['bd_reason']):'';
-        bd_ui_notice($m==='manual_saved'?'Reader access saved.':('Reader access refused'.($why!==''?': '.$why:'.')),$m==='manual_saved'?'ok':'bad');
+        $ok=['manual_saved'=>'Reader access saved.','stripe_saved'=>'Stripe settings saved.','sent'=>'Test mail sent to the local catcher.','refused'=>'Test mail refused (catcher only).'];
+        if(isset($ok[$m])) bd_ui_notice($ok[$m],'ok');
+        else bd_ui_notice(($m==='stripe_error'?'Stripe settings refused':'Reader access refused').($why!==''?': '.$why:'.'),'bad');
     }
     echo '<div class="bd-ui-stat-grid"><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Paid</span><span class="bd-ui-stat-value">'.(int)$counts['paid'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Free</span><span class="bd-ui-stat-value">'.(int)$counts['free'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Expired</span><span class="bd-ui-stat-value">'.(int)$counts['expired'].'</span></div><div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Listed readers</span><span class="bd-ui-stat-value">'.count($users).'</span></div></div>';
     echo '<div class="bd-ui-toolbar"><form method="get"><input type="hidden" name="page" value="bd-readers"><label class="screen-reader-text" for="bd-readers-search">Email or name</label><input id="bd-readers-search" type="search" name="s" value="'.esc_attr($search).'" placeholder="Email or name"><button class="button">Search</button></form><span class="description">'.esc_html('Global selector: '.bd_ui_pref_edition().' / '.bd_ui_pref_language()).'</span></div>';
@@ -43,6 +45,7 @@ function bd_admin_readers(): void {
         bd_ui_table_close();
     }
     echo '<p class="description">Paid is set by the billing adapter when a subscription is active. Free readers see the teaser. Retention runs daily; see the Retention screen.</p>';
+    echo '<div class="bd-ui-form-section">'; bd_admin_readers_votes(); echo '</div>';
     echo '<div class="bd-ui-form-section"><h2>Metered paywall</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_metered_save">';
     wp_nonce_field('bd_metered_save');
     echo '<p><label>Free stories per reader per month (6-10): <input type="number" min="6" max="10" name="bd_metered_allowance" value="'.esc_attr((string)bd_metered_allowance()).'"></label></p>';
@@ -267,10 +270,38 @@ function bd_admin_config_states(): void {
     $outcomes=bd_stripe_outcomes(1);
     $last=$outcomes[0]??null;
     echo '<tr><th>Stripe</th><td>';
-    if(!bd_stripe_configured()) echo 'not configured. Set BD_STRIPE_SECRET_KEY and BD_STRIPE_WEBHOOK_SECRET (wp-config.php or env BD_STRIPE_SECRET_KEY / BD_STRIPE_WEBHOOK_SECRET) and BD_STRIPE_MODE test|live. Until then the webhook route answers 503 and the fake adapter serves tests only.';
+    if(!bd_stripe_configured()) echo 'not configured. Set BD_STRIPE_SECRET_KEY and BD_STRIPE_WEBHOOK_SECRET in wp-config.php or the environment, or in the Stripe settings form below. Until then the webhook route answers 503 and the fake adapter serves tests only.';
     else echo 'configured ('.esc_html((string)($st['mode']??'test')).' mode). Webhook: <code>'.esc_html(rest_url('blank-desk/v1/webhooks/stripe')).'</code>. Keys are never shown. Prices: '.esc_html((string)count($st['prices']??[])).'.';
     if($last) echo ' Last event: '.esc_html((string)($last['outcome']??'')).' ('.esc_html(gmdate('Y-m-d H:i:s',(int)($last['at']??0))).' UTC).';
-    echo '</td></tr></tbody></table><p class="description">Credentials live in wp-config.php or the environment, never in this screen and never in the repository. See the runbook.</p>';
+    echo '</td></tr></tbody></table><p class="description">Credentials live in wp-config.php or the environment, or in the database through the Stripe settings form below. Keys are never displayed and never go in the repository. wp-config constants and environment variables win over the form. See the runbook.</p>';
+    bd_admin_stripe_settings_form();
+}
+
+/** Stripe mode, masked keys, prices and billing periods. Empty key fields keep the stored key. */
+function bd_admin_stripe_settings_form(): void {
+    $c=bd_stripe_config();
+    $secretSet=(string)($c['secret_key']??'')!=='';
+    $hookSet=(string)($c['webhook_secret']??'')!=='';
+    $secretConst=(defined('BD_STRIPE_SECRET_KEY')&&(string)constant('BD_STRIPE_SECRET_KEY')!=='')||(getenv('BD_STRIPE_SECRET_KEY')!==false&&getenv('BD_STRIPE_SECRET_KEY')!=='');
+    $hookConst=(defined('BD_STRIPE_WEBHOOK_SECRET')&&(string)constant('BD_STRIPE_WEBHOOK_SECRET')!=='')||(getenv('BD_STRIPE_WEBHOOK_SECRET')!==false&&getenv('BD_STRIPE_WEBHOOK_SECRET')!=='');
+    echo '<h2>Stripe settings</h2>';
+    echo '<p class="description">Test mode uses a test key and webhook secret and moves no real money. Test card: 4242 4242 4242 4242, any future date, any three digits. The secret and webhook fields are write-only: leave empty to keep the stored value.</p>';
+    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+    echo '<input type="hidden" name="action" value="bd_stripe_settings">';
+    wp_nonce_field('bd_stripe_settings');
+    echo '<table class="form-table" role="presentation"><tbody>';
+    echo '<tr><th scope="row"><label for="bd-stripe-mode">Mode</label></th><td><select id="bd-stripe-mode" name="mode"><option value="test" '.selected((string)($c['mode']??'test'),'test',false).'>Test</option><option value="live" '.selected((string)($c['mode']??'test'),'live',false).'>Live</option></select></td></tr>';
+    echo '<tr><th scope="row"><label for="bd-stripe-secret">Secret key</label></th><td><input type="password" id="bd-stripe-secret" name="secret_key" class="regular-text" autocomplete="off" placeholder="'.esc_attr($secretConst?'Set in wp-config or env':($secretSet?'Stored (leave empty to keep)':'sk_test_... or rk_test_...')).'"><p class="description">Use the test key in test mode. A live key in test mode and a test key in live mode are refused.</p></td></tr>';
+    echo '<tr><th scope="row"><label for="bd-stripe-webhook">Webhook secret</label></th><td><input type="password" id="bd-stripe-webhook" name="webhook_secret" class="regular-text" autocomplete="off" placeholder="'.esc_attr($hookConst?'Set in wp-config or env':($hookSet?'Stored (leave empty to keep)':'whsec_...')).'"><p class="description">Webhook URL: <code>'.esc_html(rest_url('blank-desk/v1/webhooks/stripe')).'</code></p></td></tr>';
+    echo '<tr><th scope="row"><label for="bd-stripe-currency">Currency</label></th><td><input type="text" id="bd-stripe-currency" name="currency" class="small-text" maxlength="3" value="'.esc_attr((string)($c['currency']??'usd')).'"> <span class="description">Three-letter code, lower case (for example eur or usd).</span></td></tr>';
+    foreach(['digital'=>'Digital','premium'=>'Premium','annual'=>'Annual'] as $plan=>$label){
+        $amount=(int)($c['prices'][$plan]??0);
+        $period=(string)($c['periods'][$plan]??($plan==='annual'?'year':'month'));
+        echo '<tr><th scope="row"><label for="bd-stripe-price-'.esc_attr($plan).'">'.esc_html($label).' price</label></th><td><input type="number" id="bd-stripe-price-'.esc_attr($plan).'" name="price['.esc_attr($plan).']" min="0" step="1" class="small-text" value="'.esc_attr((string)$amount).'"> cents · <label class="screen-reader-text" for="bd-stripe-period-'.esc_attr($plan).'">'.esc_html($label).' period</label><select id="bd-stripe-period-'.esc_attr($plan).'" name="period['.esc_attr($plan).']"><option value="month" '.selected($period,'month',false).'>per month</option><option value="year" '.selected($period,'year',false).'>per year</option></select><p class="description">Amount in the smallest unit (cents for EUR/USD). Zero hides the plan from sale.</p></td></tr>';
+    }
+    echo '</tbody></table>';
+    echo '<p><button class="button button-primary" type="submit">Save Stripe settings</button></p>';
+    echo '</form>';
 }
 
 add_action('admin_post_bd_reader_entitlement',function(){
@@ -287,6 +318,14 @@ add_action('admin_post_bd_mail_test',function(){
     $r=bd_mail_test_send();
     $msg=!empty($r['ok'])?'sent':'refused';
     wp_safe_redirect(add_query_arg(['page'=>'bd-readers','bd_msg'=>$msg],admin_url('admin.php'))); exit;
+});
+add_action('admin_post_bd_stripe_settings',function(){
+    if(!current_user_can('manage_options')) wp_die('Denied',403);
+    check_admin_referer('bd_stripe_settings');
+    $r=bd_stripe_settings_save(wp_unslash($_POST));
+    $q=['page'=>'bd-readers','bd_msg'=>isset($r['error'])?'stripe_error':'stripe_saved'];
+    if(isset($r['error'])) $q['bd_reason']=$r['error'];
+    wp_safe_redirect(add_query_arg($q,admin_url('admin.php'))); exit;
 });
 
 add_action('admin_post_bd_newsletter_queue',function(){
@@ -335,6 +374,38 @@ add_action('admin_post_bd_referral_credit_grant',function(){
     if(function_exists('bd_audit')) bd_audit(get_current_user_id(),'reader:'.$uid,'referral:manual_credit','days '.$days);
     wp_safe_redirect(admin_url('admin.php?page=bd-referrals&bd=granted')); exit;
 });
+
+function bd_admin_readers_votes(): void {
+    if(!current_user_can('manage_options')) return;
+    $data=function_exists('bd_vote_admin_totals')?bd_vote_admin_totals(25):['totals'=>['up'=>0,'down'=>0,'total'=>0,'score'=>0],'items'=>[]];
+    $t=$data['totals'];
+    echo '<h2>Reader votes</h2>';
+    if(function_exists('bd_votes_enabled') && !bd_votes_enabled()) echo '<p class="description">Voting is off. Enable the <code>votes</code> feature flag to show the vote control.</p>';
+    echo '<div class="bd-ui-stat-grid">';
+    echo '<div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Total votes</span><span class="bd-ui-stat-value">'.(int)$t['total'].'</span></div>';
+    echo '<div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Up votes</span><span class="bd-ui-stat-value">'.(int)$t['up'].'</span></div>';
+    echo '<div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Down votes</span><span class="bd-ui-stat-value">'.(int)$t['down'].'</span></div>';
+    echo '<div class="bd-ui-stat-card"><span class="bd-ui-stat-label">Net score</span><span class="bd-ui-stat-value">'.(int)$t['score'].'</span></div>';
+    echo '</div>';
+    if($data['items']===[]){
+        if(function_exists('bd_ui_empty')) echo bd_ui_empty('No votes yet.'); else echo '<p>No votes yet.</p>';
+        return;
+    }
+    if(function_exists('bd_ui_table_open')) bd_ui_table_open(); else echo '<div class="bd-ui-table-scroll"><table class="widefat striped">';
+    echo '<thead><tr><th>Item</th><th>Type</th><th>Status</th><th>Up</th><th>Down</th><th>Total</th><th>Net</th><th>Last vote</th></tr></thead><tbody>';
+    foreach($data['items'] as $row){
+        $id=(int)$row['item_id'];
+        $title=(string)$row['title']!==''?(string)$row['title']:'(no title)';
+        $edit=get_edit_post_link($id);
+        echo '<tr><td>'.($edit?'<a href="'.esc_url($edit).'">'.esc_html($title).'</a>':esc_html($title)).'</td>';
+        echo '<td>'.esc_html((string)$row['post_type']).'</td><td>'.esc_html((string)$row['post_status']).'</td>';
+        echo '<td>'.(int)$row['up'].'</td><td>'.(int)$row['down'].'</td><td>'.(int)$row['total'].'</td><td>'.(int)$row['score'].'</td>';
+        echo '<td>'.esc_html((string)$row['last_vote']).'</td></tr>';
+    }
+    echo '</tbody>';
+    if(function_exists('bd_ui_table_close')) bd_ui_table_close(); else echo '</table></div>';
+    echo '<p class="description">Totals come from local vote rows. Voting requires a signed-in reader account.</p>';
+}
 
 function bd_admin_retention(): void {
     if(!current_user_can('manage_options')) return;

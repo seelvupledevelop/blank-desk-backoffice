@@ -191,6 +191,24 @@ function bd_hermes_command_registry(): array {
                 'list_key'=>['type'=>'string'],'list'=>['type'=>'string'],
             ]],
         ],
+        'get-editions'=>[
+            'description'=>'Read the saved edition registry.',
+            'ability'=>'editions:read','kind'=>'read','maps_to'=>'editions','handler'=>'bd_rest_get_editions',
+            'schema'=>['type'=>'object'],
+        ],
+        'save-editions'=>[
+            'description'=>'Save the edition registry from a list of edition objects.',
+            'ability'=>'editions:save','kind'=>'write','maps_to'=>'editions','handler'=>'bd_rest_save_editions',
+            'schema'=>['type'=>'object','required'=>['editions'],'properties'=>[
+                'editions'=>['type'=>'array','items'=>[
+                    'type'=>'object','required'=>['code','segment','labels','languages'],
+                    'properties'=>[
+                        'code'=>['type'=>'string'],'segment'=>['type'=>'string'],
+                        'labels'=>['type'=>'object'],'languages'=>['type'=>'object'],
+                    ],
+                ]],
+            ]],
+        ],
     ];
     $filtered=apply_filters('bd_hermes_commands',$map);
     if(!is_array($filtered)) $filtered=$map;
@@ -288,9 +306,9 @@ add_action('rest_api_init',function(){
     register_rest_route('blank-desk/v1','/ai/catalog',['methods'=>'GET','callback'=>'bd_rest_ai_catalog','permission_callback'=>'bd_rest_can_read']);
     // /ai/{command} runs a fixed, mapped command. Never arbitrary PHP.
     register_rest_route('blank-desk/v1','/ai/(?P<command>[a-z-]+)',['methods'=>'POST','callback'=>'bd_rest_ai','permission_callback'=>'bd_rest_can_write']);
-    // H2 core slice: named read and write commands for the edition registry.
+    // H2 core slice: named read command for the edition registry.
+    // POST /ai/save-editions runs through the /ai/{command} registry route above.
     register_rest_route('blank-desk/v1','/ai/get-editions',['methods'=>'GET','callback'=>'bd_rest_get_editions','permission_callback'=>'bd_rest_can_read']);
-    register_rest_route('blank-desk/v1','/ai/save-editions',['methods'=>'POST','callback'=>'bd_rest_save_editions','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/bulk-section',['methods'=>'POST','callback'=>'bd_rest_bulk_section','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/distribute',['methods'=>'POST','callback'=>'bd_rest_distribute','permission_callback'=>'bd_rest_can_write']);
     register_rest_route('blank-desk/v1','/stories/(?P<id>\d+)/propose-paywall',['methods'=>'POST','callback'=>'bd_rest_propose_paywall','permission_callback'=>'bd_rest_can_write']);
@@ -704,7 +722,11 @@ function bd_rest_ai_catalog(WP_REST_Request $r): array {
             'allowed'=>bd_automation_authorize($uid,(string)$c['ability']),
         ];
     }
-    return ['version'=>1,'count'=>count($rows),'commands'=>$rows];
+    // One catalog for Hermes AI and every agent: commands, the MCP how-to and the webhooks.
+    $catalog=['version'=>2,'count'=>count($rows),'commands'=>$rows];
+    $catalog['mcp']=function_exists('bd_mcp_manifest')?bd_mcp_manifest():['active'=>false,'note'=>'blank-desk-mcp plugin is not active'];
+    $catalog['webhooks']=function_exists('bd_events_manifest')?bd_events_manifest():['active'=>false,'note'=>'Webhook events module is not loaded'];
+    return $catalog;
 }
 function bd_rest_ai(WP_REST_Request $r): array|WP_Error {
     $cmd=sanitize_key((string)$r['command']); $map=bd_hermes_command_registry();

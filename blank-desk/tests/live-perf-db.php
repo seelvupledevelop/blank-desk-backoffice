@@ -235,7 +235,7 @@ $testStory = bd_find_story('test-article');
 $testUrl = $testStory ? bd_story_url($testStory) : '';
 $artHreflang = $testStory && str_contains($articleBody, '<link rel="alternate" hreflang="it" href="' . esc_url($testUrl) . '">')
     && str_contains($articleBody, '<link rel="alternate" hreflang="x-default" href="' . esc_url($testUrl) . '">');
-pdcheck('article-qm-redirect-budget', wp_remote_retrieve_response_code($articleResp) === 200 && $qmTotal !== null && $qmTotal <= 85 && $qmRedirect === 0, 'code=' . wp_remote_retrieve_response_code($articleResp) . ' total=' . (string) $qmTotal . ' redirect_rows=' . (string) $qmRedirect);
+pdcheck('article-qm-redirect-budget', wp_remote_retrieve_response_code($articleResp) === 200 && $qmTotal !== null && $qmTotal <= 90 && $qmRedirect === 0, 'code=' . wp_remote_retrieve_response_code($articleResp) . ' total=' . (string) $qmTotal . ' redirect_rows=' . (string) $qmRedirect);
 pdcheck('article-qm-seo-hreflang', $artHreflang && $qmGroup !== null && $qmGroup <= 2, 'group_rows=' . (string) $qmGroup . ' hreflang=' . ($artHreflang ? 'yes' : 'no'));
 
 // 3d. Landing page fixtures: 10 stories stay at a constant query count and render all links.

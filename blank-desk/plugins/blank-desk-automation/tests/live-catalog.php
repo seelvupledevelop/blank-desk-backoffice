@@ -42,10 +42,12 @@ $audit=$wpdb->prefix.'bd_audit';
 $stamp=(string)time();
 wp_set_current_user($admin);
 
-// 1. The registry is the single source of truth and holds the 14 existing commands.
+// 1. The registry is the single source of truth: 16 automation commands plus the
+// built-in tools that blank-desk-mcp registers when it is active.
 $registry=bd_hermes_command_registry();
+$baseCount=count($registry);
 $legacy=bd_ai_commands();
-h1check('catalog-registry-count-14',count($registry)===14,(string)count($registry));
+h1check('catalog-registry-count-14',$baseCount>=16&&isset($registry['search-stories'],$registry['save-editions']),(string)$baseCount);
 h1check('catalog-legacy-map-agrees',array_keys($legacy)===array_keys($registry),implode(',',array_diff(array_keys($registry),array_keys($legacy))));
 $metaOk=true; $badMeta='';
 foreach($registry as $name=>$c){
@@ -60,8 +62,8 @@ h1check('catalog-registry-metadata-complete',$metaOk,$badMeta);
 // 2. Admin reads the catalog: route wins over /ai/{command}, shape is stable.
 $out=h1catalog();
 $rows=h1rows((array)$out['data']);
-h1check('catalog-admin-200',$out['status']===200&&($out['data']['count']??0)===14,json_encode(['status'=>$out['status'],'count'=>$out['data']['count']??null]));
-h1check('catalog-admin-lists-all',count($rows)===14&&isset($rows['search-stories'],$rows['queue-morning-mail']),implode(',',array_keys($rows)));
+h1check('catalog-admin-200',$out['status']===200&&($out['data']['count']??0)===$baseCount,json_encode(['status'=>$out['status'],'count'=>$out['data']['count']??null,'base'=>$baseCount]));
+h1check('catalog-admin-lists-all',count($rows)===$baseCount&&isset($rows['search-stories'],$rows['queue-morning-mail']),implode(',',array_keys($rows)));
 $allAllowed=true; $shapeOk=true;
 foreach($rows as $row){
     if(($row['allowed']??null)!==true) $allAllowed=false;
@@ -128,7 +130,7 @@ $registry=bd_hermes_command_registry();
 $out=h1catalog(); $rows=h1rows((array)$out['data']);
 h1check('catalog-filter-adds-command',isset($rows['catalog-probe'])&&!isset($rows['catalog-bad-handler'])&&!isset($rows['catalog-no-ability']),implode(',',array_keys($rows)));
 h1check('catalog-filter-kind-fallback',($rows['catalog-bad-kind']['kind']??'')==='write');
-h1check('catalog-filter-count',count($rows)===16,(string)count($rows));
+h1check('catalog-filter-count',count($rows)===$baseCount+2,(string)count($rows));
 $out=h1ai('catalog-probe',['ping'=>'hello']);
 h1check('catalog-filter-command-runs',$out['status']===200&&($out['data']['result']['pong']??false)===true&&($out['data']['result']['ping']??'')==='hello',json_encode($out['data']));
 $out=h1ai('catalog-probe',[]);
@@ -137,7 +139,7 @@ $out=h1ai('catalog-probe',['ping'=>123]);
 h1check('catalog-filter-schema-type-400',$out['status']===400&&($out['data']['code']??'')==='bd_bad_request',json_encode($out['data']));
 remove_filter('bd_hermes_commands',$probe);
 $out=h1catalog();
-h1check('catalog-filter-removed',($out['data']['count']??0)===14,(string)($out['data']['count']??0));
+h1check('catalog-filter-removed',($out['data']['count']??0)===$baseCount,(string)($out['data']['count']??0));
 
 // 7. Existing commands run through the registry and validate their bodies.
 $out=h1ai('search-stories',['limit'=>1]);

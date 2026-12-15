@@ -125,24 +125,27 @@ or `POST /wp-json/blank-desk/v1/billing/backfill` with `{customer}` as an admin.
 
 ## Checkout and Portal (test mode)
 - `POST /wp-json/blank-desk/v1/billing/checkout` with `{plan}` as a logged-in reader returns a Stripe-hosted payment page URL. The dashboard shows a Buy form when prices are set, and a Manage form for paid readers. A checkout never grants access: the webhook does.
-- Prices: option `bd_stripe_prices` (JSON plan to cents, e.g. `{"digital":1000,"annual":15000}`), or constant `BD_STRIPE_PRICES`, or env `BD_STRIPE_PRICES`. Currency: `bd_stripe_currency` or `BD_STRIPE_CURRENCY` (default usd).
+- Checkout creates a recurring Stripe subscription session (`mode=subscription`) with an inline price. The recurring interval comes from `bd_stripe_periods` (plan to `month` or `year`); without it `annual` is yearly and other plans are monthly. No `payment_method_types` filter is sent; the Stripe dashboard payment methods apply.
+- Prices: option `bd_stripe_prices` (JSON plan to cents, e.g. `{"digital":600,"premium":1200,"annual":12000}`), or constant `BD_STRIPE_PRICES`, or env `BD_STRIPE_PRICES`. Currency: `bd_stripe_currency` or `BD_STRIPE_CURRENCY` (default usd).
+- Settings screen: Blank Desk, Readers, Stripe settings. It saves mode, prices, periods, currency and write-only key fields into the `bd_stripe_*` options. Empty key fields keep the stored value. Keys are never shown again. `wp-config.php` constants and environment variables win over the form. Use the old test setup (test mode, test key, webhook secret, EUR 6/12/120) only in test mode.
 - `POST /wp-json/blank-desk/v1/billing/portal` manages the subscription.
 - A reader has no account on this site yet: one is created on first checkout and stored in `bd_customer`.
-- Stripe CLI round trip: on a machine with `stripe` installed and `stripe login` done, test keys are needed (`sk_test_...`, `whsec_...`) and prices in `BD_STRIPE_PRICES`. This machine has neither, so no live session was created here. Set test keys, then `stripe listen --forward-to http://127.0.0.1:8181/wp-json/blank-desk/v1/webhooks/stripe` and pay once with card `4242 4242 4242 4242`.
+- Real test-mode smoke (creates a temporary customer, Checkout Session and Portal Session, then removes them): `wp eval-file wp-content/plugins/blank-desk-readers/stripe-smoke.php --allow-root`. It refuses mode `live` and prints JSON.
+- Stripe CLI round trip: with `stripe` installed and `stripe login` done, `stripe listen --forward-to http://127.0.0.1:8181/wp-json/blank-desk/v1/webhooks/stripe`, then pay once with card `4242 4242 4242 4242` (any future date, any three digits).
 
 ## Billing webhook (Stripe test mode)
 - Endpoint: `POST /wp-json/blank-desk/v1/webhooks/stripe`. Stripe must send the raw body; do not put a proxy in front that rewrites it.
-- Configure with `BD_STRIPE_SECRET_KEY`, `BD_STRIPE_WEBHOOK_SECRET`, `BD_STRIPE_MODE=test` in `wp-config.php` or the environment. Options `bd_stripe_*` exist for dev and tests only.
-- A test-mode setup refuses a `sk_live_` key and a secret that does not start with `whsec_`.
-- Handled: checkout completed, subscription created/updated/deleted, invoice payment failed. Other types are ignored.
+- Configure with `BD_STRIPE_SECRET_KEY`, `BD_STRIPE_WEBHOOK_SECRET`, `BD_STRIPE_MODE=test` in `wp-config.php` or the environment, or on the Readers Stripe settings screen (stored in options `bd_stripe_*`). Constants and environment variables win.
+- A test-mode setup refuses a `sk_live_`/`rk_live_` key and a secret that does not start with `whsec_`. A live-mode setup refuses a test key.
+- Handled: checkout completed (and async payment succeeded), subscription created/updated/deleted, invoice paid/payment succeeded (renewal, sets `bd_access_until` from the period end), invoice payment failed (expires), full charge refunded (expires). Partial refunds and unknown types are ignored.
+- Metadata is read from `metadata`, `subscription_details.metadata`, `parent.subscription_details.metadata` and the first price line. `bd_plan` (or legacy `plan`) sets the plan; plan fallback is the current reader plan.
 - Duplicate event id is a replay. An older event is stale. A customer with no user becomes a `stripe_event` job. Two users with one customer is refused and audited.
-- Set `metadata.bd_plan` (digital, premium, annual) on the subscription or price. Plan fallback is the current reader plan.
-- Checks: `live-stripe.php` for the adapter, `stripe-flow.sh` for signed HTTP requests.
+- Checks: `live-stripe.php` for the adapter, `stripe-flow.sh` for signed HTTP requests, `stripe-smoke.php` for the real Stripe test API.
 
 ## Reader accounts, newsletter and retention
 - Front end: `/account/` (log in or register), `/account/dashboard/` (plan, theme and language, newsletter, log out), `/account/lost-password/`, `/account/confirm/`, `/account/unsubscribe/`.
 - Admin: Blank Desk, then Readers, Newsletter, Retention.
-- Paid status is written only by `bd_apply_entitlement()`. The Stripe test-mode adapter is wired (webhook, checkout, portal) but no live payment provider is wired. A checkout redirect never grants access.
+- Paid status is written only by `bd_apply_entitlement()`. The Stripe test-mode adapter is wired (recurring checkout, portal, webhook, reconciliation, backfill). Use test keys first, then live keys. A checkout redirect never grants access.
 - Newsletter is double opt-in. The confirmation link goes to the job queue (`newsletter_confirm`); this module does not send email.
 - Retention runs daily (`bd_retention_daily`). Defaults: audit 180 days, finished jobs 30 days, unconfirmed newsletter 7 days, privacy request records 30 days, inactive account anonymisation off. Change it on the Retention screen or run it by hand there.
 - Account deletion needs a verified privacy request. Unsubscribe never deletes the account.
@@ -208,7 +211,7 @@ The link signs the admin in once, within 15 minutes, then redirects to wp-admin.
 1. WordPress keys: `wp-config.php` ships with the project, so it has no fixed keys. Set `WORDPRESS_*` values in the environment, or let `wordpress-plain/setup.sh` write `wp-content/bd-keys.php` (random, mode 644). Keep that file out of git. Without either, the keys are derived from the install path and database, which is weaker: the doctor line `WordPress salts per install` FAILs then. Change the default admin password (`deskadmin` / `local_test_only` in the dev scripts): the doctor line `no default admin password` WARNs on a local or development site, and FAILs on any other site while a dev default still works.
 2. System cron, not WP-Cron: the one-line crontab from the Real cron section, plus `DISABLE_WP_CRON` in `wp-config.php`.
 3. Real mail: `BD_SMTP_*` constants from a provider, SPF/DKIM/DMARC for the sender domain.
-4. Real Stripe: test keys first, then live keys. Prices in `BD_STRIPE_PRICES`. Webhook URL points at your domain. The Readers > Configuration block shows the state; keys live in wp-config.php or the environment, never on screen.
+4. Real Stripe: test keys first, then live keys. Prices in `BD_STRIPE_PRICES` and periods in `BD_STRIPE_PERIODS` (or the Readers Stripe settings form). Webhook URL points at your domain. The Readers > Configuration block shows the state; keys live in wp-config.php, the environment, or the masked settings form, never on screen in plain text.
 5. YouTube: create the OAuth client in Google Cloud, set `BD_YOUTUBE_CLIENT_ID` and `BD_YOUTUBE_CLIENT_SECRET`, then open the authorize URL on the Media > YouTube screen and approve.
 6. Cowboy: create the service user with the `cowboy` membership role, set `BD_COWBOY_TOKEN` for it, and the `/cowboy` status route answers `ready`.
 7. TLS and a server: the installer proves Docker. Production needs a reverse proxy with certificates and the external VPS.

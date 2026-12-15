@@ -15,7 +15,7 @@ We looked at the current options before writing code:
 | GDPR plugin (trewknowledge) | consent, cookie banner, erasure | useful reference for erasure flow; our eraser already sits on the WordPress privacy hooks and needs a verified request |
 | WordPress privacy tools (core) | export and erase hooks | we use these; they stay the only deletion entry point |
 
-Decision: keep one narrow module inside `blank-desk-readers`. It uses the WordPress privacy hooks, our paywall, our job queue and our audit. A real SMTP sender plugs in with the documented constants. A payment provider plugs in later through `bd_apply_entitlement()`.
+Decision: keep one narrow module inside `blank-desk-readers`. It uses the WordPress privacy hooks, our paywall, our job queue and our audit. A real SMTP sender plugs in with the documented constants. The Stripe test-mode adapter plugs in through `bd_apply_entitlement()`; a live provider uses the same seam.
 
 ## What the reader can do
 | Path | What happens |
@@ -33,7 +33,8 @@ All forms post to `admin-post.php` with a nonce. No theme edit is needed. MFA is
 ## Paid and not paid
 - Plan and status live in user meta: `bd_plan` (free, digital, premium, annual) and `bd_subscription_status` (none, active, expired).
 - Paid means status `active` and a paid plan. Rules: `Plans::isPaid`.
-- `bd_apply_entitlement()` is the only writer of plan and status. The Stripe test-mode adapter calls it after a verified webhook. A redirect from checkout never grants access.
+- `bd_apply_entitlement()` is the only writer of plan and status. The Stripe test-mode adapter calls it after a verified webhook, including renewals (`invoice.paid`) and full refunds (`charge.refunded`). A redirect from checkout never grants access.
+- Stripe checkout uses recurring subscription sessions. Plans are priced in `bd_stripe_prices` and their intervals in `bd_stripe_periods` (month or year); the Readers > Stripe settings screen edits mode, prices, periods, currency and write-only keys. Constants and environment variables win over the stored options. Keys are never shown again.
 - An administrator can grant, extend or revoke access from the Readers screen. The action needs `manage_options`, a nonce and a reason. It calls the same writer and writes one audit row. Manual grants store `bd_access_until`; the daily retention run moves an ended grant to `expired`.
 - A new reader starts unverified (`bd_email_verified=0`). Paid content stays on the teaser until the emailed token is used. Existing readers have no flag and stay verified.
 - Full text: paid and staff. Teaser: anonymous, free, expired. The same rule runs for HTML, excerpt, feed and REST.
@@ -57,16 +58,22 @@ All forms post to `admin-post.php` with a nonce. No theme edit is needed. MFA is
 | Account (name, email, hashed password) | `wp_users` | until the reader asks to delete |
 | Email verification flag (`bd_email_verified`) | user meta | account lifetime |
 | Email verification hash and expiry (`bd_email_verify_hash`, `bd_email_verify_expires`) | user meta | 24 hours, or deleted on success |
-| Manual access end and marker (`bd_access_until`, `bd_manual_access`) | user meta | until revoke, Stripe write or expiry |
+| Access end and manual marker (`bd_access_until`, `bd_manual_access`) | user meta | until revoke, Stripe subscription period end or expiry |
 | Plan, subscription status and provider customer id (`bd_plan`, `bd_subscription_status`, `bd_customer`), plus the last Stripe event (`bd_stripe_last_event`) | user meta, not a table | until deletion or replacement |
 | Preferences | cookie, user meta | cookie 1 year; meta until deletion |
 | Newsletter list and consent | `bd_newsletter`, `bd_consent` | pending removed after 7 days; confirmed until unsubscribe or deletion |
+| Reader votes (item id, value, timestamps) | `bd_votes` | until account erase, account delete or post delete |
 | Audit log (actor, target, action) | `bd_audit` | 180 days |
 | Job queue payloads | `bd_jobs` | finished jobs removed after 30 days |
 | Privacy request records, with purpose and token hash | option | 30 days after the request; token 1 hour |
 | Inactive free readers | `wp_users` | off by default; when set, email and name are anonymised, account kept |
 
 Policy lives in one option (`bd_retention`). The daily run comes from `bd_cron_run()` (real cron), at most once a day. Admin screen: Blank Desk, Retention, with "Run retention now". Every run writes one audit row.
+
+## Voting
+- Signed-in readers vote on published `bd_story` posts and standard `post` announcements. One row per reader and item. Readers can change or withdraw a vote. Guests can read totals but cannot vote.
+- `GET /blank-desk/v1/votes/{id}` returns totals and the caller's vote. `POST` needs a signed-in reader and the WordPress REST token. Counts load by that route, so cached pages hold no vote state. Responses send no-cache headers.
+- Voting uses only the existing login cookie and a local script. No new cookie and no third-party call. The `votes` feature flag is off by default. The Readers screen shows total votes and the top voted items. Export and erase include reader votes.
 
 ## Deletion and export
 - Export and erase are the WordPress privacy hooks. Email alone is never authorization: a one-time, one-hour token must be issued (`bd_privacy_request_issue`) and verified (`bd_privacy_request_verify`). The raw token is never stored.

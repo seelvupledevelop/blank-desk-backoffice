@@ -49,13 +49,10 @@ if (!function_exists('bd_rest_save_editions')) {
     /**
      * Write command for the edition registry.
      *
-     * Maps directly to bd_save_editions() so the command has the same rules,
+     * Body: { "editions": [ { "code", "segment", "labels", "languages" }, ... ] }.
+     * The list is passed straight to bd_save_editions(): an integer-keyed list
+     * already uses each row's "code", so the command keeps the same rules,
      * same audit row, and same capability check as the admin screen.
-     *
-     * Expected payload: { "editions": [ ... ] }.
-     * The same-day/idempotent replay path uses the same ability gate as the
-     * first call; denied maps to 403 because the admin screen denies unknown
-     * users there.
      */
     function bd_rest_save_editions(WP_REST_Request $r): array|WP_Error {
         $d = $r->get_json_params();
@@ -70,7 +67,14 @@ if (!function_exists('bd_rest_save_editions')) {
         if (!isset($d['editions']) || !is_array($d['editions'])) {
             return new WP_Error(
                 'bd_missing_editions',
-                'Payload must include "editions" as an array.',
+                'Payload must include "editions" as a list of edition objects.',
+                ['status' => 400]
+            );
+        }
+        if (!array_is_list($d['editions'])) {
+            return new WP_Error(
+                'bd_bad_editions',
+                'Payload "editions" must be a list of edition objects.',
                 ['status' => 400]
             );
         }
@@ -78,25 +82,33 @@ if (!function_exists('bd_rest_save_editions')) {
         $uid = bd_rest_actor();
         if (!is_int($uid) || $uid < 1) {
             return new WP_Error(
-                'bd_denied',
+                'bd_no_readable_user',
                 'No readable user for this command.',
                 ['status' => 403]
             );
         }
-
-        $out = bd_save_editions($d, $uid);
-        if (isset($out['error'])) {
+        if (!bd_can($uid, 'global', 'manage_any')) {
             return new WP_Error(
-                'bd_' . $out['error'],
-                $out['error'],
+                'bd_denied',
+                'Only a network administrator may change the edition registry.',
                 ['status' => 403]
             );
         }
 
+        $out = bd_save_editions($d['editions'], $uid);
+        if (isset($out['error'])) {
+            $error = (string) $out['error'];
+            return new WP_Error(
+                'bd_' . $error,
+                $error,
+                ['status' => $error === 'denied' ? 403 : 400]
+            );
+        }
+
         return [
-            'ok'        => true,
-            'editions'  => array_values($out['editions'] ?? []),
-            'saved'     => true,
+            'ok'      => true,
+            'editions' => array_values($out['editions'] ?? []),
+            'saved'   => true,
         ];
     }
 }

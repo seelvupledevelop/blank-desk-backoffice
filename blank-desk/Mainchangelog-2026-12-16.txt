@@ -1,0 +1,51 @@
+================================================================================
+2026-12-16 — Chat audit, README update and GitHub push (CHAT-CHECK-001)
+================================================================================
+WHY
+  * Operator asked to check all chats in concurrent-working, update or create the
+    main changelog, update the README, and update the GitHub repo.
+
+CHAT AUDIT (read: concurrent-working/registry.md, LOG.md, both changelogs)
+  * FU-001..FU-055: done, recorded in Mainchangelog-2026-12-14.txt.
+  * PERF-P1-FIX, PERF-FIX-01..06, PERF-FRONT-BUDGETS, PERF-QUEUE-FILTER,
+    PERF-SCALE-01/02: done, recorded in Mainchangelog-2026-12-14.txt.
+  * MCP-001, MCP-002, MCP-003: done, recorded in Mainchangelog-2026-12-15.txt.
+  * STRIPE-001: done, recorded in Mainchangelog-2026-12-15.txt (24 lines at end).
+  * MCP-004 (layout/front-page MCP tools): status claimed in registry, no done
+    line in LOG.md and no changelog entry. Layout tool code is present in
+    plugins/blank-desk-mcp/includes/tools.php. Left with its owner chat.
+  * Podcast player work (previous session) had a changelog entry in
+    Mainchangelog-2026-12-15.txt but no registry row and no LOG lines. Added
+    as PODCAST-001 with claimed/done lines.
+
+CHANGED
+  * Mainchangelog-2026-12-16.txt: this new file (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+  * concurrent-working/registry.md: rows PODCAST-001 (done) and CHAT-CHECK-001
+    (done) added.
+  * concurrent-working/LOG.md: append-only lines for PODCAST-001 and
+    CHAT-CHECK-001 (claimed, done, checked). No old line changed.
+  * README.md: rewritten for the current suite: 25 plugins, podcast player
+    section (shortcode, admin, feed, Spotify steps), current modules
+    (newsletter, MCP, billing, mail, cron), pure check count 77, where things
+    are, GitHub repo link, concurrent-working folder.
+  * blank-desk-backoffice/blank-desk/README.md: plugin list updated to 25,
+    podcast player and MCP sections added.
+  * blank-desk-backoffice/README.md: short note at top points to the current
+    suite readme. Legacy change-* text kept below.
+  * GitHub: committed the working tree of seelvupledevelop/blank-desk-backoffice
+    and pushed to origin main. Includes other chats' finished work (MCP-001..003,
+    STRIPE-001, votes, performance) and the in-progress MCP-004 files.
+
+TESTED
+  * No code changed in this pass. No test rerun.
+  * Secret scan on changed text files in the repo: no rk_test_, sk_live_,
+    sk_test_ or whsec_ values found.
+  * sha256sum -c passed earlier for blank-desk/dist and
+    Plugin/Wordpress-Plugins/dist after the media zip rebuild.
+  * Git push result checked against origin/main.
+
+NOT TESTED / OPEN
+  * MCP-004 left claimed; its owner chat must add the done line, changelog
+    entry and rebuilt zips.
+  * No production deploy. GitHub push done with operator approval in this chat.

@@ -1,0 +1,278 @@
+<?php
+/**
+ * Live checks for the Blank Desk MCP server.
+ * Run: wp eval-file wp-content/plugins/blank-desk-mcp/tests/live-mcp.php --allow-root
+ */
+global $wpdb;
+$GLOBALS['m_ok']=0; $GLOBALS['m_fail']=0;
+function mcheck(string $name,bool $cond,string $detail=''): void {
+    if($cond){ $GLOBALS['m_ok']++; echo "PASS $name\n"; }
+    else { $GLOBALS['m_fail']++; echo "FAIL $name $detail\n"; }
+}
+/** One JSON-RPC request over the real REST route. */
+function mcp_rpc(string $method,array $params=[],string $key='',bool $notify=false): array {
+    $body=['jsonrpc'=>'2.0','method'=>$method];
+    if(!$notify) $body['id']=1;
+    if($params!==[]) $body['params']=$params;
+    $r=new WP_REST_Request('POST','/blank-desk/v1/mcp');
+    $r->set_header('content-type','application/json');
+    if($key!=='') $r->set_header('authorization','Bearer '.$key);
+    $r->set_body((string)wp_json_encode($body));
+    $resp=rest_do_request($r);
+    return ['status'=>$resp->get_status(),'data'=>$resp->get_data()];
+}
+/** tools/call helper returning status, isError, structuredContent, error. */
+function mcp_tool(string $key,string $tool,array $args=[]): array {
+    $out=mcp_rpc('tools/call',['name'=>$tool,'arguments'=>$args],$key);
+    $d=$out['data']['result']??null;
+    return [
+        'status'=>$out['status'],
+        'isError'=>is_array($d)?(bool)($d['isError']??false):true,
+        'sc'=>is_array($d)&&is_array($d['structuredContent']??null)?$d['structuredContent']:[],
+        'text'=>is_array($d)?(string)($d['content'][0]['text']??''):'',
+        'raw'=>$out['data'],
+    ];
+}
+
+$stamp=(string)time();
+$admin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($admin);
+$createdKeys=[]; $createdStories=[]; $createdJobs=[];
+
+// 1. Storage
+$table=bd_mcp_keys_table();
+mcheck('table-exists',(string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))===$table);
+
+// 2. Key create: raw key is shown once and only a hash is stored
+$w=bd_mcp_key_create('mcp-test-write-'.$stamp,$admin,'write',120);
+mcheck('key-create',is_array($w)&&str_starts_with((string)($w['key']??''),'bdmcp_')&&strlen((string)$w['key'])>40,wp_json_encode($w));
+$writeKey=(string)($w['key']??''); $createdKeys[]=(int)($w['id']??0);
+$row=bd_mcp_key_get((int)($w['id']??0));
+mcheck('key-hashed-at-rest',is_array($row)&&($row['key_hash']??'')===hash('sha256',$writeKey)&&!str_contains((string)json_encode($row),$writeKey));
+mcheck('key-not-in-options',!str_contains((string)json_encode($wpdb->get_results("SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE 'bd_mcp%'",ARRAY_A)),$writeKey));
+
+// 3. Status route
+$sq=rest_do_request(new WP_REST_Request('GET','/blank-desk/v1/mcp'));
+$sd=$sq->get_data();
+mcheck('status-route', $sq->get_status()===200 && ($sd['name']??'')==='blank-desk-mcp' && ($sd['tools']??0)>=20 && ($sd['status']??'')==='ready', wp_json_encode($sd));
+
+// 4. Missing key is refused with 401 and a JSON-RPC error
+$out=mcp_rpc('tools/list',[],'');
+mcheck('no-key-401', $out['status']===401 && (int)($out['data']['error']['code']??0)===-32001, wp_json_encode($out));
+$out=mcp_rpc('tools/list',[],'bdmcp_not-a-real-key');
+mcheck('bad-key-401', $out['status']===401, (string)$out['status']);
+
+// 5. initialize and notification
+$out=mcp_rpc('initialize',['protocolVersion'=>'2025-06-18','capabilities'=>[],'clientInfo'=>['name'=>'test','version'=>'1']],$writeKey);
+mcheck('initialize', $out['status']===200 && ($out['data']['result']['protocolVersion']??'')==='2025-06-18' && ($out['data']['result']['serverInfo']['name']??'')==='blank-desk-mcp', wp_json_encode($out));
+mcheck('initialize-capabilities', isset($out['data']['result']['capabilities']['tools']), wp_json_encode($out['data']['result']['capabilities']??[]));
+$out=mcp_rpc('notifications/initialized',[],$writeKey,true);
+mcheck('initialized-notification-202', $out['status']===202, (string)$out['status']);
+$out=mcp_rpc('ping',[],$writeKey);
+mcheck('ping', $out['status']===200 && array_key_exists('result',$out['data']??[]), wp_json_encode($out));
+
+// 6. tools/list
+$out=mcp_rpc('tools/list',[],$writeKey);
+$tools=array_column((array)($out['data']['result']['tools']??[]),null,'name');
+$need=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page','search-stories','create-draft','propose-revision','bulk-publish','get-editions'];
+$missing=array_values(array_diff($need,array_keys($tools)));
+mcheck('tools-list-complete', $out['status']===200 && $missing===[] && count($tools)>=27, 'missing='.implode(',',$missing).' count='.count($tools));
+$schemaOk=true; foreach($tools as $t){ if(($t['inputSchema']['type']??'')!=='object'||!isset($t['inputSchema']['properties'])) $schemaOk=false; }
+mcheck('tools-schema-object', $schemaOk);
+
+// 7. Unknown method and unknown tool
+$out=mcp_rpc('nope/method',[],$writeKey);
+mcheck('unknown-method-32601', (int)($out['data']['error']['code']??0)===-32601, wp_json_encode($out));
+$out=mcp_rpc('tools/call',['name'=>'no-such-tool','arguments'=>[]],$writeKey);
+mcheck('unknown-tool-32602', (int)($out['data']['error']['code']??0)===-32602, wp_json_encode($out));
+
+// 8. Read tools through the endpoint
+$out=mcp_tool($writeKey,'site-status');
+mcheck('call-site-status', $out['status']===200 && !$out['isError'] && ($out['sc']['name']??'')==='blank-desk-mcp' && !empty($out['sc']['wordpress']), wp_json_encode($out));
+$out=mcp_tool($writeKey,'desk-directory');
+$dirOk=$out['status']===200 && !$out['isError'] && (($out['sc']['desk_count']??0)>=1) && !empty($out['sc']['global']['code']??'');
+if(!$dirOk && !empty($out['sc']['desks'])) $dirOk=(count($out['sc']['desks'])>=1);
+mcheck('call-desk-directory', $dirOk, wp_json_encode($out['sc']??$out));
+
+// 9. Scope: read key cannot call a write tool, and cannot list plugins
+$rd=bd_mcp_key_create('mcp-test-read-'.$stamp,$admin,'read',120);
+$readKey=(string)($rd['key']??''); $createdKeys[]=(int)($rd['id']??0);
+$out=mcp_tool($readKey,'create-draft',['edition'=>'global','language'=>'en','primary_section'=>'economy','title'=>'nope']);
+mcheck('read-key-write-denied', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_denied', wp_json_encode($out['sc']));
+$out=mcp_tool($readKey,'list-plugins');
+mcheck('read-key-admin-tool-denied', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_denied', wp_json_encode($out['sc']));
+$out=mcp_tool($readKey,'search-stories',['edition'=>'global','limit'=>1]);
+mcheck('read-key-read-allowed', !$out['isError'] && is_array($out['sc']), wp_json_encode($out['sc']));
+
+// 10. Admin tools
+$ad=bd_mcp_key_create('mcp-test-admin-'.$stamp,$admin,'admin',120);
+$adminKey=(string)($ad['key']??''); $createdKeys[]=(int)($ad['id']??0);
+$out=mcp_tool($adminKey,'list-plugins');
+$slugs=array_column((array)($out['sc']['plugins']??[]),'slug');
+mcheck('list-plugins', !$out['isError'] && in_array('blank-desk-mcp',$slugs,true) && !in_array('akismet',$slugs,true), 'count='.count($slugs));
+$out=mcp_tool($adminKey,'list-plugins',['all'=>true]);
+mcheck('list-plugins-all', !$out['isError'] && count((array)($out['sc']['plugins']??[]))>count($slugs), 'count='.count((array)($out['sc']['plugins']??[])));
+
+// 11. Safe mode and dry run on set-plugin-state
+$out=mcp_tool($adminKey,'set-plugin-state',['plugin'=>'blank-desk-compat','active'=>true]);
+mcheck('safe-mode-confirm-required', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_confirm_required', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'set-plugin-state',['plugin'=>'blank-desk-compat','active'=>true,'confirm'=>true,'dry_run'=>true]);
+mcheck('safe-mode-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'set-plugin-state',['plugin'=>'akismet','active'=>false,'confirm'=>true]);
+mcheck('plugin-toggle-blank-desk-only', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_bad_request', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'set-plugin-state',['plugin'=>'blank-desk-compat','active'=>false,'confirm'=>true]);
+mcheck('plugin-deactivate', !$out['isError'] && ($out['sc']['changed']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'set-plugin-state',['plugin'=>'blank-desk-compat','active'=>true,'confirm'=>true]);
+mcheck('plugin-activate', !$out['isError'] && ($out['sc']['changed']??false)===true, wp_json_encode($out['sc']));
+
+// 12. Story chain: create-draft -> propose-revision -> approve -> publish
+$editions=get_option('bd_editions',[]); $first=is_array($editions)?(array_values($editions)[0]??[]):[];
+$ed=(string)($first['code']??'global'); $langs=array_keys((array)($first['languages']??[])); $lang=(string)($langs[0]??'en');
+$sections=get_option('bd_sections',[]); $sCodes=is_array($sections)?array_keys($sections):[]; $section=(string)($sCodes[0]??'economy');
+$out=mcp_tool($writeKey,'create-draft',['edition'=>$ed,'language'=>$lang,'primary_section'=>$section,'title'=>'MCP draft '.$stamp,'lead'=>'Made through the MCP endpoint.']);
+$storyId=(int)($out['sc']['id']??0);
+if($storyId>0) $createdStories[]=$storyId;
+mcheck('create-draft', !$out['isError'] && $storyId>0 && get_post_status($storyId)==='draft', wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'propose-revision',['id'=>$storyId,'title'=>'MCP draft '.$stamp.' v2']);
+mcheck('propose-revision', !$out['isError'] && (int)get_post_meta($storyId,'bd_revision',true)>=1 && get_the_title($storyId)==='MCP draft '.$stamp.' v2', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'approve-story',['id'=>$storyId]);
+mcheck('approve-story', !$out['isError'] && ($out['sc']['approved']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'publish-story',['id'=>$storyId]);
+mcheck('publish-story', !$out['isError'] && ($out['sc']['published']??false)===true && get_post_status($storyId)==='publish', wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'publish-story',['id'=>99999999]);
+mcheck('publish-missing-story', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_not_found', wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'publish-story',['id'=>$storyId,'dry_run'=>true]);
+mcheck('publish-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true, wp_json_encode($out['sc']));
+
+// 12b. Execute a saved bulk approve and publish plan with one call (safe mode)
+$out=mcp_tool($writeKey,'create-draft',['edition'=>$ed,'language'=>$lang,'primary_section'=>$section,'title'=>'MCP bulk '.$stamp,'lead'=>'Bulk through the MCP endpoint.']);
+$bulkId=(int)($out['sc']['id']??0);
+if($bulkId>0) $createdStories[]=$bulkId;
+mcheck('bulk-draft-created', !$out['isError'] && $bulkId>0 && get_post_status($bulkId)==='draft', wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'bulk-approve',['ids'=>[$bulkId]]);
+$approveJob=(int)($out['sc']['job_id']??0); $approveDigest=(string)($out['sc']['digest']??'');
+if($approveJob>0) $createdJobs[]=$approveJob;
+mcheck('bulk-approve-plan', !$out['isError'] && $approveJob>0 && $approveDigest!=='' && ($out['sc']['action']??'')==='approve' && get_post_status($bulkId)==='draft', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'execute-plan',['job_id'=>$approveJob,'digest'=>$approveDigest]);
+mcheck('execute-plan-confirm-required', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_confirm_required', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'execute-plan',['job_id'=>$approveJob,'digest'=>$approveDigest,'confirm'=>true,'dry_run'=>true]);
+mcheck('execute-plan-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true && !is_array(get_post_meta($bulkId,'bd_approval',true)), wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'execute-plan',['job_id'=>$approveJob,'digest'=>$approveDigest,'confirm'=>true]);
+mcheck('execute-plan-admin-scope-needed', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_denied', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'execute-plan',['job_id'=>$approveJob,'digest'=>$approveDigest,'confirm'=>true]);
+mcheck('execute-plan-approves', !$out['isError'] && (($out['sc']['results'][0]['status']??'')==='ok') && is_array(get_post_meta($bulkId,'bd_approval',true)), wp_json_encode($out['sc']));
+$out=mcp_tool($writeKey,'bulk-publish',['ids'=>[$bulkId]]);
+$publishJob=(int)($out['sc']['job_id']??0); $publishDigest=(string)($out['sc']['digest']??'');
+if($publishJob>0) $createdJobs[]=$publishJob;
+mcheck('bulk-publish-plan', !$out['isError'] && $publishJob>0 && $publishDigest!=='' && ($out['sc']['action']??'')==='publish' && get_post_status($bulkId)==='draft', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'execute-plan',['job_id'=>$publishJob,'digest'=>'bad-digest','confirm'=>true]);
+mcheck('execute-plan-bad-digest', $out['isError'] && ($out['sc']['error']??'')==='bd_digest_mismatch' && get_post_status($bulkId)==='draft', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'execute-plan',['job_id'=>$publishJob,'digest'=>$publishDigest,'confirm'=>true]);
+mcheck('execute-plan-publishes', !$out['isError'] && (($out['sc']['results'][0]['status']??'')==='ok') && get_post_status($bulkId)==='publish', wp_json_encode($out['sc']));
+
+// 13. Rate limit: a key with limit 2 refuses the third call in one minute
+$rl=bd_mcp_key_create('mcp-test-rate-'.$stamp,$admin,'read',2);
+$rlKey=(string)($rl['key']??''); $createdKeys[]=(int)($rl['id']??0);
+$r1=mcp_rpc('ping',[],$rlKey); $r2=mcp_rpc('ping',[],$rlKey); $r3=mcp_rpc('ping',[],$rlKey);
+mcheck('rate-limit', $r1['status']===200 && $r2['status']===200 && $r3['status']===429, $r1['status'].'/'.$r2['status'].'/'.$r3['status']);
+delete_transient('bd_mcp_rl_'.(int)$rl['id'].'_'.(int)floor(time()/60));
+
+// 14. Revoke stops a key at once
+bd_mcp_key_revoke((int)$w['id']);
+$out=mcp_rpc('tools/list',[],$writeKey);
+mcheck('revoked-key-401', $out['status']===401, (string)$out['status']);
+
+// 15. Audit row for a tool call
+$rows=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND action=%s AND outcome='ok'",'mcp:site-status','call'));
+mcheck('audit-row', $rows>0, 'rows='.$rows);
+
+// 16. One collection for Hermes AI: commands, MCP how-to and webhooks in /ai/catalog
+$cr=rest_do_request(new WP_REST_Request('GET','/blank-desk/v1/ai/catalog'));
+$cat=is_array($cr->get_data())?$cr->get_data():[];
+$cmdRows=[]; foreach((array)($cat['commands']??[]) as $row) $cmdRows[(string)($row['name']??'')]=$row;
+$needCmd=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page'];
+$missCmd=array_values(array_diff($needCmd,array_keys($cmdRows)));
+mcheck('catalog-has-mcp-tools', $cr->get_status()===200 && $missCmd===[] && ($cat['version']??0)===2, 'missing='.implode(',',$missCmd).' version='.($cat['version']??''));
+mcheck('catalog-tool-abilities', ($cmdRows['publish-story']['ability']??'')==='stories:publish' && ($cmdRows['execute-plan']['ability']??'')==='stories:execute' && ($cmdRows['execute-plan']['kind']??'')==='destructive' && ($cmdRows['set-plugin-state']['ability']??'')==='plugins:manage' && ($cmdRows['execute-plan']['allowed']??null)===true, wp_json_encode(['e'=>$cmdRows['execute-plan']['ability']??null]));
+mcheck('catalog-mcp-section', is_array($cat['mcp']??null) && ($cat['mcp']['tools_count']??0)>=27 && ($cat['mcp']['endpoint']??'')!=='' && !empty($cat['mcp']['how']) && count((array)($cat['mcp']['tools']??[]))>=27, wp_json_encode(array_keys((array)($cat['mcp']??[]))));
+$catJson=(string)wp_json_encode($cat);
+mcheck('catalog-mcp-no-secret', !str_contains($catJson,$writeKey) && !str_contains($catJson,$adminKey));
+mcheck('catalog-webhooks-section', isset($cat['webhooks']['outbound']['events']['story.published'],$cat['webhooks']['inbound']['route']) && ($cat['webhooks']['outbound']['delivery']['headers']['X-BD-Signature']??'')!=='' && count((array)($cat['webhooks']['outbound']['events']??[]))>=11, wp_json_encode(array_keys((array)($cat['webhooks']??[]))));
+
+// 17. Hermes runs the built-in tools natively through /ai/{command}
+function mcp_ai(string $cmd,array $args=[]): array {
+    $r=new WP_REST_Request('POST','/blank-desk/v1/ai/'.$cmd);
+    $r->set_param('command',$cmd);
+    $r->set_header('content-type','application/json');
+    $r->set_body((string)wp_json_encode($args));
+    $resp=rest_do_request($r);
+    return ['status'=>$resp->get_status(),'data'=>$resp->get_data()];
+}
+wp_set_current_user($admin);
+$out=mcp_ai('desk-directory');
+mcheck('hermes-desk-directory', $out['status']===200 && ($out['data']['executed']??false)===true && ($out['data']['result']['global']['code']??'')==='global', wp_json_encode($out['data']['maps_to']??null));
+$out=mcp_ai('site-status');
+mcheck('hermes-site-status', $out['status']===200 && ($out['data']['executed']??false)===true && ($out['data']['result']['name']??'')==='blank-desk-mcp', wp_json_encode($out['data']['result']['version']??null));
+$out=mcp_ai('execute-plan',['job_id'=>1,'digest'=>'x']);
+mcheck('hermes-execute-plan-safe-mode', $out['status']===412 && ($out['data']['code']??'')==='bd_mcp_confirm_required', $out['status'].' '.($out['data']['code']??''));
+$out=mcp_ai('publish-story',['id'=>99999999]);
+mcheck('hermes-publish-story-handler', $out['status']===404 && ($out['data']['code']??'')==='bd_mcp_not_found', $out['status'].' '.($out['data']['code']??''));
+
+// 18. Hermes service identity: fail closed by default, new scopes grantable by the operator
+$svc=(int)wp_insert_user(['user_login'=>'mcp.hermes.'.$stamp,'user_email'=>'mcp.hermes.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+$wpdb->replace($wpdb->prefix.'bd_memberships',['user_id'=>$svc,'edition'=>'global','role'=>'hermes','languages'=>'[]','sections'=>'[]']);
+mcheck('guard-mcp-scopes-listed', defined('BD_GUARD_SCOPES') && in_array('plugins:read',BD_GUARD_SCOPES,true) && in_array('plugins:manage',BD_GUARD_SCOPES,true) && in_array('stories:publish',BD_GUARD_SCOPES,true) && in_array('stories:execute',BD_GUARD_SCOPES,true) && in_array('stories:approve',BD_GUARD_SCOPES,true) && in_array('editions:save',BD_GUARD_SCOPES,true) && in_array('newspaper:write',BD_GUARD_SCOPES,true) && in_array('front:write',BD_GUARD_SCOPES,true));
+mcheck('hermes-mcp-fails-closed', bd_automation_authorize($svc,'plugins:read')===false && bd_automation_authorize($svc,'stories:execute')===false && bd_automation_authorize($svc,'stories:publish')===false);
+$grant=bd_guard_set_service_scopes($svc,['stories:publish','plugins:read'],$admin);
+mcheck('hermes-mcp-scopes-grantable', ($grant['ok']??false)===true && bd_automation_authorize($svc,'stories:publish')===true && bd_automation_authorize($svc,'plugins:read')===true && bd_automation_authorize($svc,'plugins:manage')===false, wp_json_encode($grant));
+$wpdb->delete($wpdb->prefix.'bd_memberships',['user_id'=>$svc]);
+wp_delete_user($svc);
+wp_set_current_user($admin);
+
+// 19. Newspaper layout tools and Global desk front-page tools
+$npEdition='2030-01-02';
+$layout=['pages'=>[['name'=>'main','articles'=>[['story_id'=>$bulkId,'position'=>'lead','size'=>'large','effect'=>'hero']]]],'ads'=>[]];
+$out=mcp_tool($readKey,'get-newspaper-layout',['edition'=>$npEdition]);
+mcheck('newspaper-get-read-key-denied', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_denied', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'save-newspaper-layout',['edition'=>'bad-date','layout'=>$layout]);
+mcheck('newspaper-save-bad-date', $out['isError'] && ($out['sc']['error']??'')==='bd_newspaper_date', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'save-newspaper-layout',['edition'=>$npEdition,'layout'=>$layout,'dry_run'=>true]);
+mcheck('newspaper-save-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'save-newspaper-layout',['edition'=>$npEdition,'layout'=>$layout]);
+mcheck('newspaper-save', !$out['isError'] && ($out['sc']['updated']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'get-newspaper-layout',['edition'=>$npEdition]);
+mcheck('newspaper-get', !$out['isError'] && ($out['sc']['edition']??'')===$npEdition && ($out['sc']['layout']['pages'][0]['articles'][0]['effect']??'')==='hero', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'get-newspaper-layout',[]);
+mcheck('newspaper-get-latest', !$out['isError'] && ($out['sc']['edition']??'')!=='' && isset($out['sc']['layout']), wp_json_encode($out['sc']['edition']??null));
+
+$origFpRaw=get_option('bd_front_page',null);
+$fp=bd_mcp_key_create('mcp-test-frontpage-'.$stamp,$admin,'write',120);
+$fpWriteKey=(string)($fp['key']??''); $createdKeys[]=(int)($fp['id']??0);
+$out=mcp_tool($readKey,'get-global-front-page');
+mcheck('frontpage-get', !$out['isError'] && is_array($out['sc']['ids']??null) && (int)($out['sc']['count']??-1)===count((array)($out['sc']['ids']??[])), wp_json_encode(array_keys((array)($out['sc']??[]))));
+$out=mcp_tool($readKey,'save-global-front-page',['ids'=>[$bulkId]]);
+mcheck('frontpage-save-write-scope-needed', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_denied', wp_json_encode($out['sc']));
+$out=mcp_tool($fpWriteKey,'save-global-front-page',['ids'=>[$bulkId],'dry_run'=>true]);
+mcheck('frontpage-save-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true && !in_array($bulkId,bd_front_page_ids(),true), wp_json_encode($out['sc']));
+$out=mcp_tool($fpWriteKey,'save-global-front-page',['ids'=>[$bulkId]]);
+mcheck('frontpage-save', !$out['isError'] && ($out['sc']['ids']??[])===[$bulkId] && in_array($bulkId,bd_front_page_ids(),true), wp_json_encode($out['sc']));
+$out=mcp_tool($fpWriteKey,'save-global-front-page',['ids'=>[99999999]]);
+mcheck('frontpage-save-unpublished-rejected', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_bad_request' && in_array($bulkId,bd_front_page_ids(),true), wp_json_encode($out['sc']));
+$out=mcp_tool($fpWriteKey,'save-global-front-page',['ids'=>['abc']]);
+mcheck('frontpage-save-bad-id-type', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_bad_request', wp_json_encode($out['sc']));
+
+$out=mcp_ai('get-newspaper-layout',['edition'=>$npEdition]);
+mcheck('hermes-newspaper-get', $out['status']===200 && ($out['data']['executed']??false)===true && ($out['data']['result']['edition']??'')===$npEdition, wp_json_encode($out['data']['maps_to']??null));
+$out=mcp_ai('get-global-front-page');
+mcheck('hermes-frontpage-get', $out['status']===200 && ($out['data']['executed']??false)===true && is_array($out['data']['result']['ids']??null), wp_json_encode(array_keys((array)($out['data']['result']??[]))));
+
+// Restore the Global front-page option and remove the test layout row.
+if($origFpRaw===null) delete_option('bd_front_page'); else update_option('bd_front_page',$origFpRaw,false);
+$wpdb->delete($wpdb->prefix.'bd_newspaper_layout',['edition'=>$npEdition]);
+
+// Cleanup: test keys and test story. Audit rows stay.
+foreach($createdKeys as $id){ if($id>0) $wpdb->delete($table,['id'=>$id]); }
+foreach($createdStories as $id){ if($id>0) wp_delete_post($id,true); }
+foreach($createdJobs as $id){ if($id>0) $wpdb->delete($wpdb->prefix.'bd_jobs',['id'=>$id]); }
+
+echo "\n".$GLOBALS['m_ok']." passed, ".$GLOBALS['m_fail']." failed\n";

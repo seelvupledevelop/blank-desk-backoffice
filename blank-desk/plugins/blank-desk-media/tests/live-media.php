@@ -47,6 +47,25 @@ mcheck('podcast-show-feed-item', str_contains($showFeed,'Episode One') && str_co
 mcheck('podcast-transcript-feed', str_contains($showFeed,'podcast:transcript') && str_contains($showFeed,(string)$ep['transcript_url']));
 mcheck('podcast-root-feed', str_contains(bd_podcast_rss(),'Episode One'));
 mcheck('podcast-bad-audio', (bd_podcast_upload($adminId,['show'=>'media-test-show','title'=>'Bad','file'=>['name'=>'x.txt','tmp_name'=>$tmp,'error'=>0]])['error']??'')==='bad_audio');
+
+// --- Front-end player shortcode and Spotify feed tags ---
+update_option('bd_podcast_shows',['media-test-show'=>['name'=>'Media Test Show','description'=>'A test show.','cover'=>'https://example.org/cover.jpg','spotify_url'=>'https://open.spotify.com/show/abc','author'=>'Test Author','category'=>'News','language'=>'en','explicit'=>false]],false);
+$ph=bd_podcast_player_html(['show'=>'media-test-show']);
+mcheck('player-markup', str_contains($ph,'class="bd-podcast"') && str_contains($ph,'<audio') && str_contains($ph,'Episode One') && str_contains($ph,'Media Test Show'), $ph);
+mcheck('player-audio-mp3', str_contains($ph,'class="bd-podcast-audio"') && str_contains((string)($ep['audio_url']??''),'.mp3'));
+mcheck('player-actions', str_contains($ph,'open.spotify.com/show/abc') && str_contains($ph,'Save to Spotify') && str_contains($ph,'bd-podcast-share') && str_contains($ph,'bd-podcast-subscribe') && str_contains($ph,'bd-podcast-desc-toggle'));
+mcheck('player-cover-time-wave', str_contains($ph,'https://example.org/cover.jpg') && str_contains($ph,'00:01:35') && str_contains($ph,'bd-podcast-wave'));
+mcheck('player-missing-episode-empty', bd_podcast_player_html(['show'=>'media-test-show','episode'=>'nope'])==='');
+mcheck('player-unknown-show-empty', bd_podcast_player_html(['show'=>'no-such-show'])==='');
+$sf=bd_podcast_rss('media-test-show');
+mcheck('spotify-feed-tags', str_contains($sf,'<itunes:image href="https://example.org/cover.jpg"/>') && str_contains($sf,'<itunes:author>Test Author</itunes:author>') && str_contains($sf,'<itunes:category text="News"/>') && str_contains($sf,'<language>en</language>') && str_contains($sf,'<itunes:explicit>false</itunes:explicit>') && str_contains($sf,'<itunes:summary>'));
+$bad1=bd_podcast_save_show($adminId,['show'=>'media-safe-show','name'=>'Safe Show','cover'=>'javascript:alert(1)']);
+mcheck('show-bad-cover-refused', ($bad1['error']??'')==='bad_cover');
+$bad2=bd_podcast_save_show($adminId,['show'=>'media-safe-show','name'=>'Safe Show','spotify_url'=>'https://evil.example/show']);
+mcheck('show-bad-spotify-refused', ($bad2['error']??'')==='bad_spotify');
+$saved=bd_podcast_save_show($adminId,['show'=>'media-safe-show','name'=>'Safe Show','cover'=>'https://example.org/c.jpg','spotify_url'=>'https://open.spotify.com/show/xyz','language'=>'hu']);
+mcheck('show-save-ok', ($saved['ok']??false)===true && (bd_podcast_show_settings('media-safe-show')['spotify_url']??'')==='https://open.spotify.com/show/xyz');
+mcheck('player-assets-present', is_file(dirname(__DIR__).'/assets/podcast-player.css') && is_file(dirname(__DIR__).'/assets/podcast-player.js'));
 remove_filter('upload_dir',$uploadFilter); foreach((array)glob($tmpUpload.'/*') as $tf) @unlink($tf); @rmdir($tmpUpload);
 if($oldEps===null) delete_option('bd_podcast_episodes'); else update_option('bd_podcast_episodes',$oldEps,false);
 if($oldShows===null) delete_option('bd_podcast_shows'); else update_option('bd_podcast_shows',$oldShows,false);

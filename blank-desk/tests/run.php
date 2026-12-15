@@ -86,6 +86,12 @@ check('stripe-normalize-checkout', ($n['kind']??'')==='checkout.completed' && ($
 $dn=StripeEvent::normalize(stripe_fixture('subscription.deleted'));
 check('stripe-normalize-deleted-expires', ($dn['status']??'')==='expired');
 check('stripe-normalize-unknown-null', StripeEvent::normalize(stripe_fixture('customer.created.unknown'))===null);
+$paid=StripeEvent::normalize(stripe_fixture('invoice.paid'));
+check('stripe-normalize-invoice-paid', ($paid['kind']??'')==='renewal' && ($paid['status']??'')==='active' && ($paid['plan']??'')==='annual' && ($paid['user_id']??0)===42 && ($paid['until']??0)===1763071200);
+$ref=StripeEvent::normalize(stripe_fixture('charge.refunded'));
+check('stripe-normalize-full-refund-expires', ($ref['kind']??'')==='refunded' && ($ref['status']??'')==='expired');
+$partial=stripe_fixture('charge.refunded'); $partial['data']['object']['amount_refunded']=100;
+check('stripe-normalize-partial-refund-ignored', StripeEvent::normalize($partial)===null);
 $older=StripeEvent::normalize(stripe_fixture('subscription.updated.older'));
 $newer=StripeEvent::normalize(stripe_fixture('subscription.updated.newer'));
 $dup=new StripeBilling(); $dup->apply($newer); $again=$dup->apply($newer);
@@ -102,12 +108,17 @@ $fakeS=new BillingFake();
 $fc=$fakeS->checkout('cus_x','digital'); $fp=$fakeS->portal('cus_x');
 check('fake-checkout-url', str_starts_with($fc['url']??'','https://checkout.fake.test/') && ($fc['plan']??'')==='digital');
 check('fake-portal-url', str_starts_with($fp['url']??'','https://portal.fake.test/'));
-$cp=StripeBilling::checkoutParams('cus_x','annual',15000,'USD',['success'=>'https://site/account/','cancel'=>'https://site/account/'],['bd_user_id'=>42]);
-check('stripe-checkout-params', ($cp['mode']??'')==='payment' && ($cp['customer']??'')==='cus_x'
+$cp=StripeBilling::checkoutParams('cus_x','annual',15000,'USD',['success'=>'https://site/account/','cancel'=>'https://site/account/'],['bd_user_id'=>42],'year');
+check('stripe-checkout-params', ($cp['mode']??'')==='subscription' && ($cp['customer']??'')==='cus_x'
+    && !isset($cp['payment_method_types'])
     && ($cp['line_items'][0]['price_data']['unit_amount']??0)===15000
     && ($cp['line_items'][0]['price_data']['currency']??'')==='usd'
+    && ($cp['line_items'][0]['price_data']['recurring']['interval']??'')==='year'
     && ($cp['metadata']['bd_plan']??'')==='annual' && ($cp['metadata']['bd_user_id']??0)===42
+    && ($cp['subscription_data']['metadata']['bd_plan']??'')==='annual'
     && ($cp['success_url']??'')==='https://site/account/');
+$cpMonth=StripeBilling::checkoutParams('cus_x','digital',600,'EUR',['success'=>'https://site/account/']);
+check('stripe-checkout-params-monthly', ($cpMonth['line_items'][0]['price_data']['recurring']['interval']??'')==='month' && ($cpMonth['line_items'][0]['price_data']['currency']??'')==='eur');
 check('stripe-portal-params', StripeBilling::portalParams('cus_x')===['customer'=>'cus_x']);
 $live=new StripeBilling('sk_test_x',function($m,$path,$params){
     return ['id'=>'cs_123','url'=>'https://checkout.stripe.com/pay/cs_123'];

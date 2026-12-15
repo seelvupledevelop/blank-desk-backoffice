@@ -8,6 +8,8 @@ License: GPL-2.0-or-later
 
 Podcast uploads, show and episode feeds, audio metadata, transcripts, video embeds and YouTube upload jobs separated from permission to publish publicly.
 
+Front-end player shortcode: [bd_podcast_player show="main" episode=""]. It plays the episode MP3 in the browser with a cover, a play button, a seekable waveform and Save to Spotify, Share, Subscribe and Description actions. Show settings add the cover, Spotify show URL and the iTunes tags Spotify reads from the feed.
+
 == Standalone use ==
 The plugin folder is self-contained. It carries a bundled copy of the shared Blank Desk classes and loads them only when Blank Desk Core is not active. When Core is active, the shared classes and functions are reused, never duplicated at runtime.
 

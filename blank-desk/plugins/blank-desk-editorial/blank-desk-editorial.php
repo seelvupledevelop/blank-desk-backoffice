@@ -128,6 +128,10 @@ add_action('promoted_user',function(){ bd_desk_seed_admin_memberships(); });
 /** Editions registry. Validates, then saves. Only a network admin may change it. */
 function bd_save_editions(array $input,int $uid): array {
     if(!bd_can($uid,'global','manage_any')) return ['error'=>'denied'];
+    $existing=[];
+    foreach((array)get_option('bd_editions',[]) as $old){
+        if(is_array($old)&&isset($old['code'])) $existing[(string)$old['code']]=$old;
+    }
     $clean=[]; $segments=[];
     foreach($input as $key=>$e){
         if(!is_array($e)) return ['error'=>'bad_edition'];
@@ -150,7 +154,11 @@ function bd_save_editions(array $input,int $uid): array {
             $labels[$lc]=$label!==''?$label:$ls;
         }
         if(!$langs) return ['error'=>'no_languages.'.$code];
-        $clean[$code]=['code'=>$code,'segment'=>$segment,'labels'=>$labels,'languages'=>$langs];
+        $prev=$existing[$code]??[];
+        $country=array_key_exists('country',$e)?trim((string)$e['country']):(string)($prev['country']??'');
+        $city=array_key_exists('city',$e)?trim((string)$e['city']):(string)($prev['city']??'');
+        $roster=array_key_exists('roster',$e)?trim((string)$e['roster']):(string)($prev['roster']??'');
+        $clean[$code]=['code'=>$code,'segment'=>$segment,'labels'=>$labels,'languages'=>$langs,'country'=>$country,'city'=>$city,'roster'=>$roster];
     }
     if(!$clean) return ['error'=>'no_editions'];
     update_option('bd_editions',array_values($clean));

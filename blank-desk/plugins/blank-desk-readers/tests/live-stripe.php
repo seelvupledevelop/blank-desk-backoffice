@@ -26,6 +26,7 @@ function srequest(array $event,string $secret,int $ts=0): WP_REST_Request {
 }
 function scode(array|WP_Error $out): int { return $out instanceof WP_Error?(int)($out->get_error_data()['status']??0):0; }
 
+$savedStripe=[]; foreach(['bd_stripe_mode','bd_stripe_secret_key','bd_stripe_webhook_secret','bd_stripe_prices','bd_stripe_periods','bd_stripe_currency','bd_stripe_event_ids','bd_stripe_outcomes'] as $k) $savedStripe[$k]=get_option($k,null);
 $secret='whsec_live_test_secret';
 update_option('bd_stripe_webhook_secret',$secret,false);
 update_option('bd_stripe_secret_key','sk_test_fixture',false);
@@ -93,6 +94,15 @@ $failEv=sfixture('invoice.payment_failed'); $failEv['id']='evt_live_failed_'.$st
 $out=bd_rest_webhook(srequest($failEv,$secret));
 scheck('stripe-payment-failed-expires', get_user_meta($uid,'bd_subscription_status',true)==='expired' && !bd_is_paid($uid));
 
+// --- renewal and full refund ---
+$paidEv=sfixture('invoice.paid'); $paidEv['id']='evt_live_paid_'.$stamp; $paidEv['data']['object']['customer']=$customer;
+$paidEv['data']['object']['parent']['subscription_details']['metadata']['bd_user_id']=(string)$uid;
+$out=bd_rest_webhook(srequest($paidEv,$secret));
+scheck('stripe-renewal-reactivates', is_array($out) && ($out['applied']??false)===true && get_user_meta($uid,'bd_plan',true)==='annual' && get_user_meta($uid,'bd_subscription_status',true)==='active' && bd_is_paid($uid) && (string)get_user_meta($uid,'bd_access_until',true)===gmdate('Y-m-d H:i:s',1763071200), json_encode($out));
+$refEv=sfixture('charge.refunded'); $refEv['id']='evt_live_refund_'.$stamp; $refEv['data']['object']['customer']=$customer;
+$out=bd_rest_webhook(srequest($refEv,$secret));
+scheck('stripe-full-refund-expires', is_array($out) && ($out['applied']??false)===true && get_user_meta($uid,'bd_subscription_status',true)==='expired' && !bd_is_paid($uid), json_encode($out));
+
 // --- unknown and unlinked ---
 $unk=sfixture('customer.created.unknown'); $unk['id']='evt_live_unknown_'.$stamp;
 $out=bd_rest_webhook(srequest($unk,$secret));
@@ -117,8 +127,8 @@ scheck('stripe-constant-invalidates-old-secret', $out instanceof WP_Error && sco
 $out=bd_rest_webhook(srequest($unk2,'whsec_const_secret'));
 scheck('stripe-constant-secret-accepted', is_array($out) && ($out['ignored']??false)===true, json_encode($out));
 
-// Cleanup the test config so no secret stays on the install.
-delete_option('bd_stripe_webhook_secret'); delete_option('bd_stripe_secret_key'); delete_option('bd_stripe_mode');
+// Restore any Stripe config that was on the install before this suite ran.
+foreach($savedStripe as $k=>$v){ if($v===null) delete_option($k); else update_option($k,$v,false); }
 // Cleanup test rows: the unlinked job and the reader this suite made.
 $wpdb->delete($wpdb->prefix.'bd_jobs',['kind'=>'stripe_event','target'=>'cus_no_user_'.$stamp]);
 if(!empty($uid)) wp_delete_user((int)$uid);

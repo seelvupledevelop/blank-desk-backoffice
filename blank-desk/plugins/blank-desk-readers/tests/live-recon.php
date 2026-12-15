@@ -15,6 +15,7 @@ function rjson(string $name): array {
     $p=__DIR__.'/../../blank-desk-core/tests/fixtures/stripe/'.$name.'.json';
     return json_decode((string)file_get_contents($p),true) ?: [];
 }
+$savedStripe=[]; foreach(['bd_stripe_mode','bd_stripe_secret_key','bd_stripe_event_ids','bd_stripe_reconcile_cursor','bd_stripe_last_reconcile','bd_stripe_last_backfill','bd_stripe_customers'] as $k) $savedStripe[$k]=get_option($k,null);
 $stamp=(string)time();
 $customer='cus_recon_'.$stamp;
 $uid=(int)wp_insert_user(['user_login'=>'recon.reader.'.$stamp,'user_email'=>"recon.$stamp@example.invalid",'user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
@@ -115,10 +116,9 @@ $at1=(string)(bd_stripe_reconcile_last()['at']??'');
 $out=bd_cron_run(5);
 rcheck('recon-cron-once-a-day', ($out['stripe_reconcile']??'')==='not_due' && (string)(bd_stripe_reconcile_last()['at']??'')===$at1);
 
-// Cleanup test config.
+// Cleanup test config: restore any Stripe settings that existed before this suite.
 remove_all_filters('bd_stripe_api_get');
-delete_option('bd_stripe_secret_key');
-delete_option('bd_stripe_last_reconcile'); delete_option('bd_stripe_reconcile_cursor'); delete_option('bd_stripe_last_backfill'); delete_option('bd_stripe_mode');
+foreach($savedStripe as $k=>$v){ if($v===null) delete_option($k); else update_option($k,$v,false); }
 // Cleanup test rows: the unlinked job and the reader this suite made.
 $wpdb->delete($wpdb->prefix.'bd_jobs',['kind'=>'stripe_event','target'=>$orphanID]);
 if(!empty($uid)) wp_delete_user((int)$uid);

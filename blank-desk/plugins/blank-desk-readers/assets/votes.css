@@ -1,0 +1,11 @@
+.bd-vote{margin:18px 0;padding:14px 16px;border:1px solid #dcdcde;border-radius:6px;max-width:640px}
+.bd-vote-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bd-vote-btn,.bd-vote-withdraw{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #8c8f94;border-radius:4px;background:#fff;color:#1d2327;cursor:pointer;font:inherit;line-height:1.3}
+.bd-vote-btn:hover,.bd-vote-withdraw:hover{border-color:#2271b1;color:#2271b1}
+.bd-vote-btn[aria-pressed="true"]{border-color:#2271b1;background:#f0f6fc;color:#135e96;font-weight:600}
+.bd-vote-btn:disabled,.bd-vote-withdraw:disabled{opacity:.65;cursor:wait}
+.bd-vote-count{font-variant-numeric:tabular-nums;font-weight:600}
+.bd-vote-summary{margin:8px 0 0;font-size:.9em;color:#50575e}
+.bd-vote-login{margin:0}
+.bd-vote-login a{font-weight:600}
+.bd-vote [hidden]{display:none}

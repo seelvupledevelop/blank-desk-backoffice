@@ -65,6 +65,50 @@ function bd_events_ensure_tables(): void {
     $ready=true;
 }
 
+/** Every event the desk emits today, with a short label. One list for docs, tests and the AI catalog. */
+function bd_events_catalog(): array {
+    return [
+        'story.created'=>'A draft story was created.',
+        'story.revised'=>'A story got a new revision.',
+        'story.approved'=>'A story was approved.',
+        'story.published'=>'A story was published.',
+        'story.bulk_moved'=>'Stories were moved to another section.',
+        'social.queued'=>'A social post was queued for a published story.',
+        'newsletter.queued'=>'An edition newsletter was queued.',
+        'newsletter.drafted'=>'A newsletter campaign was drafted.',
+        'newsletter.morning_queued'=>'The morning mail was queued.',
+        'youtube.queued'=>'A private YouTube upload was queued.',
+        'ad.placement_proposed'=>'An ad placement was proposed.',
+    ];
+}
+
+/** Machine-readable webhook guide for AI clients: inbound route and outbound signed events. No secrets. */
+function bd_events_manifest(): array {
+    return [
+        'outbound'=>[
+            'what'=>'The desk posts signed JSON events to active endpoints in the bd_webhook_endpoints table.',
+            'subscribe'=>'Operator adds an endpoint in Automation -> Webhook endpoints (name, URL, secret, events). Patterns: exact (story.published), prefix (story.*) or *.',
+            'delivery'=>[
+                'method'=>'POST',
+                'headers'=>['X-BD-Event'=>'event name','X-BD-Delivery'=>'outbox row id','X-BD-Timestamp'=>'Unix seconds','X-BD-Signature'=>'sha256=HMAC-SHA256(secret, timestamp + "." + body)'],
+                'body'=>['event'=>'event name','delivery_id'=>'outbox row id','payload'=>'scrubbed event payload'],
+                'success'=>'2xx',
+                'retry_after'=>['1 min','5 min','30 min','2 h','6 h'],
+                'max_attempts'=>BD_EVENTS_MAX_ATTEMPTS,
+                'replay'=>'bd_events_replay() or Automation -> Outbound delivery log',
+            ],
+            'privacy'=>'Sensitive keys and e-mail values are removed from payloads before storage.',
+            'events'=>bd_events_catalog(),
+        ],
+        'inbound'=>[
+            'route'=>'POST /wp-json/blank-desk/v1/webhooks/{provider}',
+            'signature'=>'HMAC-SHA256 of the raw body in x-signature, checked against option bd_webhook_secret_<provider> or bd_webhook_secret.',
+            'replay'=>'A repeated body hash returns replay=true.',
+            'stripe'=>'POST /webhooks/stripe is handed to bd_stripe_handle() in blank-desk-readers.',
+        ],
+    ];
+}
+
 function bd_events_now(): string { return current_time('mysql',true); }
 
 /** Does one subscription pattern match this event name? Exact, prefix.* or *. */

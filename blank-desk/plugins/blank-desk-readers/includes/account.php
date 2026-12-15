@@ -266,7 +266,8 @@ function bd_account_dashboard_html(): string {
         $h.='<p><button type="submit">'.esc_html($nl==='unsubscribed'?'Subscribe again':'Subscribe to the newsletter').'</button></p></form>';
     }
     if(function_exists('bd_billing_checkout')){
-        $prices=bd_stripe_config()['prices']??[];
+        $stripeCfg=bd_stripe_config();
+        $prices=$stripeCfg['prices']??[];
         if(!empty($_GET['bd_checkout'])){
             $co=sanitize_key((string)$_GET['bd_checkout']);
             $h.='<p class="bd-billing-note" data-bd-checkout="'.esc_attr($co).'">'.esc_html($co==='paid'?'Payment received. Full access is on once the webhook lands.':($co==='cancelled'?'Checkout cancelled.':'Checkout failed. Try again or write to us.')).'</p>';
@@ -275,6 +276,7 @@ function bd_account_dashboard_html(): string {
             $h.='<form class="bd-form" method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_manage">'.wp_nonce_field('bd_manage');
             $h.='<p><button type="submit">'.esc_html('Manage subscription').'</button></p></form>';
         } elseif($prices){
+            if((string)($stripeCfg['mode']??'test')==='test') $h.='<p class="bd-billing-note" data-bd-stripe-test="1">'.esc_html('Stripe test mode: use card 4242 4242 4242 4242 with any future date and any three digits.').'</p>';
             $h.='<form class="bd-form" method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="bd_buy">'.wp_nonce_field('bd_buy');
             $h.='<p><label>'.esc_html('Buy a plan').'<br><select name="plan">';
             foreach($prices as $plan=>$cents) $h.='<option value="'.esc_attr($plan).'">'.esc_html($plan).' ('.esc_html((string)$cents).' cents)</option>';

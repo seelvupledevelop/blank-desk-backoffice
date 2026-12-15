@@ -1,0 +1,38 @@
+{
+  "id": "evt_fixture_invoice_paid",
+  "object": "event",
+  "api_version": "2025-03-31.basil",
+  "created": 1700000600,
+  "livemode": false,
+  "type": "invoice.paid",
+  "data": {
+    "object": {
+      "id": "in_fixture_paid",
+      "object": "invoice",
+      "customer": "cus_fixture_1",
+      "subscription": "sub_fixture_1",
+      "paid": true,
+      "amount_paid": 12000,
+      "currency": "eur",
+      "parent": {
+        "type": "subscription_details",
+        "subscription_details": {
+          "metadata": {
+            "bd_plan": "annual",
+            "bd_user_id": "42"
+          }
+        }
+      },
+      "lines": {
+        "data": [
+          {
+            "period": {
+              "start": 1731535200,
+              "end": 1763071200
+            }
+          }
+        ]
+      }
+    }
+  }
+}

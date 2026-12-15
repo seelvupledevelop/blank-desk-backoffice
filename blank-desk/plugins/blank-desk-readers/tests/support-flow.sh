@@ -18,6 +18,11 @@ wpcli() { docker compose -f "$COMPOSE" --profile cli run --rm cli --allow-root e
 STAMP=$(date +%s)
 EMAIL="support.http.$STAMP@example.invalid"
 
+# Preserve whatever Stripe/support settings the install had before this test.
+SNAP=$(wpcli 'echo base64_encode(wp_json_encode(["bd_stripe_mode"=>get_option("bd_stripe_mode",null),"bd_stripe_secret_key"=>get_option("bd_stripe_secret_key",null),"bd_stripe_webhook_secret"=>get_option("bd_stripe_webhook_secret",null),"bd_stripe_event_ids"=>get_option("bd_stripe_event_ids",null),"bd_stripe_outcomes"=>get_option("bd_stripe_outcomes",null),"bd_support_payments"=>get_option("bd_support_payments",null)]));')
+restore_wp() { wpcli "\$s=json_decode(base64_decode('$SNAP'),true); foreach(\$s as \$k=>\$v){ if(\$v===null) delete_option(\$k); else update_option(\$k,\$v,false); }" >/dev/null; }
+trap restore_wp EXIT
+
 wpcli "update_option('bd_stripe_webhook_secret','$SECRET',false); update_option('bd_stripe_secret_key','sk_test_support',false); update_option('bd_stripe_mode','test',false); delete_option('bd_stripe_event_ids'); delete_option('bd_support_payments');" >/dev/null
 
 # create pending support record
@@ -87,7 +92,6 @@ code=$(post "$TMP/support.json" "t=$(date +%s),v1=$(printf 'a%.0s' $(seq 1 64))"
 [ "$code" = "400" ] && pass "support-bad-signature-400" || bad "support-bad-signature-400" "$code"
 
 # cleanup
-wpcli "delete_option('bd_stripe_webhook_secret'); delete_option('bd_stripe_secret_key'); delete_option('bd_stripe_mode'); delete_option('bd_stripe_event_ids'); delete_option('bd_support_payments');" >/dev/null
 rm -rf "$TMP"
 echo ""
 echo "$ok passed, $fail failed"

@@ -19,7 +19,7 @@ Operational approvals:
 - Automation: `bd_automation_authorize()` gates service scopes and the admin/Cowboy/REST command runner. Guard service scopes restrict every surface.
 
 Reader side (blank-desk-readers):
-- Reader (subscriber): own dashboard, own preferences, own newsletter status, own deletion request.
+- Reader (subscriber): own dashboard, own preferences, own newsletter status, own deletion request, one vote per article or announcement. Guests may read vote totals only. Admin (`manage_options`) sees vote totals on the Readers screen.
 - Paid reader: full text on every channel; free and expired readers get the teaser only.
 - Staff: full text; editor capability is what makes the staff level.
 - Admin (manage_options): Readers list, Newsletter list, Retention policy and manual run.

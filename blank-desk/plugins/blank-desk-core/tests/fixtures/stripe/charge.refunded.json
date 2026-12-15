@@ -1,0 +1,21 @@
+{
+  "id": "evt_fixture_charge_refunded",
+  "object": "event",
+  "api_version": "2024-06-20",
+  "created": 1700000700,
+  "livemode": false,
+  "type": "charge.refunded",
+  "data": {
+    "object": {
+      "id": "ch_fixture_1",
+      "object": "charge",
+      "customer": "cus_fixture_1",
+      "amount": 600,
+      "amount_refunded": 600,
+      "currency": "eur",
+      "metadata": {
+        "bd_plan": "digital"
+      }
+    }
+  }
+}

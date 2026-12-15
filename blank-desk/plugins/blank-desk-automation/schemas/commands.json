@@ -14,7 +14,20 @@
     "bulk-move-section",
     "queue-newsletter",
     "draft-newsletter",
-    "queue-morning-mail"
+    "queue-morning-mail",
+    "get-editions",
+    "save-editions",
+    "site-status",
+    "desk-directory",
+    "list-plugins",
+    "set-plugin-state",
+    "approve-story",
+    "publish-story",
+    "execute-plan",
+    "get-newspaper-layout",
+    "save-newspaper-layout",
+    "get-global-front-page",
+    "save-global-front-page"
   ],
   "ai_aliases": {
     "/ai editorial search-stories": "search-stories",

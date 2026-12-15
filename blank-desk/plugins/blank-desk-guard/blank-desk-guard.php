@@ -54,7 +54,7 @@ function bd_audit_rest_denial($response,$request): bool {
 }
 add_filter('rest_post_dispatch',function($response,$server,$request){ bd_audit_rest_denial($response,$request); return $response; },10,3);
 /** Service-account scopes. A service account is a user with bd_service_account=1 or a hermes/cowboy desk membership. */
-const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive','newsletter:draft'];
+const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','stories:approve','stories:publish','stories:execute','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive','newsletter:draft','editions:read','editions:save','site:read','desks:read','plugins:read','plugins:manage','newspaper:read','newspaper:write','front:read','front:write'];
 /** Default allowlist for a service identity: read and create a draft only. Every other ability fails closed. */
 const BD_GUARD_DEFAULT_SCOPES=['stories:read','stories:create'];
 function bd_guard_default_scopes(): array { return BD_GUARD_DEFAULT_SCOPES; }

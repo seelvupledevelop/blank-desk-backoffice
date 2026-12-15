@@ -10,6 +10,7 @@ Working URLs (verified over HTTP on 2026-12-14):
 - `/Rome/Italian/Economy/name-of-the-article` Article. No trailing slash.
 - `/Brussels/Dutch/`, `/Brussels/French/`, `/Brussels/German/`, `/Brussels/English/`.
 - `/wp-json/blank-desk/v1/...` REST (verified pretty URL; `/?rest_route=` works too for debugging).
+- `GET/POST /blank-desk/v1/votes/{item_id}` Reader votes. `GET` is public totals; `POST` needs a signed-in reader and REST token; value is `1`, `-1` or `0`.
 - `/wp-sitemap.xml`, `/wp-sitemap-posts-bd_story-1.xml`, `/bd-news-sitemap.xml`.
 - `/feed/podcast/` Podcast RSS.
 - `/account/`, `/account/dashboard/`, `/account/lost-password/`, `/account/confirm/`, `/account/unsubscribe/` Reader account area. The account segment is reserved by the router and served by `blank-desk-readers`.

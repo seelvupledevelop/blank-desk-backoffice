@@ -315,14 +315,20 @@ final class StripeEvent {
         $customer=(string)($obj['customer']??'');
         if($customer===''&&!empty($obj['id'])&&str_starts_with((string)$obj['id'],'cus_')) $customer=(string)$obj['id'];
         $meta=(array)($obj['metadata']??[]);
-        $plan=$meta['bd_plan']??null; $plan=$plan!==null?(string)$plan:null;
+        // Subscription invoices carry metadata on the subscription/parent or the price line.
+        foreach([$obj['subscription_details']['metadata']??null,$obj['parent']['subscription_details']['metadata']??null,$obj['lines']['data'][0]['price']['metadata']??null] as $m){
+            if(is_array($m)) $meta+=$m;
+        }
+        $plan=$meta['bd_plan']??($meta['plan']??null); $plan=($plan!==null&&$plan!=='')?(string)$plan:null;
         $userId=isset($meta['bd_user_id'])?(int)$meta['bd_user_id']:(isset($obj['client_reference_id'])?(int)$obj['client_reference_id']:null);
         $at=(int)($event['created']??0);
         $id=(string)($event['id']??'');
         if($id===''||$at===0) return null;
-        $kind=null; $status='active';
+        $kind=null; $status='active'; $until=0;
         switch($type){
             case 'checkout.session.completed':
+            case 'checkout.session.async_payment_succeeded':
+                if(isset($obj['payment_status'])&&!in_array((string)$obj['payment_status'],['paid','no_payment_required'],true)) return null;
                 $kind='checkout.completed'; $status='active'; if($plan===null) $plan='digital';
                 break;
             case 'customer.subscription.created':
@@ -332,19 +338,30 @@ final class StripeEvent {
                 $status=in_array($sub,['active','trialing'],true)?'active':'expired';
                 if(!empty($obj['cancel_at_period_end'])) $status='active'; // still paid until the period ends
                 if(!empty($obj['canceled_at'])) $status='expired';
+                $until=(int)($obj['current_period_end']??($obj['items']['data'][0]['current_period_end']??0));
                 break;
             case 'customer.subscription.deleted':
                 $kind='subscription.deleted'; $status='expired';
                 break;
+            case 'invoice.paid':
+            case 'invoice.payment_succeeded':
+                $kind='renewal'; $status='active';
+                $until=(int)($obj['lines']['data'][0]['period']['end']??($obj['period_end']??($obj['current_period_end']??0)));
+                break;
             case 'invoice.payment_failed':
                 $kind='payment_failed'; $status='expired';
-                if($plan===null) $plan=(string)($meta['bd_plan']??'');
-                $plan=$plan!==''?$plan:null;
+                break;
+            case 'charge.refunded':
+                $amt=(int)($obj['amount']??0); $back=(int)($obj['amount_refunded']??0);
+                if($amt<=0||$back<$amt) return null;
+                $kind='refunded'; $status='expired';
                 break;
             default:
                 return null;
         }
-        return array_filter(['id'=>$id,'kind'=>$kind,'customer'=>$customer,'plan'=>$plan,'status'=>$status,'occurred_at'=>$at,'user_id'=>$userId],fn($v)=>$v!==null);
+        $out=['id'=>$id,'kind'=>$kind,'customer'=>$customer,'plan'=>$plan,'status'=>$status,'occurred_at'=>$at,'user_id'=>$userId];
+        if($until>0) $out['until']=$until;
+        return array_filter($out,fn($v)=>$v!==null);
     }
 }
 
@@ -369,16 +386,18 @@ final class StripeBilling implements BillingAdapter {
     }
     public function access(string $customer): string { $s=$this->state[$customer]??null; return ($s&&($s['status']??'')==='active')?'paid':'expired'; }
 
-    /** Params for POST /v1/checkout/sessions with an inline price. Pure and testable. */
-    public static function checkoutParams(string $customer,string $plan,int $amount,string $currency,array $urls,array $meta=[]): array {
+    /** Params for POST /v1/checkout/sessions with an inline recurring price. Pure and testable. */
+    public static function checkoutParams(string $customer,string $plan,int $amount,string $currency,array $urls,array $meta=[],string $period='month'): array {
+        $interval=$period==='year'?'year':'month';
+        $meta=array_merge(['bd_plan'=>$plan],$meta);
         return [
-            'mode'=>'payment',
+            'mode'=>'subscription',
             'customer'=>$customer,
-            'payment_method_types'=>['card'],
-            'line_items'=>[ ['price_data'=>['currency'=>strtolower($currency),'unit_amount'=>$amount,'product_data'=>['name'=>'Blank Desk '.$plan]], 'quantity'=>1 ] ],
+            'line_items'=>[ ['price_data'=>['currency'=>strtolower($currency),'unit_amount'=>$amount,'recurring'=>['interval'=>$interval],'product_data'=>['name'=>'Blank Desk '.$plan]], 'quantity'=>1 ] ],
             'success_url'=>(string)($urls['success']??''),
             'cancel_url'=>(string)($urls['cancel']??''),
-            'metadata'=>array_merge(['bd_plan'=>$plan],$meta),
+            'metadata'=>$meta,
+            'subscription_data'=>['metadata'=>$meta],
         ];
     }
     /** Params for POST /v1/billing_portal/sessions. Pure and testable. */
@@ -387,7 +406,7 @@ final class StripeBilling implements BillingAdapter {
     public function checkout(string $customer,string $plan,array $options=[]): array {
         $amount=(int)($options['amount']??0);
         if($customer===''||$amount<=0) return ['error'=>'no_price'];
-        $res=$this->call('checkout/sessions',self::checkoutParams($customer,$plan,$amount,(string)($options['currency']??'usd'),(array)($options['urls']??[]),(array)($options['metadata']??[])));
+        $res=$this->call('checkout/sessions',self::checkoutParams($customer,$plan,$amount,(string)($options['currency']??'usd'),(array)($options['urls']??[]),(array)($options['metadata']??[]),(string)($options['period']??'month')));
         if($res===null||empty($res['url'])) return ['error'=>'api_failed'];
         return ['url'=>(string)$res['url'],'id'=>(string)($res['id']??''),'plan'=>$plan];
     }

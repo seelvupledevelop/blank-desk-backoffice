@@ -1,0 +1,608 @@
+================================================================================
+2026-12-15 — Native reader Vote module (blank-desk-readers)
+================================================================================
+WHY
+  * Operator asked to implement the native Vote draft: local table, one REST
+    route, cache-safe vote control, privacy export and erase, admin totals and
+    live tests.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/includes/votes.php:
+    new module. Local table bd_votes with unique (user_id,item_id). Vote service
+    for up (1), down (-1), change and withdraw (0). One REST route
+    /blank-desk/v1/votes/{id} (GET totals, POST signed-in vote with REST token).
+    No-cache headers. Rate limit bucket vote (30 per minute per IP). Feature flag
+    votes, off by default. Static vote control after eligible content.
+    Admin totals query and top items. Cleanup on post delete and user delete.
+    Votes in privacy export and erase.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/assets/votes.css,
+    assets/votes.js: new local assets for the cache-safe vote control.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/blank-desk-readers.php:
+    load votes.php; add votes flag default; privacy exporter and eraser include
+    votes.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/includes/admin.php:
+    Reader votes section on the existing Readers screen (totals and top 25 items).
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/includes/gdpr-portability.php:
+    votes in the reader JSON export.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/includes/retention.php:
+    delete votes when an inactive account is anonymised.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/tests/live-votes.php:
+    new live suite, 43 checks.
+  * blank-desk-backoffice/blank-desk/suite.json and
+    wordpress-plain/wordpress/wp-content/suite.json: add bd_votes table and
+    tests/live-votes.php.
+  * blank-desk-backoffice/blank-desk/docs/architecture/03-data-model.md,
+    14-readers-accounts-gdpr.md, 15-admin-screens.md, docs/route-contract.md and
+    docs/permission-matrix.md: document the table, route, flag, privacy rules and
+    admin totals.
+  * wordpress-plain/wordpress/wp-content/plugins/blank-desk-readers/: synced the
+    changed readers files and new assets/test for the plain stack.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to the suite and plain roots).
+
+TESTED
+  * Staging stack (8181): wp eval-file wp-content/plugins/blank-desk-readers/tests/live-votes.php
+    gave 43 passed, 0 failed.
+  * Plain stack (8199): same command gave 43 passed, 0 failed.
+  * Staging stack (8181): wp eval-file wp-content/plugins/blank-desk-readers/tests/live-gdpr-portability.php
+    gave 3 passed, 0 failed.
+
+NOT TESTED
+  * No browser click-through of the JavaScript vote control. Static markup,
+    REST paths and no-cache headers were checked through WordPress.
+  * No push, deploy, production change or release zip rebuild.
+
+================================================================================
+2026-12-15 — WP ULike 5.2.9 installed on staging (logged-in-only votes)
+================================================================================
+WHY
+  * Operator asked to install WP ULike on staging, allow only signed-in voting
+    on articles and announcements, confirm it on WordPress 7.2, and list the
+    remaining configuration.
+
+CHANGED (staging only)
+  * Staging wp_core volume: installed and activated WP ULike 5.2.9.
+    Plugin files and database tables wp_ulike_pulse and wp_ulike_meta live in
+    the staging stack. The plain stack is unchanged.
+  * Staging option wp_ulike_settings posts_group: enable_only_logged_in_users
+    logged_in; logging_method by_username; unlike_rule allow;
+    logged_out_display_type button; enable_auto_display true;
+    auto_display_position bottom; auto_display_filter hides home, archive,
+    category, search, tag and author; auto_display_on_excerpts false;
+    auto_display_filter_post_types post and bd_story.
+  * Staging wp-content/mu-plugins/bd-wp-ulike-integration.php: new staging
+    integration. Runs WP ULike wp_ulike_put_posts on the_content at priority 25
+    instead of 15, after the Blank Desk story renderer at priority 20. The
+    staging volume file is not in the project repo.
+  * No native Vote code changes; votes feature flag stays off.
+
+TESTED
+  * Staging (8181), WordPress 7.2, PHP 8.3:
+    - WP ULike 5.2.9 active; wp_ulike_settings shows logged_in, by_username,
+      post and bd_story, Singular only.
+    - Guest GET pages for a post and a bd_story render the WP ULike button with
+      wp_ulike_is_restricted. Guest admin-ajax POST wp_ulike_process returns
+      status 4, requireLogin true, no wp_ulike_pulse row.
+    - Logged-in subscriber POST like returns status 3 and +1 for both post and
+      bd_story. wp_ulike_pulse has active rows for user 7123; meta count is 1.
+    - Second like from the same user returns status 2 (unlike), meta count goes
+      to 0 and page counter returns to 0. The story like stays at 1.
+    - Test post, test story, test user and test vote rows were removed after
+      the run; staging item IDs 21091 and 21129 and user 7123 do not remain.
+
+NOT TESTED / OPEN
+  * No browser click-through. Checks used HTTP pages and admin-ajax POSTs.
+  * WP ULike readme says tested up to 7.1.5; staging runs 7.2.
+  * Setup wizard still reads pending; WP ULike admin screens were not opened.
+  * Admin Hub news stays at default (twice-daily download from wpulike.com).
+  * Cache setting stays off; privacy IP options stay at defaults.
+  * The staging mu-plugin is not in the repo; production needs a permanent
+    integration or WP ULike filter priority handled in the readers plugin.
+
+================================================================================
+2026-12-15 — Move WP ULike filter priority into blank-desk-readers
+================================================================================
+WHY
+  * Operator asked to move the WP ULike content-filter priority integration
+    from the staging mu-plugin into version-controlled plugin code.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/includes/wp-ulike.php:
+    new conditional integration. On plugins_loaded priority 30, when WP ULike's
+    wp_ulike_put_posts function exists, remove its the_content filter at 15 and
+    add it at 25. No effect when WP ULike is not active.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/blank-desk-readers.php:
+    load includes/wp-ulike.php.
+  * wordpress-plain/wordpress/wp-content/plugins/blank-desk-readers/: synced the
+    new file and require line to the plain stack copy.
+  * Staging wp-content/mu-plugins/bd-wp-ulike-integration.php: removed.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181), WordPress 7.2, WP ULike 5.2.9:
+    - the_content priority for wp_ulike_put_posts is 25; priority 15 is empty.
+    - Guest announcement page (post ID 1) shows one post vote button
+      (data-ulike-type="post", data-ulike-id="1") with wp_ulike_is_restricted.
+    - Guest article page (bd_story ID 14339) shows one vote button
+      (data-ulike-id="14339") with wp_ulike_is_restricted.
+    - PHP syntax checks passed for both changed plugin files.
+    - Staging mu-plugins directory is empty.
+
+NOT TESTED
+  * No browser click-through, no push, no deploy.
+
+================================================================================
+2026-12-15 — WP ULike privacy IP and caching settings; voter data policy
+================================================================================
+WHY
+  * Operator asked to set the WP ULike privacy IP and caching options for
+    production, and update the privacy policy for stored voter data.
+
+CHANGED
+  * Staging wp_ulike_settings (production values): enable_anonymise_ip true,
+    disable_ip_logging true, cache_exist true. Existing posts_group settings
+    stay unchanged (logged-in only, by_username, post and bd_story).
+  * blank-desk-backoffice/blank-desk/docs/privacy-policy.md: version 1.1.0.
+    Added section 4 for WP ULike votes on articles and announcements: account
+    user id, content item, vote type and state, time, fingerprint hash, meta
+    counts and likers list; IP field stored as 0.0.0.0 under production
+    settings. Updated what is not stored, retention and privacy rights.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181), WordPress 7.2, PHP 8.3, WP ULike 5.2.9:
+    - wp_ulike_settings has enable_anonymise_ip, disable_ip_logging and
+      cache_exist true; posts_group stays on post and bd_story.
+    - WP ULike checks report anonymise=yes, ip_logging_off=yes, cache_exist=yes.
+    - Signed-in test vote stored ip 0.0.0.0, user id and fingerprint hash; guest
+      page counter showed +1 with cache_exist on.
+    - Test post, test user and test vote rows were removed after the run.
+    - Privacy policy source checked for the new voter data section.
+
+NOT TESTED / OPEN
+  * No production site is in this workspace. No production deploy was made.
+    Apply the same wp_ulike_settings values on production.
+  * WP ULike admin screens were not opened.
+  * WP ULike privacy export and erase paths were not run.
+  * The staging WordPress privacy page is still the default draft; publish
+    docs/privacy-policy.md on the live site.
+
+================================================================================
+2026-12-15 — WP ULike admin screens, setup wizard dismissed, Hub news off
+================================================================================
+WHY
+  * Operator asked to open the WP ULike admin screens, finish or dismiss the
+    pending setup wizard, and turn off the Hub news download if not wanted.
+
+CHANGED
+  * Staging WP ULike setup wizard: dismissed through the WP ULike admin AJAX
+    action wp_ulike_setup_wizard_dismiss. Option wp_ulike_setup_wizard is now
+    done; the rerun option and admin user meta are removed. No voting settings
+    were changed.
+  * Staging wp_ulike_settings: enable_hub_news false. ULike Hub stays on;
+    only the external Hub news download is off. Cleared scheduled hook
+    wp_ulike_hub_refresh_news and deleted cached option wp_ulike_hub_news.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181), logged in as deskadmin. WP ULike admin screens returned
+    HTTP 200: Settings, Overview, Statistics and Customize.
+  * Headless Chrome rendered the Settings screen (Content Types) and the
+    General section. The General switches show Anonymize IP Addresses on, Do
+    Not Store IPs on, Site Uses Caching on, ULike Hub on, WP ULike News in the
+    Hub off.
+  * After dismissal, the setup wizard root is absent from the WP ULike admin
+    pages and the Overview screen shows only the normal Run again action.
+  * WP ULike checks report hub_news_enabled=no, news_job_next=false, wizard=done;
+    wp_ulike_hub_news option is null and the news cron hook is not scheduled.
+
+NOT TESTED / OPEN
+  * No production site in this workspace and no production deploy.
+  * No browser click on Save Changes; the option was set through WordPress
+    and verified in the rendered General screen.
+
+================================================================================
+2026-12-15 — Staging switched to native Vote module
+================================================================================
+WHY
+  * Operator chose the native Vote module over WP ULike. Both vote controls
+    must not be enabled at once.
+
+CHANGED
+  * Staging WP ULike 5.2.9: deactivated. Plugin files and settings remain in
+    place; plugin was not deleted.
+  * Staging bd_feature_flags: votes enabled=true, percent=100.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * WP-CLI reports wp-ulike inactive, blank-desk-readers active, and
+    bd_votes_enabled() true.
+  * Guest and signed-in deskadmin pages returned HTTP 200.
+    - Announcement post 1: one data-bd-vote="1" control. No WP ULike markup
+      and no WP ULike assets.
+    - Article bd_story 14339: one data-bd-vote="14339" control. No WP ULike
+      markup and no WP ULike assets.
+    - Guest HTML shows the native Log in to vote prompt.
+    - Signed-in HTML shows native Vote up and Vote down buttons, auth=1.
+  * Native REST GET /blank-desk/v1/votes/1 and /14339 returned zero totals
+    and no-cache headers.
+  * Signed-in HTML contains one inert path reference to the readers plugin
+    compatibility file includes/wp-ulike.php in Query Monitor output. It is
+    not a WP ULike control or asset.
+
+NOT TESTED / OPEN
+  * No production site in this workspace and no production deploy.
+  * docs/privacy-policy.md section 4 still describes WP ULike and must change
+    to the native bd_votes model before launch.
+  * Staging WP ULike remains installed but inactive; uninstall was not asked.
+
+================================================================================
+2026-12-15 — Privacy policy section 4 updated for native votes
+================================================================================
+WHY
+  * Operator asked to describe the native bd_votes table and remove WP ULike
+    fingerprint, Hub and privacy-tool references.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/docs/privacy-policy.md: Version 1.1.1.
+    Section 4 now covers native reader votes and the bd_votes table. Updated
+    no-store, retention and rights text. Removed all WP ULike and fingerprint
+    references.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * Search of docs/privacy-policy.md finds no WP ULike, wp_ulike, fingerprint,
+    Hub or WP ULike privacy-tool reference.
+  * Wording matches includes/votes.php and architecture docs: signed-in only,
+    published bd_story and post, one row per reader/item, value 1 or -1,
+    created_at and updated_at, no IP/browser/cookie data, native export/erase,
+    anonymisation, account delete and post delete cleanup.
+
+NOT TESTED / OPEN
+  * Staging WordPress privacy page is still the default draft; publish the new
+    text when the site goes live.
+
+================================================================================
+2026-12-15 — Guard prevents duplicate vote controls
+================================================================================
+WHY
+  * Enabling both WP ULike and the native votes flag could show two vote
+    controls on the same page.
+
+CHANGED
+  * blank-desk-readers includes/wp-ulike.php: added
+    bd_ulike_auto_display_enabled() on wp_ulike_enable_auto_display at priority
+    99. It returns false when bd_votes_enabled() is true, so WP ULike
+    auto-display is off for posts, excerpts, comments and block loops.
+  * Mirrored the same file in wordpress-plain/wordpress/wp-content/plugins/
+    blank-desk-readers/includes/wp-ulike.php.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * php -l: no syntax errors. Suite and plain mirror files match byte for byte.
+  * Staging with WP ULike activated and native votes enabled:
+    - bd_votes_enabled()=yes; guard filter present.
+    - wp_ulike_setting_repo::isAutoDisplayOn('post'|'comment')=no;
+      isAutoDisplayOnExcerpts()=no.
+    - Announcement post 1 and article bd_story 14339: HTTP 200, one native
+      data-bd-vote control, zero WP ULike control classes or data-ulike-id
+      attributes.
+  * Fallback with WP ULike active and native votes off: auto-display returns
+    yes; announcement shows 2 WP ULike controls (post and comment) and article
+    shows 1 WP ULike control; zero native controls.
+  * Final staging state restored: WP ULike inactive, native votes enabled.
+    Both pages show one native control and zero WP ULike controls.
+
+NOT TESTED / OPEN
+  * No production site in this workspace and no production deploy.
+  * Guard covers WP ULike auto-display and block auto-display. Manual WP ULike
+    shortcodes or widgets were not tested or blocked.
+
+================================================================================
+2026-12-15 — Live check for WP ULike and native votes together
+================================================================================
+WHY
+  * Operator asked for a live check in live-votes.php that enables WP ULike
+    and native votes together and verifies each page shows one native control.
+
+CHANGED
+  * blank-desk-readers tests/live-votes.php: added a guard check before cleanup.
+    It turns the native votes flag on, activates WP ULike when installed and
+    inactive, checks the guard filter suppresses post/comment auto-display,
+    renders the test announcement and article through the_content, and checks
+    one native data-bd-vote control and no WP ULike controls on each.
+    It restores WP ULike to its prior active state in finally.
+  * When WP ULike is not installed, the check passes with a skip note.
+  * Mirrored the same test file in wordpress-plain/wordpress/wp-content/
+    plugins/blank-desk-readers/tests/live-votes.php.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * php -l: no syntax errors; suite and plain test copies match.
+  * Staging: 48 passed, 0 failed. New checks passed:
+    wp-ulike-both-loaded, wp-ulike-both-auto-display-off,
+    wp-ulike-both-announcement-one-native,
+    wp-ulike-both-article-one-native, wp-ulike-both-restored.
+    State after test: wp-ulike inactive, native votes enabled.
+  * Plain stack: 44 passed, 0 failed. WP ULike not installed; check reported
+    skip note and passed. New checks did not run there.
+
+NOT TESTED / OPEN
+  * No production site in this workspace and no production deploy.
+
+================================================================================
+2026-12-15 — MCP-001 Blank Desk MCP server plugin (Cowboy-style, command control)
+================================================================================
+WHY
+  * Operator asked to create a Cowboy MCP for the Blank Desk suite: one command surface
+    for all features, plugins and publish. Cowboy MCP itself is free (GPL-2.0, no paid tier).
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-mcp/: new plugin (v1.0.0).
+    - blank-desk-mcp.php bootstrap; includes/keys.php, tools.php, server.php, admin.php, cli.php, audit.php.
+    - Endpoint POST/GET /wp-json/blank-desk/v1/mcp (JSON-RPC 2.0 over Streamable HTTP, stateless).
+    - 22 tools: 16 from the Hermes/Cowboy registry (same gate as /ai) + site-status,
+      desk-directory, list-plugins, set-plugin-state, approve-story, publish-story.
+    - Keys: bdmcp_ token shown once, SHA-256 hash at rest in table bd_mcp_keys; owner user;
+      scope read/write/admin; per-key rate limit (default 120/min); revoke.
+    - Safe mode: destructive tool set-plugin-state needs confirm=true. dry_run=true on any tool.
+    - Audit row per call (target mcp:<tool>).
+    - Settings -> Blank Desk MCP screen (create, list, revoke keys, endpoint, connect command).
+    - WP-CLI: wp bd-mcp status | tools | key create|list|revoke | call <tool> --params=JSON.
+    - readme.txt, uninstall.php (keep data), docs/mcp-server.md.
+  * Registration: plugins/blank-desk-core/includes/migrate.php (bd_plugin_dirs),
+    docker-compose.staging.yml (mounts in wp, cli, cron), scripts/setup-fresh.sh,
+    wordpress-plain/setup.sh, suite.json (plugin + table bd_mcp_keys),
+    plugins/blank-desk-core/install/selfcheck.php (table list), scripts/suite-smoke.php (25 plugins),
+    scripts/export-sellable.sh (blank-desk-mcp -> Wordpress-MCP-Server--SaddleDesk).
+  * wordpress-plain/wordpress/wp-content/plugins/: synced blank-desk-mcp and the changed
+    migrate.php, selfcheck.php copies.
+  * dist/ rebuilt (25 zips + checksums) and Plugin/Wordpress-Plugins/ exported (17 sellable,
+    new Wordpress-MCP-Server--SaddleDesk/ + zip).
+  * Plugin/Wordpress-Plugins/README.md and PLUGIN-FEATURES-LIST.md updated.
+  * blank-desk-backoffice/blank-desk/docs/mcp-server.md: new doc.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181), WordPress 7.2, PHP 8.3, plugin activated:
+    - live-mcp.php 36 passed, 0 failed (key hash at rest, 401/429, initialize,
+      notification 202, ping, tools/list 22, schema object, -32601/-32602,
+      scope limits, list-plugins, safe mode confirm, dry run, plugin off/on,
+      create-draft -> propose-revision -> approve -> publish chain, revoke, audit).
+    - selfcheck SELFCHECK|pass=53 fail=0; suite smoke pass=177 fail=0;
+      live-catalog 33/0; live-cowboy 4/0.
+    - Real HTTP via curl on /wp-json/blank-desk/v1/mcp: status ready, initialize
+      2025-03-26, tools/list 22, tools/call desk-directory (Global + 38 desks),
+      no auth 401, revoked key 401.
+    - WP-CLI: bd-mcp key create, status (tools 22), tools, call site-status, key revoke.
+    - check-all.sh --compose docker-compose.staging.yml --no-live: CHECK OK,
+      25 reported / 25 declared, zips 25 OK, doctor 80 PASS 2 WARN 0 FAIL, unit 77/0.
+    - build-zips 25 archives DEC-001 OK; export-sellable 17 plugins DEC-001 OK;
+      both checksums OK.
+    - php -l clean on all new and changed PHP files.
+
+NOT TESTED
+  * No browser click-through of Settings -> Blank Desk MCP (admin-post handlers
+    and page render were not opened in a browser).
+  * No real MCP client (Claude/ChatGPT) connection; the protocol was exercised
+    with JSON-RPC requests over curl and in-process REST.
+  * Plain stack (8199) was not running; only its files were synced.
+  * No push, no deploy, no production change.
+
+
+================================================================================
+2026-12-15 — MCP-002 execute-plan tool for blank-desk-mcp
+================================================================================
+WHY
+  * Operator asked for one command that runs a saved bulk publish or approve plan,
+    with the same safe-mode rule as the other destructive MCP tools.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-mcp/includes/tools.php:
+    new built-in tool execute-plan (kind destructive, scope admin, confirm=true).
+    Input: job_id (integer), digest (string), confirm, dry_run.
+    Calls bd_rest_execute() when Automation is active, else bd_bulk_execute();
+    501 bd_mcp_unavailable when neither exists.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-mcp/tests/live-mcp.php:
+    checks for the tool in tools/list, confirm required, dry_run changes nothing,
+    write-scope denied, real bulk-approve plan executed, bad digest refused,
+    real bulk-publish plan executed (story drafted -> published); test jobs removed.
+  * docs/mcp-server.md, plugin readme.txt, Plugin/Wordpress-Plugins/README.md,
+    PLUGIN-FEATURES-LIST.md: 23 tools and 45 checks.
+  * wordpress-plain/wordpress/wp-content/plugins/blank-desk-mcp/: synced.
+  * dist/ rebuilt (25 zips) and sellable export refreshed (17 zips, SaddleDesk).
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181): live-mcp.php 45 passed, 0 failed. wp bd-mcp status tools=23.
+  * php -l clean on tools.php and live-mcp.php.
+  * build-zips 25 archives checksums 25 OK; export-sellable 17 plugins checksums OK.
+
+NOT TESTED
+  * No real MCP client connection; calls used rest_do_request in the test.
+  * Plain stack not running; files only synced.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-15 — Podcast player shortcode and Spotify-ready podcast feed (EchoDesk)
+================================================================================
+WHY
+  * Operator asked for a podcast player like the reference card: cover, play
+    button, title, time, waveform, and Save to Spotify / Share / Subscribe /
+    Description. The MP3 must play in the browser and be usable by Spotify.
+
+CHANGED
+  * blank-desk-media/includes/podcast-player.php: new player shortcode
+    [bd_podcast_player show="main" episode=""] with show settings
+    (bd_podcast_show_settings, bd_podcast_save_show). Cover and Spotify URL
+    accept http/https and spotify.com hosts only. Missing show or episode
+    prints nothing.
+  * blank-desk-media/assets/podcast-player.css and podcast-player.js: dark card
+    like the reference, cover left, play/pause, title ellipsis, HH:MM:SS time,
+    96-bar seekable waveform (mouse and keyboard), Share (Web Share or copy),
+    Subscribe (RSS), Description toggle, Spotify link. Native <audio> plays
+    the episode MP3. Assets load only when the shortcode is on the page.
+  * blank-desk-media/includes/podcast-admin.php: Show settings form (name,
+    description, cover URL, Spotify show URL, author, category, language,
+    explicit), Spotify submit note, and a player shortcode per episode row.
+  * blank-desk-media/includes/blankdesk-classes.php and
+    blank-desk-core/src/BlankDesk.php: Podcast::rss accepts optional show data.
+    Channel gains description, language, itunes:author, itunes:explicit,
+    itunes:type, itunes:image, itunes:category; items gain itunes:image,
+    itunes:explicit, pubDate, itunes:summary. Existing fields stay the same.
+  * blank-desk-media/blank-desk-media.php: loads the player file and passes
+    show settings to the feed.
+  * Same changes copied to wordpress-plain plugin copy and sellable folder
+    Plugin/Wordpress-Plugins/Wordpress-Podcast-Media--EchoDesk (bootstrap
+    patched to match). Media zips rebuilt and checksums updated. Core feed
+    change copied to the sellable AtlasDesk src file and plain core copy.
+  * docs/architecture/09-ads-newsletter-social-media.md: player and Spotify
+    feed notes. Plugin readme.txt: player shortcode line.
+  * blank-desk-media/tests/live-media.php: 11 new checks for player markup,
+    MP3 audio, actions, cover/time/waveform, empty states, Spotify feed tags,
+    bad cover and Spotify URL refusal, show save, asset files.
+
+TESTED
+  * php -l on all changed PHP files: no syntax errors.
+  * Pure tests tests/run.php: 77 passed, 0 failed.
+  * Staging live-media.php: 41 passed, 0 failed. Plain live-media.php: 41 passed,
+    0 failed.
+  * Staging browser check (headless Chrome, demo page with a 12 s MP3):
+    player rendered with cover, 96 waveform bars, title, time. Click play:
+    audio playing (currentTime 2.05 s of 12 s), time 00:00:01 / 00:00:12,
+    16 bars marked played, aria-label changed to Pause episode. Wave click
+    at 75%: currentTime 8.98 s. Description toggled open. Click pause: paused.
+    Screenshot looked at: matches the reference layout. Demo page, episode,
+    show, attachment and uploaded files were removed after the check.
+  * Feed at ?bd_podcast=1&bd_podcast_show=kibeszelo returned the new channel
+    and item tags.
+  * sha256sum -c passed for blank-desk/dist and Plugin/Wordpress-Plugins/dist
+    after the media zips were rebuilt.
+
+NOT TESTED / OPEN
+  * No live Spotify submission was made. Spotify for Podcasters pulls the RSS
+    feed; the site has no Spotify API call. Spotify ingest was not verified.
+  * Staging pretty permalinks for pages returned 404 in this run (site-wide
+    .htaccess rewrite), so the browser check used ?page_id=. The podcast feed
+    was checked with query args. Not changed here.
+  * No production deploy, no push.
+
+================================================================================
+2026-12-15 — MCP-003 One AI collection: MCP tools, how-to and webhooks in Hermes catalog
+================================================================================
+WHY
+  * Operator asked to collect all MCP tools, the MCP how-to and webhooks so Hermes AI
+    can handle every feature natively.
+
+CHANGED
+  * blank-desk-mcp/includes/tools.php:
+    - Built-in tools registered as Hermes/Cowboy commands through bd_hermes_commands
+      (ability gate bd_automation_authorize, then the same tool code, so confirm=true,
+      dry_run and audit are shared): site-status (site:read), desk-directory (desks:read),
+      list-plugins (plugins:read), set-plugin-state (plugins:manage), approve-story
+      (stories:approve), publish-story (stories:publish), execute-plan (stories:execute).
+    - bd_mcp_tools() skips built-in names in the registry loop (no duplicate tools).
+    - New bd_mcp_manifest(): endpoint, protocol, methods, auth, scopes, safety, how steps,
+      connect command, tools list. No secrets.
+  * blank-desk-automation/includes/events.php: bd_events_catalog() (11 events) and
+    bd_events_manifest() (inbound route and signature, outbound headers, signature rule,
+    retry schedule, events). No secrets.
+  * blank-desk-automation/blank-desk-automation.php: GET /ai/catalog now version 2,
+    adds mcp and webhooks sections from the two manifests above.
+  * blank-desk-automation/schemas/commands.json: commands list now 23 (7 new names).
+  * blank-desk-guard/blank-desk-guard.php: BD_GUARD_SCOPES adds stories:approve,
+    stories:publish, stories:execute, editions:read, editions:save, site:read,
+    desks:read, plugins:read, plugins:manage. Default scopes unchanged (fail closed).
+  * Tests updated: automation/tests/live-catalog.php (dynamic base count),
+    automation/tests/live-automation.php (dynamic count + map covers schema),
+    blank-desk-mcp/tests/live-mcp.php (57 checks: catalog sections, no secret in catalog,
+    /ai built-in commands, safe mode through /ai, service scopes fail closed and grantable).
+  * docs/mcp-server.md, docs/webhooks.md, Plugin/Wordpress-Plugins/README.md,
+    PLUGIN-FEATURES-LIST.md updated. wordpress-plain plugin copies synced.
+  * dist/ rebuilt (25 zips) and sellable export refreshed (17 zips).
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181): live-mcp 57 passed 0 failed; live-catalog 33/0; live-automation 21/0;
+    live-guard 53/0; live-ai 20/0; live-cowboy 4/0; selfcheck 53/0; suite smoke 177/0.
+  * php -l clean on all changed PHP files; commands.json valid JSON with 23 commands.
+  * check-all --compose docker-compose.staging.yml --no-live: CHECK OK, 25/25 plugins,
+    25 zips OK, unit 77/0, doctor 81 PASS 3 WARN 0 FAIL.
+  * build-zips 25 archives checksums OK; export-sellable 17 plugins checksums OK.
+
+NOT TESTED
+  * No real Hermes AI run against the catalog; checks used rest_do_request.
+  * Plain stack not running; files only synced.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-15 — Stripe test solution restored from Wordpress Test project
+================================================================================
+WHY
+  * Operator asked to find and implement the valid Stripe test solution from
+    the previous Wordpress Test project (SMTP and YouTube settings come later).
+
+CHANGED
+  * Found the old Stripe test setup in the Wordpress Test project database
+    option change_payment (mode test, restricted test key, whsec_ test webhook
+    secret, EUR prices for digital/premium/annual) and its old payment code.
+    Local test options were saved in both local WordPress databases only.
+    No secret is in code, docs, git or chat output.
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-core/src/BlankDesk.php
+    and 9 blank-desk-*/includes/blankdesk-classes.php copies:
+    - StripeBilling checkout now creates recurring subscription sessions
+      (mode=subscription) with inline recurring monthly/yearly prices; removed
+      the Stripe-rejected payment_method_types field.
+    - StripeEvent handles metadata from subscription_details,
+      parent.subscription_details and price line metadata, plan alias, async
+      checkout success, invoice.paid / invoice.payment_succeeded renewals,
+      full charge.refunded expiry, partial refund ignore and subscription until.
+  * blank-desk-readers/includes/billing.php: periods config (BD_STRIPE_PERIODS /
+    bd_stripe_periods), test/live key mismatch guards, entitlement until,
+    checkout period + session id success URL, bd_stripe_settings_save().
+  * blank-desk-readers/includes/admin.php: Readers Stripe settings form
+    (mode, prices, periods, currency, write-only keys, webhook URL) and handler.
+  * includes/account.php: test-mode card note on Buy form.
+  * includes/donations.php: removed rejected payment_method_types; guard.
+  * plugins/blank-desk-readers/stripe-smoke.php: real Stripe test API smoke
+    (temporary reader/customer, Checkout Session, Portal Session, cleanup).
+  * Tests/fixtures: stripe fixtures invoice.paid.json and charge.refunded.json;
+    live-stripe, live-checkout, live-recon, live-refund, live-micropay,
+    stripe-flow, support-flow updated; Stripe options snapshot/restore so local
+    test settings survive test runs.
+  * docs/operator-runbook.md, docs/architecture/14-readers-accounts-gdpr.md,
+    docs/architecture/15-admin-screens.md updated. BD-504 AI and evidence
+    records updated. Mainchangelog-2026-12-15.txt copied to all 3 roots.
+  * wordpress-plain plugin copies synced (same hashes). Current dist zips
+    (25 archives, checksums 25/25 OK) and sellable export (17 archives,
+    checksums 17/17 OK) verified to contain the changed readers/core files and
+    stripe-smoke.php.
+
+CHECKED
+  * Real Stripe test API smoke on staging (8181) and plain (8199):
+    mode=test, plan=digital, price_cents=600, currency=eur, checkout_ok=true,
+    cs_test_ prefix, portal_ok=true, customer_linked=true,
+    customer_removed=true, reader_removed=true, ok=true.
+  * Redacted config on both stacks: mode=test, secret_len=107, hook_ok=yes,
+    currency=eur, prices digital 600 / premium 1200 / annual 12000, periods
+    month/month/year.
+  * Signed HTTP webhook on staging with the restored webhook secret:
+    checkout.session.completed answered 200 applied:true; temp reader became
+    plan=digital status=active paid=yes; cleaned up.
+  * Unit tests/run.php 77 passed, 0 failed.
+  * Staging and plain reader suites: live-stripe 27/0, live-checkout 20/0,
+    live-recon 20/0, live-refund 12/0, live-donations 4/0, live-micropay 7/0,
+    live-new-features 22/0, live-readers 96/0, live-refund 12/0.
+    stripe-flow.sh 12/0 and support-flow.sh 8/0 passed on staging and plain.
+  * Staging core live-ui 66/0 and live-settings-capability 38/0.
+  * Admin form render check: has_form=true, password field=true, leaks_key=false.
+
+NOT TESTED / OPEN
+  * No real browser card payment and no Stripe dashboard webhook delivery
+    (local signed HTTP webhook and real test API Checkout/Portal sessions were
+    verified instead; no public webhook URL configured).
+  * SMTP and YouTube settings were not supplied; left for later per operator.
+  * Full check-all gate was not rerun after this change. Standalone
+    live-membership (6 failed) and live-metered (2 failed) fail because
+    first-click-free is enabled in the local stacks (unrelated option state);
+    all Stripe-focused and other readers suites passed on both stacks.
+  * No git commit, push, deploy or production change.

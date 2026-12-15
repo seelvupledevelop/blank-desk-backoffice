@@ -46,6 +46,7 @@ function bd_retention_run(?array $policy=null): array { // called once a day by 
             if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_mail_log'")==="{$wpdb->prefix}bd_mail_log") $wpdb->update("{$wpdb->prefix}bd_mail_log",['to_address'=>$anon],['to_address'=>$plain]);
             if($wpdb->get_var("SHOW TABLES LIKE '{$wpdb->prefix}bd_memberships'")==="{$wpdb->prefix}bd_memberships") $wpdb->delete("{$wpdb->prefix}bd_memberships",['user_id'=>$u->ID]);
             foreach(['bd_prefs','bd_saved'] as $k) delete_user_meta($u->ID,$k);
+            if(function_exists('bd_vote_forget_user')) bd_vote_forget_user($u->ID);
             $out['anonymized']++;
         }
     }

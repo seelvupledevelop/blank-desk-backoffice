@@ -104,7 +104,7 @@ function bd_support_checkout(int $id): array {
     if(($r['status']??'')!=='pending') return ['error'=>'not_pending'];
     $c=bd_stripe_config();
     if(($c['secret_key']??'')==='') return ['error'=>'not_configured'];
-    if(($c['mode']??'test')==='test' && str_starts_with((string)($c['secret_key']??''),'sk_live_')) return ['error'=>'live_key_in_test_mode'];
+    $bad=bd_stripe_misconfigured(); if($bad!=='') return ['error'=>$bad];
     $currency=(string)($r['currency']??'');
     if($currency==='') $currency=(string)($c['currency']??'usd');
     if($currency==='') $currency='usd';
@@ -114,7 +114,6 @@ function bd_support_checkout(int $id): array {
     $cancel=home_url('/?bd_support=cancelled');
     $params=[
         'mode'=>'payment',
-        'payment_method_types'=>['card'],
         'line_items'=>[['price_data'=>['currency'=>strtolower($currency),'unit_amount'=>$amount,'product_data'=>['name'=>'Support / coffee']],'quantity'=>1]],
         'success_url'=>$success,
         'cancel_url'=>$cancel,

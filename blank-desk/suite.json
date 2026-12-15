@@ -23,7 +23,7 @@
     },
     {
       "dir": "blank-desk-readers",
-      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-metered.php, tests/live-refund.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php, tests/live-dunning.php, tests/live-micropay.php, tests/live-social-login.php, tests/live-magic-link.php, tests/live-onboarding.php, tests/live-paywall-ab.php, tests/live-gdpr-portability.php, tests/live-notes.php, tests/live-bookmarks.php, tests/live-reading-history.php, tests/live-donations.php, tests/live-referral.php, tests/live-first-click-free.php, tests/live-new-features.php"
+      "test": "tests/live-readers.php, tests/live-membership.php, tests/live-metered.php, tests/live-refund.php, tests/live-campaign.php, tests/live-stripe.php, tests/live-saved.php, tests/live-recon.php, tests/live-checkout.php, tests/live-dunning.php, tests/live-micropay.php, tests/live-social-login.php, tests/live-magic-link.php, tests/live-onboarding.php, tests/live-paywall-ab.php, tests/live-gdpr-portability.php, tests/live-notes.php, tests/live-bookmarks.php, tests/live-reading-history.php, tests/live-donations.php, tests/live-referral.php, tests/live-first-click-free.php, tests/live-new-features.php, tests/live-votes.php"
     },
     {
       "dir": "blank-desk-ads",
@@ -100,6 +100,10 @@
     {
       "dir": "blank-desk-blocks",
       "test": ""
+    },
+    {
+      "dir": "blank-desk-mcp",
+      "test": "tests/live-mcp.php"
     }
   ],
   "tables": [
@@ -123,6 +127,7 @@
     "bd_ad_placements",
     "bd_issues",
     "bd_consent",
+    "bd_votes",
     "bd_newspaper_layout",
     "bd_presentations",
     "bd_backups",
@@ -132,7 +137,8 @@
     "bd_news_reviews",
     "bd_news_locks",
     "bd_news_days",
-    "bd_news_intake"
+    "bd_news_intake",
+    "bd_mcp_keys"
   ],
   "special_commands": [
     "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",

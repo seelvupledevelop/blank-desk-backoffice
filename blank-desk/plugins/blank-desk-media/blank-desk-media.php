@@ -16,6 +16,7 @@ use EclecticEdition\BlankDesk\{Podcast,VideoConsent};
 
 require_once __DIR__.'/includes/youtube.php';
 require_once __DIR__.'/includes/float.php'; // BD-607: floating picture and floating video window.
+require_once __DIR__.'/includes/podcast-player.php'; // Front-end player shortcode [bd_podcast_player].
 function bd_episodes(): array { return get_option('bd_podcast_episodes',[])?:[]; }
 function bd_podcast_shows(): array {
     $shows=get_option('bd_podcast_shows',[]); if(!is_array($shows)||!$shows) $shows=['main'=>['name'=>get_bloginfo('name'),'description'=>'']];
@@ -23,9 +24,9 @@ function bd_podcast_shows(): array {
 }
 function bd_podcast_rss(?string $show=null): string {
     $eps=bd_episodes();
-    if($show!==null){ $show=sanitize_title($show); $eps=array_values(array_filter($eps,fn($e)=>(string)($e['show']??'main')===$show)); $shows=bd_podcast_shows(); $name=(string)($shows[$show]['name']??$show); $feed=home_url('/feed/podcast/'.$show.'/'); }
-    else { $name=get_bloginfo('name'); $feed=home_url('/feed/podcast/'); }
-    return Podcast::rss($eps,$name,$feed);
+    if($show!==null){ $show=sanitize_title($show); $eps=array_values(array_filter($eps,fn($e)=>(string)($e['show']??'main')===$show)); $meta=bd_podcast_show_settings($show); $name=(string)$meta['name']; $feed=home_url('/feed/podcast/'.$show.'/'); }
+    else { $name=get_bloginfo('name'); $meta=bd_podcast_show_settings('main'); $meta['name']=$name; $feed=home_url('/feed/podcast/'); }
+    return Podcast::rss($eps,$name,$feed,$meta);
 }
 add_action('init',function(){
     add_rewrite_rule('^feed/podcast/?$','index.php?bd_podcast=1','top');

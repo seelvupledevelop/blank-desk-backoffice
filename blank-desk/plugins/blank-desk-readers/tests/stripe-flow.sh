@@ -20,6 +20,11 @@ STAMP=$(date +%s)
 CUSTOMER="cus_http_$STAMP"
 EMAIL="stripe.http.$STAMP@example.invalid"
 
+# Preserve whatever Stripe settings the install had before this test.
+SNAP=$(wpcli 'echo base64_encode(wp_json_encode(["bd_stripe_mode"=>get_option("bd_stripe_mode",null),"bd_stripe_secret_key"=>get_option("bd_stripe_secret_key",null),"bd_stripe_webhook_secret"=>get_option("bd_stripe_webhook_secret",null),"bd_stripe_event_ids"=>get_option("bd_stripe_event_ids",null),"bd_stripe_outcomes"=>get_option("bd_stripe_outcomes",null)]));')
+restore_wp() { wpcli "\$s=json_decode(base64_decode('$SNAP'),true); foreach(\$s as \$k=>\$v){ if(\$v===null) delete_option(\$k); else update_option(\$k,\$v,false); }" >/dev/null; }
+trap restore_wp EXIT
+
 wpcli "update_option('bd_stripe_webhook_secret','$SECRET',false); update_option('bd_stripe_secret_key','sk_test_http',false); update_option('bd_stripe_mode','test',false); delete_option('bd_stripe_event_ids');" >/dev/null
 UID_=$(wpcli "\$u=wp_insert_user(['user_login'=>'stripe.http.$STAMP','user_email'=>'$EMAIL','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber','display_name'=>'Stripe HTTP']); if(is_wp_error(\$u)){echo 0;}else{update_user_meta(\$u,'bd_customer','$CUSTOMER');echo \$u;}")
 [ "${UID_:-0}" -gt 0 ] && pass "test-user" || bad "test-user" "$UID_"
@@ -87,8 +92,7 @@ payload customer.created.unknown "$TMP/unknown.json" a
 code=$(post "$TMP/unknown.json")
 grep -q '"ignored":true' "$TMP/body" && pass "unknown-ignored" || bad "unknown-ignored" "$(head -c 160 "$TMP/body")"
 
-# cleanup secrets
-wpcli "delete_option('bd_stripe_webhook_secret'); delete_option('bd_stripe_secret_key'); delete_option('bd_stripe_mode');" >/dev/null
+# cleanup secrets and local settings
 rm -rf "$TMP"
 echo ""
 echo "$ok passed, $fail failed"

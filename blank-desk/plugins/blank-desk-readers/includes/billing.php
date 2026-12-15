@@ -6,11 +6,17 @@
  * In WordPress the state is user meta, written only by bd_apply_entitlement().
  *
  * Configuration, highest first:
- *   define('BD_STRIPE_SECRET_KEY','sk_test_...');
+ *   define('BD_STRIPE_SECRET_KEY','sk_test_...');   // sk_ or rk_ (restricted) key
  *   define('BD_STRIPE_WEBHOOK_SECRET','whsec_...');
  *   define('BD_STRIPE_MODE','test');          // test | live
- *   env BD_STRIPE_SECRET_KEY / BD_STRIPE_WEBHOOK_SECRET / BD_STRIPE_MODE
- *   options bd_stripe_secret_key / bd_stripe_webhook_secret   (dev and tests only)
+ *   define('BD_STRIPE_PRICES','{"digital":600}');   // plan => cents
+ *   define('BD_STRIPE_PERIODS','{"digital":"month"}'); // plan => month | year
+ *   define('BD_STRIPE_CURRENCY','eur');
+ *   env BD_STRIPE_SECRET_KEY / BD_STRIPE_WEBHOOK_SECRET / BD_STRIPE_MODE /
+ *       BD_STRIPE_PRICES / BD_STRIPE_PERIODS / BD_STRIPE_CURRENCY
+ *   options bd_stripe_secret_key / bd_stripe_webhook_secret / bd_stripe_mode /
+ *       bd_stripe_prices / bd_stripe_periods / bd_stripe_currency
+ *       (Readers admin Stripe settings screen; wp-config/env wins)
  *
  * A test-mode config refuses a live secret key. The webhook needs the raw body and a valid
  * Stripe-Signature; nothing is trusted from the JSON alone.
@@ -35,11 +41,19 @@ function bd_stripe_config(): array {
     $prices=is_array($rawPrices)?$rawPrices:(is_string($rawPrices)?(json_decode($rawPrices,true)?:[]):[]);
     $clean=[];
     foreach((array)$prices as $plan=>$cents){ $plan=sanitize_key((string)$plan); $cents=(int)$cents; if($plan!==''&&$cents>0) $clean[$plan]=$cents; }
+    $rawPeriods=defined('BD_STRIPE_PERIODS')?constant('BD_STRIPE_PERIODS'):'';
+    if($rawPeriods===''||$rawPeriods===null){ $v=getenv('BD_STRIPE_PERIODS'); if($v!==false&&$v!=='') $rawPeriods=$v; }
+    if($rawPeriods===''||$rawPeriods===null){ $o=get_option('bd_stripe_periods',''); if($o!==''&&$o!==null) $rawPeriods=$o; }
+    $rawPeriods=is_array($rawPeriods)?$rawPeriods:(is_string($rawPeriods)?(json_decode($rawPeriods,true)?:[]):[]);
+    $periods=[];
+    foreach(array_keys($clean) as $plan){ $p=strtolower((string)($rawPeriods[$plan]??'')); $periods[$plan]=$p==='year'?'year':($p==='month'?'month':($plan==='annual'?'year':'month')); }
+    foreach((array)$rawPeriods as $plan=>$p){ $plan=sanitize_key((string)$plan); $p=strtolower((string)$p); if($plan!==''&&in_array($p,['month','year'],true)) $periods[$plan]=$p; }
     return [
         'mode'=>$mode,
         'secret_key'=>$pick('BD_STRIPE_SECRET_KEY','BD_STRIPE_SECRET_KEY','bd_stripe_secret_key'),
         'webhook_secret'=>$pick('BD_STRIPE_WEBHOOK_SECRET','BD_STRIPE_WEBHOOK_SECRET','bd_stripe_webhook_secret'),
         'prices'=>$clean,
+        'periods'=>$periods,
         'currency'=>strtolower($pick('BD_STRIPE_CURRENCY','BD_STRIPE_CURRENCY','bd_stripe_currency') ?: 'usd'),
     ];
 }
@@ -47,6 +61,8 @@ function bd_stripe_configured(): bool { $c=bd_stripe_config(); return $c['webhoo
 function bd_stripe_misconfigured(): string {
     $c=bd_stripe_config();
     if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return 'live_key_in_test_mode';
+    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'rk_live_')) return 'live_key_in_test_mode';
+    if($c['mode']==='live'&&(str_starts_with($c['secret_key'],'sk_test_')||str_starts_with($c['secret_key'],'rk_test_'))) return 'test_key_in_live_mode';
     if($c['webhook_secret']!==''&&!str_starts_with($c['webhook_secret'],'whsec_')) return 'bad_webhook_secret_shape';
     return '';
 }
@@ -178,6 +194,8 @@ function bd_stripe_apply_event(array $event,string $source='webhook'): array {
     $plan=(string)($norm['plan']??''); if($plan==='') $plan=(string)get_user_meta($uid,'bd_plan',true) ?: 'free';
     $status=(string)$norm['status'];
     bd_apply_entitlement($uid,$plan,$status,(string)$norm['customer']);
+    $until=(int)($norm['until']??0);
+    if($until>0&&$status==='active') update_user_meta($uid,'bd_access_until',gmdate('Y-m-d H:i:s',$until));
     update_user_meta($uid,'bd_stripe_last_event',['id'=>$id,'type'=>$type,'kind'=>$norm['kind'],'occurred_at'=>(int)$norm['occurred_at']]);
     if($id!=='') bd_stripe_mark_seen($id);
     bd_audit($uid,'stripe:'.$id,(string)$norm['kind'].':'.$status,'ok');
@@ -196,7 +214,7 @@ function bd_stripe_api_get(string $path,array $params): ?array {
     if(is_array($via)) return $via;
     $c=bd_stripe_config();
     if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return null;
-    if($c['secret_key']==='') return null;
+    if($c['secret_key']===''||bd_stripe_misconfigured()!=='') return null;
     $url='https://api.stripe.com/v1/'.$path.'?'.http_build_query($params);
     $res=wp_remote_get($url,['timeout'=>20,'headers'=>['Authorization'=>'Basic '.base64_encode($c['secret_key'].':')]]);
     if(is_wp_error($res)) return null;
@@ -238,7 +256,7 @@ function bd_stripe_reconcile_write(array $out): array {
 function bd_stripe_reconcile(): array {
     $c=bd_stripe_config();
     if($c['secret_key']==='') return bd_stripe_reconcile_write(['status'=>'not_configured','applied'=>0,'checked'=>0]);
-    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return bd_stripe_reconcile_write(['status'=>'misconfigured','error'=>'live_key_in_test_mode','applied'=>0,'checked'=>0]);
+    $bad=bd_stripe_misconfigured(); if($bad!=='') return bd_stripe_reconcile_write(['status'=>'misconfigured','error'=>$bad,'applied'=>0,'checked'=>0]);
     $cursor=(int)get_option('bd_stripe_reconcile_cursor',0);
     $applied=0; $checked=0; $max=$cursor; $pages=0; $after=null;
     while($pages<10){
@@ -300,7 +318,7 @@ function bd_stripe_api_post(string $path,array $params): ?array {
     if(is_array($via)) return $via;
     $c=bd_stripe_config();
     if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return null;
-    if($c['secret_key']==='') return null;
+    if($c['secret_key']===''||bd_stripe_misconfigured()!=='') return null;
     $res=wp_remote_post('https://api.stripe.com/v1/'.$path,[
         'timeout'=>20,
         'headers'=>['Authorization'=>'Basic '.base64_encode($c['secret_key'].':')],
@@ -335,22 +353,23 @@ function bd_billing_ensure_customer(int $uid): string {
 function bd_billing_checkout(int $uid,string $plan): array {
     $c=bd_stripe_config(); $plan=sanitize_key($plan);
     if($c['secret_key']==='') return ['error'=>'not_configured'];
-    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return ['error'=>'live_key_in_test_mode'];
+    $bad=bd_stripe_misconfigured(); if($bad!=='') return ['error'=>$bad];
     $amount=(int)($c['prices'][$plan]??0);
     if($amount<=0) return ['error'=>'no_price'];
     $customer=bd_billing_ensure_customer($uid);
     if($customer==='') return ['error'=>'no_customer'];
     $urls=[
-        'success'=>bd_account_url('dashboard').'?bd_checkout=paid',
+        'success'=>bd_account_url('dashboard').'?bd_checkout=paid&session_id={CHECKOUT_SESSION_ID}',
         'cancel'=>bd_account_url('dashboard').'?bd_checkout=cancelled',
     ];
-    return bd_billing_adapter()->checkout($customer,$plan,['amount'=>$amount,'currency'=>$c['currency'],'urls'=>$urls,'metadata'=>['bd_user_id'=>strval($uid)]]);
+    $period=(string)($c['periods'][$plan]??($plan==='annual'?'year':'month'));
+    return bd_billing_adapter()->checkout($customer,$plan,['amount'=>$amount,'currency'=>$c['currency'],'urls'=>$urls,'metadata'=>['bd_user_id'=>strval($uid)],'period'=>$period]);
 }
 
 function bd_billing_portal(int $uid): array {
     $c=bd_stripe_config();
     if($c['secret_key']==='') return ['error'=>'not_configured'];
-    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return ['error'=>'live_key_in_test_mode'];
+    $bad=bd_stripe_misconfigured(); if($bad!=='') return ['error'=>$bad];
     $customer=bd_billing_ensure_customer($uid);
     if($customer==='') return ['error'=>'no_customer'];
     return bd_billing_adapter()->portal($customer);
@@ -398,7 +417,7 @@ function bd_billing_prices(): array {
 function bd_stripe_refund(string $paymentIntent,string $charge='',int $amount=0,string $reason=''): array {
     $c=bd_stripe_config();
     if($c['secret_key']==='') return ['error'=>'not_configured'];
-    if($c['mode']==='test'&&str_starts_with($c['secret_key'],'sk_live_')) return ['error'=>'live_key_in_test_mode'];
+    $bad=bd_stripe_misconfigured(); if($bad!=='') return ['error'=>$bad];
     $paymentIntent=trim($paymentIntent); $charge=trim($charge);
     if($paymentIntent===''&&$charge==='') return ['error'=>'no_payment'];
     $params=[];
@@ -444,6 +463,36 @@ function bd_rest_billing_refund(WP_REST_Request $r): array|WP_Error {
 }
 function bd_rest_billing_prices(WP_REST_Request $r): array {
     return ['prices'=>bd_billing_prices(),'currency'=>bd_stripe_config()['currency']];
+}
+
+/** Save Stripe settings from the Readers admin screen. Empty key fields keep the stored value. */
+function bd_stripe_settings_save(array $in): array {
+    $mode=(string)($in['mode']??'')==='live'?'live':'test';
+    $secret=trim(sanitize_text_field((string)($in['secret_key']??'')));
+    $webhook=trim(sanitize_text_field((string)($in['webhook_secret']??'')));
+    if($secret!==''&&!preg_match('/^(sk|rk)_(test|live)_[A-Za-z0-9_]+$/',$secret)) return ['error'=>'bad_secret_key'];
+    if($secret!==''){
+        $keyMode=str_contains($secret,'_live_')?'live':'test';
+        if($keyMode!==$mode) return ['error'=>'key_mode_mismatch'];
+    }
+    if($webhook!==''&&!str_starts_with($webhook,'whsec_')) return ['error'=>'bad_webhook_secret'];
+    update_option('bd_stripe_mode',$mode,false);
+    if($secret!=='') update_option('bd_stripe_secret_key',$secret,false);
+    if($webhook!=='') update_option('bd_stripe_webhook_secret',$webhook,false);
+    $currency=strtolower(preg_replace('/[^A-Za-z]/','',(string)($in['currency']??'')));
+    if(strlen($currency)!==3) $currency='usd';
+    update_option('bd_stripe_currency',$currency,false);
+    $prices=[]; $periods=[];
+    foreach(['digital','premium','annual'] as $plan){
+        $cents=max(0,(int)($in['price'][$plan]??0));
+        if($cents>0) $prices[$plan]=$cents;
+        $period=((string)($in['period'][$plan]??''))==='year'?'year':'month';
+        $periods[$plan]=$period;
+    }
+    update_option('bd_stripe_prices',$prices,false);
+    update_option('bd_stripe_periods',$periods,false);
+    if(function_exists('bd_audit')) bd_audit(0,'stripe:settings','save','ok');
+    return ['ok'=>true];
 }
 
 /* Dashboard forms. POST to admin-post and redirect to the provider page. */

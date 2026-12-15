@@ -1,6 +1,6 @@
 # Privacy policy — Blank Desk (Plain Global)
 
-Version: 1.0.0. Last updated: 2026-12-15.
+Version: 1.1.1. Last updated: 2026-12-15.
 
 This document describes what Blank Desk stores and what it does not store. It is the
 source for the site privacy policy page. Publish it as-is or adapt the wording.
@@ -30,13 +30,32 @@ source for the site privacy policy page. Publish it as-is or adapt the wording.
 - City-level detail is never stored.
 - Retention: the shared policy (default 90 days).
 
+### 4. Votes on articles and announcements (native reader votes)
+- Only signed-in accounts can vote on published articles (`bd_story`) and
+  announcements (`post`). Guests can read totals only.
+- One row per reader and item is stored in the site's `bd_votes` table: the
+  account user id, the content item id, the vote value (`1` for up or `-1` for
+  down), and the time the row was created and last changed. A reader can change
+  or withdraw a vote. Withdrawing deletes the row.
+- Vote rows hold no IP address, no browser details and no cookie id. Voting uses
+  only the existing login cookie and a local script. It makes no third-party
+  call.
+- Page HTML holds no vote counts and no reader vote state. Counts and the
+  reader's own vote load from the local `/blank-desk/v1/votes/{id}` route with
+  no-cache headers.
+- The readers plugin's privacy export and erase actions include a reader's vote
+  rows. Inactive account anonymisation, account delete and permanent post delete
+  also remove the matching vote rows.
+
 ## What we do NOT store
 
-- No IP address (read in memory only for the country lookup).
-- No user agent.
-- No cookie id or fingerprint.
+- No readable IP address. The statistics code reads the IP in memory only for the
+  country lookup. Vote rows store no IP address at all.
+- No raw user agent.
+- No cookie id. Vote rows store no visitor id and no browser data (see section 4).
 - No session id.
-- No user id for anonymous visitors.
+- No user id for anonymous visitors. Signed-in votes store the account user id (see
+  section 4).
 - No page URL in the statistics tables.
 - No full referrer URL.
 
@@ -64,6 +83,9 @@ Lower levels store less. The default is full for backward compatibility with exi
 - One shared retention value (default 90 days) applies to view counts, country rows
   and heatmap rows.
 - Consent log rows are kept 365 days.
+- Votes stay while the reader account and the content exist. Reader privacy
+  erase, inactive account anonymisation, account delete and permanent post delete
+  remove the matching vote rows. The operator can erase them on request.
 - A daily purge removes rows older than the window. The operator can also purge now
   from the Consent admin screen.
 
@@ -79,7 +101,8 @@ Lower levels store less. The default is full for backward compatibility with exi
 ## Your rights
 
 - You can ask what we store about you. For anonymous visitors we store no personal
-  data at all.
+  data at all. For a signed-in account, the readers plugin's privacy export
+  includes vote rows, and its privacy erase removes them.
 - You can withdraw consent at any time; the choice cookie is cleared and scripts stop.
 - You can ask for deletion of your consent log row; contact the site operator.
 

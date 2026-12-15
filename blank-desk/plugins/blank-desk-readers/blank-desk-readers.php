@@ -18,6 +18,8 @@ require_once __DIR__.'/includes/mailer.php';
 require_once __DIR__.'/includes/billing.php';
 require_once __DIR__.'/includes/prefs.php';
 require_once __DIR__.'/includes/saved.php';
+require_once __DIR__.'/includes/votes.php';
+require_once __DIR__.'/includes/wp-ulike.php';
 require_once __DIR__.'/includes/newsletter.php';
 require_once __DIR__.'/includes/campaign.php';
 require_once __DIR__.'/includes/retention.php';
@@ -49,7 +51,8 @@ add_action('init',function(){
     $flags=get_option('bd_feature_flags',[]);
     if(!is_array($flags)) $flags=[];
     $defaults=['referral'=>['percent'=>100,'enabled'=>true],'first-click-free'=>['percent'=>100,'enabled'=>true],
-        'engagement'=>['percent'=>0,'enabled'=>false],'coupons'=>['percent'=>0,'enabled'=>false]];
+        'engagement'=>['percent'=>0,'enabled'=>false],'coupons'=>['percent'=>0,'enabled'=>false],
+        'votes'=>['percent'=>100,'enabled'=>false]];
     $changed=false;
     foreach($defaults as $k=>$v){ if(!isset($flags[$k])){ $flags[$k]=$v; $changed=true; } }
     if($changed) update_option('bd_feature_flags',$flags);
@@ -134,6 +137,7 @@ function bd_export_reader($email,$page=1){
             ['name'=>'Subscription','value'=>(string)get_user_meta($u->ID,'bd_subscription_status',true)],
             ['name'=>'Preferences','value'=>wp_json_encode(bd_prefs_for_user($u->ID))],
         ];
+        if(function_exists('bd_vote_export_for_user')) $rows[]=['name'=>'Votes','value'=>wp_json_encode(bd_vote_export_for_user($u->ID))];
     }
     $prefs=bd_prefs_get();
     return ['data'=>[['group_id'=>'bd-readers','group_label'=>'Reader','item_id'=>1,'data'=>$rows?:[['name'=>'Preferences','value'=>wp_json_encode($prefs)]]]],'done'=>true];
@@ -145,6 +149,7 @@ function bd_erase_reader($email,$page=1){
     // Email alone is never authorization: a verified privacy request must exist.
     if(!$u || !bd_privacy_request_verified($email)) return ['items_removed'=>false,'items_retained'=>true,'messages'=>['Deletion requires a verified request.'],'done'=>true];
     foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login','bd_access_until','bd_email_verified','bd_email_verify_hash','bd_email_verify_expires','bd_metered_reads','bd_metered_month'] as $k) delete_user_meta($u->ID,$k);
+    if(function_exists('bd_vote_forget_user')) bd_vote_forget_user($u->ID);
     $anon='deleted+'.$u->ID.'@example.invalid'; $plain=strtolower($u->user_email);
     $wpdb->update("{$wpdb->prefix}bd_newsletter",['email'=>$anon,'status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['email'=>$plain]);
     $wpdb->update("{$wpdb->prefix}bd_consent",['email'=>$anon],['email'=>$plain]);
