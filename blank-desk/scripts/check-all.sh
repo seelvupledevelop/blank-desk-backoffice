@@ -121,7 +121,7 @@ case "$REPORT_ABS" in
     # next report say the tree was dirty.
     GIT_DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null \
       | grep -v -F -e " $REL_REPORT" \
-      | grep -v -E " ${GIT_PREFIX}reports/check-all-[a-z0-9.-]+\\.txt$" \
+      | grep -v -E " ${GIT_PREFIX}reports/check-all-[A-Za-z0-9.-]+\\.txt$" \
       | wc -l | tr -d ' ')
     ;;
 esac
