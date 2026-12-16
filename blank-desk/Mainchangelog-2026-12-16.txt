@@ -840,4 +840,4 @@ VERIFIED
     same browser check passes (twentytwentyfive); test pages and uploads
     removed; front pages HTTP 200 on both stacks.
   * Committed grid plugin, command map and changelog in blank-desk-backoffice
-    (commit 5894f5a) and pushed to origin/main.
+    (commit aef1859) and pushed to origin/main.
