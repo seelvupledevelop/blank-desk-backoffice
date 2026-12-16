@@ -33,6 +33,7 @@ Other docs in `docs/`:
 | `operator-runbook.md` | Fresh install, doctor, restore, rollback, cron, and the steps that need production keys. |
 | `release-report.md` | What exists, what is tested, and the real counts for this release. |
 | `operator-release-notes-2026-12-16.md` | Operator guide for the 30 new commands and the confirm rule. |
+| `operator-command-notes.md` | Operator notes for the older 71 commands, grouped by feature. |
 | `command-reference.md` | Generated list of all commands from the command schema. Do not edit by hand. |
 | `mcp-tools.md` | Generated list of all MCP tools with scope, confirm flag and description. Do not edit by hand. |
 | `upgrade-path.md` | How a desk moves to a new release and keeps paid reader state. |

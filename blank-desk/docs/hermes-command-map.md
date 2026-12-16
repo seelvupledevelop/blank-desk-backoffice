@@ -1,5 +1,8 @@
 # Hermes AI Command Map
 
+This file is `docs/hermes-command-map.md` in `blank-desk-backoffice/blank-desk`.
+The plugin README is `README.md` in the same folder.
+
 Hermes AI (and the MCP server) can only do what the command registry exposes.
 This map lists every feature, the commands that exist, and what is still missing.
 Read first, then plan, then write. Destructive tools need `confirm=true`.
@@ -7,6 +10,8 @@ Any tool accepts `dry_run=true` to preview without changing anything.
 
 - New on 2026-12-16: 30 commands (23 Hermes + 7 Grid Elements). See
   `docs/operator-release-notes-2026-12-16.md` for the operator guide.
+- Older 71 commands: see `docs/operator-command-notes.md` for the operator notes
+  by group (inputs, steps, audit rows and errors).
 - Generated from the command schema (do not edit by hand): `docs/command-reference.md`
   (all commands) and `docs/mcp-tools.md` (all MCP tools). Run
   `sh scripts/generate-command-docs.sh` after a command change. Check-all fails when
@@ -230,7 +235,7 @@ All 16 feature groups now have a write command:
 - CI workflow: `.github/workflows/ci.yml` runs on push with `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt` from the repo root.
 - Local checks: `bash blank-desk/scripts/ci-local.sh`, `bash blank-desk/scripts/ci-test.sh`, `bash blank-desk/scripts/check-all.sh --both --install`.
 - Command catalog: `blank-desk/plugins/blank-desk-automation/schemas/commands.json` (`count: 101`, `catalog_endpoint: /blank-desk/v1/ai/catalog`). It is generated from `bd_hermes_command_registry()` by `scripts/generate-command-docs.php`; there is no second catalog at the suite root.
-- Docs: `blank-desk/docs/hermes-command-map.md` (this map), `blank-desk/docs/operator-release-notes-2026-12-16.md` (30 new commands and the confirm rule), `blank-desk/docs/command-reference.md` and `blank-desk/docs/mcp-tools.md` (generated), `blank-desk/docs/skills.md`, `blank-desk/docs/architecture/06-hermes-api.md`, `blank-desk/docs/mcp-server.md`.
+- Docs: `blank-desk/docs/hermes-command-map.md` (this map), `blank-desk/docs/operator-release-notes-2026-12-16.md` (30 new commands and the confirm rule), `blank-desk/docs/operator-command-notes.md` (older 71 commands by group), `blank-desk/docs/command-reference.md` and `blank-desk/docs/mcp-tools.md` (generated), `blank-desk/docs/skills.md`, `blank-desk/docs/architecture/06-hermes-api.md`, `blank-desk/docs/mcp-server.md`.
 
 ## Grid Elements theme check (GRID-010, 2026-12-16)
 

@@ -4,11 +4,15 @@ This release adds 30 commands to Hermes AI and the MCP server: 23 Hermes command
 7 Grid Elements commands. They use the same runner as the older commands: permission
 check, input check, `dry_run`, the confirm rule, and one audit row per call.
 
+Guides:
+
+- `docs/operator-command-notes.md` — operator notes for the older 71 commands.
+- `docs/hermes-command-map.md` — the feature map for operators.
+
 Full lists (generated from the command schema, do not edit by hand):
 
 - `docs/command-reference.md` — all 101 commands.
 - `docs/mcp-tools.md` — all 101 MCP tools.
-- `docs/hermes-command-map.md` — the feature map for operators.
 
 ## How to call a command
 
@@ -28,7 +32,9 @@ Full lists (generated from the command schema, do not edit by hand):
   `execute-plan` and `set-plugin-state`.
 - `replay-delivery` also needs `confirm=true`, though its kind is `write`.
 - Any command accepts `dry_run=true`. It validates the input and returns a preview without
-  writing. `dry_run` runs before the confirm check, so a preview does not need `confirm=true`.
+  writing. On REST and Hermes, `dry_run` runs before the confirm check, so a preview does
+  not need `confirm=true`. Through MCP, safe mode checks `confirm=true` first; send
+  `confirm=true` with `dry_run=true` to preview a destructive tool.
 - Every call checks the caller's ability. A service identity needs the ability in its Guard
   allowlist. A site admin (`manage_options`) passes the shared gate; some handlers, such as
   the ads decisions and backup and migration, also check `manage_options` inside the handler.

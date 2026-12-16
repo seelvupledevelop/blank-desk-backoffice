@@ -1,5 +1,6 @@
 > Current suite (25 plugins): see `blank-desk/README.md` for the plugin list, the podcast player and checks.
-> MCP server: `blank-desk/docs/mcp-server.md`. Release zips: `blank-desk/dist/`.
+> MCP server: `blank-desk/docs/mcp-server.md`. Hermes command map: `blank-desk/docs/hermes-command-map.md`.
+> Operator notes: `blank-desk/docs/operator-release-notes-2026-12-16.md` and `blank-desk/docs/operator-command-notes.md`. Release zips: `blank-desk/dist/`.
 > The `change-*` sections below are the older desk plugins kept for legacy compatibility.
 
 Blank Desk — plain WordPress back office for one newspaper

@@ -37,6 +37,9 @@ Episodes and show settings live in Blank Desk → Podcast. The MP3 plays in the 
 Spotify reads `/feed/podcast/` or `/feed/podcast/{show}/`; submit that URL in Spotify for Podcasters. No Spotify API call is made from the site.
 
 ## AI and MCP
+- Command map: `docs/hermes-command-map.md` lists every feature and every Hermes AI / MCP command.
+- Operator notes: `docs/operator-release-notes-2026-12-16.md` (30 new commands and the confirm rule) and `docs/operator-command-notes.md` (older 71 commands by group).
+- Generated lists: `docs/command-reference.md` (all commands), `docs/mcp-tools.md` (all MCP tools) and `plugins/blank-desk-automation/schemas/commands.json` (the command schema). Rebuild them with `sh scripts/generate-command-docs.sh`.
 - MCP endpoint: `/wp-json/blank-desk/v1/mcp` (bearer key, scopes, safe mode, audit).
 - AI by command: `/blank-desk/v1/ai/{command}` and `/commands/execute` require `bd_rest_can_write` (signed-in editor or service membership).
 - Webhooks: `/blank-desk/v1/webhooks/{provider}` is public but verifies provider signatures internally before acting.
@@ -66,4 +69,4 @@ docker compose -f docker-compose.staging.yml --profile cli run --rm cli \
   --allow-root eval-file wp-content/plugins/blank-desk-media/tests/live-media.php
 ```
 
-Docs: `docs/` (architecture, route contract, permission matrix, runbook, MCP server, release report).
+Docs: `docs/` (architecture, route contract, permission matrix, runbook, MCP server, release report, Hermes command map `hermes-command-map.md`, operator command notes `operator-command-notes.md`).
