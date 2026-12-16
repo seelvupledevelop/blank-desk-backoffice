@@ -34,7 +34,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
   Stories, ads, paywall, media, consent, mail, social, newsletter, front page, newspaper
   layout/versions, editions, plugins, SEO, redirects, readers, newsdesk, market, wire, series,
   blocks, presentations, compat migration, backup, jobs and StatDesk all have write commands.
-- Command count: 101 commands in the registry (94 base + 7 Grid Elements).
+- Command count: 105 commands in the registry (98 base + 7 Grid Elements).
 
 ## Map by feature
 
@@ -80,6 +80,13 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `grid-restore` (write, grid:write) — restore one saved version as a new version.
 - Scopes: `grid:read`, `grid:plan`, `grid:write`. Guard falls back to stories:read, stories:plan, front:write when a new scope is not listed.
 - Hermes webhook: `POST /wp-json/blank-desk/v1/grid-webhook`, HMAC-SHA256 in `x-signature` over the raw body (secret `bdg_webhook_secret`, then `bd_webhook_secret_grid`, `bd_webhook_secret_hermes-grid`, `bd_webhook_secret`). Body `{"command":"grid-apply","params":{"key":"front","operations":[...],"note":"..."}}`. Actor: option `bdg_webhook_user`, else first administrator. Replay guard on body hash. Outbound event: `grid.updated`.
+
+### Story importance (blank-desk-story-importance)
+- `get-story-importance` (read, importance:read) — read score, tier, reasons, popup flag and homepage weight for one story.
+- `set-story-importance` (write, importance:write) — save tier, score, reasons, evidence, popup flag, popup expiry and homepage weight for one story. Partial input keeps the other fields.
+- `list-important-stories` (read, importance:read) — list stories by desk, language, tier, minimum score, popup flag and time window.
+- `clear-story-importance` (destructive, importance:write) — remove the saved importance record for one story. Needs `confirm=true`.
+- Webhook event: `story.importance_changed`.
 
 ### Ads
 - `propose-placement` (write) — propose an ad placement (waits for operator approval).

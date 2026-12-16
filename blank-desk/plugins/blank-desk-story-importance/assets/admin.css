@@ -1,0 +1,5 @@
+/* Story Importance admin styles. Neutral fallback; works with any theme. */
+.bd-imp-box p { margin: 0 0 10px; }
+.bd-imp-box label { display: inline-block; }
+.bd-imp-box input[type="number"] { width: 80px; }
+.bd-imp-filter { margin: 12px 0 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

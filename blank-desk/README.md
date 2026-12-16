@@ -1,6 +1,6 @@
 # Blank Desk plugins
 
-28 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
+29 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
 Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root.
 
 ## Plugins
@@ -31,6 +31,7 @@ Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root
 - blank-desk-mcp: MCP server endpoint, hashed keys, scopes, safe mode, dry run, audit, WP-CLI. Docs: `docs/mcp-server.md`.
 - blank-desk-antispam: local self-learning comment and contact form spam filter, quarantine, blocklists, Elementor/CF7/Jetpack/WPForms hooks. Docs: `docs/antispam-plugin.md`.
 - blank-desk-ad-tracker-notice: floating reader notice when the Advert block or statistics tracker is on, with ad/tracker controls and an admin warning. Docs: `docs/ad-tracker-notice-plugin.md`.
+- blank-desk-story-importance: one importance record per story (tier, score, reasons, evidence, popup flag, homepage weight), story edit box, helpers and commands. Docs: `docs/story-importance-plugin.md`.
 
 ## Podcast player
 Shortcode: `[bd_podcast_player show="main"]`. Empty `episode` shows the newest episode of the show; `episode="GUID"` pins one episode; `cover="https://..."` overrides the cover.

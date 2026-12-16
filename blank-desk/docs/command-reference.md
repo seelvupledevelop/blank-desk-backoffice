@@ -3,8 +3,8 @@
 Generated from the single command schema (`bd_hermes_command_registry()`) by
 `scripts/generate-command-docs.php`. Do not edit by hand.
 
-- Commands: 101
-- Read: 53, write: 37, plan: 5, destructive: 6
+- Commands: 105
+- Read: 55, write: 38, plan: 5, destructive: 7
 - Call a command with `POST /wp-json/blank-desk/v1/ai/{command}`, as an MCP tool with the same name,
   or from the Blank Desk automation screen.
 - Every call checks permission and schema, accepts `dry_run=true`, and writes one audit row
@@ -21,6 +21,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `bulk-move-section` | write | stories:plan | `ids`, `section` | Move a list of stories to one section. |
 | `bulk-publish` | plan | stories:plan | `ids` | Plan a publish for a list of stories. Writes a plan only. |
 | `cancel-job` | write | jobs:write | `id` | Cancel one queued, running or failed background job item. |
+| `clear-story-importance` | destructive | importance:write | `story_id` | Remove the saved importance record and cache for one story, so it returns to automatic. Safe mode: pass confirm=true. |
 | `comment-queue` | read | stories:read | — | Read the QuillDesk comment moderation queue: author name, text, status and counts. No e-mail addresses or IP addresses. |
 | `consent-purge` | destructive | consent:write | — | Delete consent log rows older than the retention window. Safe mode: pass confirm=true. |
 | `consent-settings-save` | write | consent:write | — | Save consent banner and category text settings. |
@@ -39,6 +40,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `get-global-front-page` | read | front:read | — | Read the Global desk front-page list: story IDs and their titles, status, desk and URL. |
 | `get-newspaper-layout` | read | newspaper:read | — | Read the newspaper layout for one edition (YYYY-MM-DD) or the latest edition. Admin or a service identity with the newspaper:read scope. |
 | `get-presentations` | read | presentations:read | — | Read PageDesk front-page presentation settings for one desk and language. |
+| `get-story-importance` | read | importance:read | `story_id` | Read score, tier, reasons, popup flag and homepage weight for one story. |
 | `grid-apply` | write | grid:write | `key` | Apply grid changes: pin articles, create carousels, place widgets, move, resize or remove elements. Needs a note and saves a new version. With draft=true it only plans and writes nothing. |
 | `grid-autoplan` | plan | grid:plan | `key` | Plan the front page from a short brief: top_story, section, story_count, ad_cells. Uses the story catalog and returns pin, carousel, list, heading and ad operations. Writes nothing. |
 | `grid-create` | write | grid:write | `key` | Create an empty page grid with a key and title. |
@@ -55,6 +57,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `list-editorial-templates` | read | stories:read | — | List story templates with their block counts. Pass a name to read one template. |
 | `list-failed-deliveries` | read | webhooks:read | — | List webhook delivery rows by status (failed by default) with endpoint, attempts and last error. Payloads are not returned. |
 | `list-flags` | read | site:read | — | Read the feature flags of the suite (referral, first-click-free, engagement, coupons and any other flag). |
+| `list-important-stories` | read | importance:read | — | List stories by desk, language, tier, minimum score, popup flag and time window. |
 | `list-issues` | read | stories:read | — | List QuillDesk issues for one desk, or the published issue archive. |
 | `list-job-queue` | read | jobs:read | — | Read the JobDesk background queue: counts by status and kind, the runner in use, and recent queue items. No job payloads, targets or message data. |
 | `list-jobs` | read | jobs:read | — | Read the automation job queue: recent jobs, one kind or one status, plus queued, failed and refused counts per kind. No job payloads, targets or message data. |
@@ -107,6 +110,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `seo-settings-save` | write | seo:write | — | Save SEO settings: canonical base URL, hreflang, sitemap and draft noindex flags. |
 | `seo-status` | read | site:read | — | Read LumenDesk search status: full-text search, sitemap URLs and published story count. |
 | `set-plugin-state` | destructive | plugins:manage | `plugin`, `active` | Activate or deactivate one Blank Desk plugin. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `set-story-importance` | write | importance:write | `story_id` | Set tier, score, reasons, evidence, popup flag, popup expiry and homepage weight for one story. Partial input keeps the other fields. |
 | `site-stats` | read | stats:read | — | Read site statistics: views per story, desk and language, StatDesk geo and heat totals, most read stories and conversion counts. No personal data. |
 | `site-status` | read | site:read | — | Read site health: WordPress and PHP version, plugin counts, schema version, desks, tools. |
 | `statdesk-refresh` | write | stats:write | — | Recompute the StatDesk totals for the last 30 days and save the summary cache. |

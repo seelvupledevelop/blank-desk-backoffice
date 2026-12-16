@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/../plugins/blank-desk-core/src/BlankDesk.php';
+require __DIR__.'/../plugins/blank-desk-story-importance/src/Model.php';
 use EclecticEdition\BlankDesk\{Editions,Sections,Routes,Slug,Workflow,Access,Idempotency,BulkPlan,Paywall,BillingFake,Podcast,Ads,Blocks,Search,Privacy,SocialJobs,VideoConsent,Sitemaps,Canonical,Redirects,ExportVerify,Plans,Prefs,Retention,BillingAdapter,StripeSignature,StripeEvent,StripeBilling};
 $fail=0;$ok=0;
 function check(string $n,bool $c){global $fail,$ok;echo($c?"PASS":"FAIL")." $n\n";$c?$ok++:$fail++;}
@@ -128,4 +129,30 @@ check('stripe-checkout-via-transport', ($ls['url']??'')==='https://checkout.stri
 check('stripe-checkout-no-price', (new StripeBilling('sk_test_x',fn()=>null))->checkout('cus_x','digital')===['error'=>'no_price']);
 check('stripe-portal-no-transport', (new StripeBilling('sk_test_x'))->portal('cus_x')===['error'=>'api_failed']);
 check('stripe-portal-no-customer', $live->portal('')===['error'=>'no_customer']);
+
+// Story Importance pure model.
+$M='\EclecticEdition\BlankDesk\StoryImportance\Model';
+check('importance-tier-valid',$M::validTier('breaking')&&!$M::validTier('urgent'));
+check('importance-tier-for-score',$M::tierForScore(10)==='routine'&&$M::tierForScore(40)==='notable'&&$M::tierForScore(70)==='important'&&$M::tierForScore(90)==='breaking');
+check('importance-clamp',$M::clampInt(150,0,100,0)===100&&$M::clampInt(-5,0,100,0)===0&&$M::clampInt('abc',0,100,7)===7);
+check('importance-clean-list',$M::cleanList(" a \n\n b ",5)===['a','b']&&count($M::cleanList(range(1,50),5))===5);
+$impBase=$M::defaultRecord(7);
+$imp=$M::apply($impBase,['tier'=>'important','score'=>72,'reasons'=>['a'],'popup_allowed'=>true,'homepage_weight'=>65]);
+check('importance-apply-fields',$imp['tier']==='important'&&$imp['score']===72&&$imp['reasons']===['a']&&$imp['popup_allowed']===true&&$imp['homepage_weight']===65&&$imp['story_id']===7);
+$impPartial=$M::apply($imp,['homepage_weight'=>90]);
+check('importance-apply-partial',$impPartial['tier']==='important'&&$impPartial['score']===72&&$impPartial['homepage_weight']===90);
+$impScore=$M::apply($imp,['score'=>85]);
+check('importance-score-sets-tier',$impScore['tier']==='breaking'&&$impScore['score']===85);
+$impBad=$M::apply($imp,['tier'=>'urgent']);
+check('importance-bad-tier',isset($impBad['_error'])&&$impBad['_error']==='invalid_tier');
+$impBadDate=$M::apply($imp,['popup_expires_at'=>'tomorrow-ish']);
+check('importance-bad-date',isset($impBadDate['_error'])&&$impBadDate['_error']==='invalid_expires_at');
+check('importance-next-version',$M::nextVersion('0')==='1'&&$M::nextVersion('9')==='10');
+$impRec=$M::defaultRecord(3); $impRec['exists']=true; $impRec['popup_allowed']=true; $impRec['popup_expires_at']='2030-01-01 00:00:00';
+check('importance-popup-open',$M::shouldPopup($impRec,'publish','2029-01-01 00:00:00'));
+check('importance-popup-expired',!$M::shouldPopup($impRec,'publish','2031-01-01 00:00:00'));
+check('importance-popup-draft',!$M::shouldPopup($impRec,'draft','2029-01-01 00:00:00'));
+$impRec['popup_allowed']=false;
+check('importance-popup-off',!$M::shouldPopup($impRec,'publish','2029-01-01 00:00:00'));
+
 echo "\n$ok passed, $fail failed\n";exit($fail?1:0);

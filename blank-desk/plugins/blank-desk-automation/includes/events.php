@@ -80,6 +80,7 @@ function bd_events_catalog(): array {
         'youtube.queued'=>'A private YouTube upload was queued.',
         'ad.placement_proposed'=>'An ad placement was proposed.',
         'grid.updated'=>'A page grid was saved (key, version, element count).',
+        'story.importance_changed'=>'Score, tier, popup flag or homepage weight changed for one story.',
     ];
 }
 

@@ -1157,3 +1157,65 @@ PLAN — AI Desk plugin family (six plugins) — 2026-12-16
   Includes suite upgrade steps (suite 0.2.0, schema target 7), export steps,
   build phases, test checklist and open decisions.
   No plugin code built yet.
+
+========================================================================
+PHASE 1 — AI Desk plugin family: blank-desk-story-importance (PulseDesk) — 2026-12-16
+========================================================================
+  Added plugin blank-desk-story-importance v1.0.0 in
+  blank-desk-backoffice/blank-desk/plugins/blank-desk-story-importance/.
+  * src/Model.php: pure tier, clamp, list, apply and popup rule logic.
+  * includes/store.php: table bd_story_importance (one row per story, unique
+    story_id), post meta cache, get/set/clear/list helpers, delete_post cleanup,
+    action bd_importance_changed and webhook event story.importance_changed.
+  * includes/admin.php: story edit Story Importance box with tier, score,
+    reasons, evidence, popup flag/priority/expiry, homepage weight and Reset
+    to automatic; Story Importance overview screen with tier filter.
+  * includes/commands.php: commands get-story-importance, set-story-importance,
+    list-important-stories, clear-story-importance (destructive).
+  * assets/admin.css, uninstall.php, readme.txt, tests/live-story-importance.php.
+  * Helpers: bd_importance_get, bd_importance_set, bd_importance_clear,
+    bd_importance_list, bd_importance_should_popup; filter
+    bd_importance_should_popup and bd_importance_post_types.
+
+  Suite upgrade (0.1.0 -> 0.2.0, schema target 7 -> 8):
+  * VERSION, suite.json, core constant moved to 0.2.0 by scripts/version.sh.
+  * migrate.php: schema target 8, v8 step creates bd_story_importance and
+    blank-desk-story-importance added to bd_plugin_dirs().
+  * guard: added scopes importance:read, importance:write.
+  * automation events catalog: added story.importance_changed.
+  * suite.json: added plugin entry and live test.
+  * scripts/setup-fresh.sh, scripts/wpcli-setup.sh: activate new plugin.
+  * scripts/export-sellable.sh: exports Wordpress-Story-Importance--PulseDesk.
+  * docker-compose.staging.yml: mounts new plugin in wp, cli and cron.
+  * Regenerated docs/command-reference.md, docs/mcp-tools.md and
+    schemas/commands.json (105 commands, 105 MCP tools); added 4 commands to
+    docs/hermes-command-map.md; added docs/story-importance-plugin.md.
+  * README.md, blank-desk/README.md, blank-desk-backoffice/README.md and
+    PLUGIN-FEATURES-LIST.md updated to 29 plugins, suite 0.2.0.
+  * Synced plugin and activation lists into wordpress-plain,
+    wordpress-plain-optimize and saved-wordpress-plain.
+  * Rebuilt dist/: 29 zips and checksums. Rebuilt sellable library:
+    21 products and checksums including
+    Wordpress-Story-Importance--PulseDesk.
+
+  Synced to Eclectic Edition and EclecticEdition-Hermes-Setup: plugin folder
+  added, setup.sh activation list updated; plugin activated on the local
+  Eclectic site.
+
+TESTED
+  * php -l on all new and changed PHP files: passed.
+  * tests/run.php: 91 passed, 0 failed (14 new importance checks).
+  * Fresh temporary WordPress + MariaDB stack:
+    - live-story-importance.php: 41 passed, 0 failed.
+    - migration v8 ran, installer story-importance, schema to 8.
+    - generate-command-docs.php write: pass 7 fail 0.
+  * Eclectic local site: live-story-importance.php 41 passed, 0 failed.
+  * dist checksums: 29 zips OK; sellable checksums: 21 zips OK;
+    DEC-001 check OK (no tests/ or docs/ in sale zips).
+
+NOT TESTED
+  * No browser visual review of the story edit box or overview screen.
+  * Full plain stack (wordpress-plain/wordpress-plain-optimize) was not started;
+    only plugin copies and setup scripts were synced.
+  * Hermes API/editorial policy docs were not regenerated for Eclectic; that
+    belongs to Phase 7 of the plan.

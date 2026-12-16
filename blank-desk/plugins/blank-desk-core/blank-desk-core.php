@@ -15,7 +15,7 @@ defined('ABSPATH')||exit;
  * The version of the whole suite: the package of 24 plugins, not one plugin. Move it with
  * scripts/version.sh. A desk stamps it in option bd_suite_version, so an install can prove what it runs.
  */
-define('BD_SUITE_VERSION','0.1.0');
+define('BD_SUITE_VERSION','0.2.0');
 
 require_once __DIR__.'/src/BlankDesk.php';
 require_once __DIR__.'/includes/migrate.php'; // version stamps, schema/option migrations

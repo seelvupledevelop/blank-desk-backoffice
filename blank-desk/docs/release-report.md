@@ -1,5 +1,5 @@
 # Release report — 2026-12-14
-- Suite version: 0.1.0
+- Suite version: 0.2.0
 
 ## What exists and is tested
 - 24 plugins, PHP 8.2+, no theme dependency. Prefix `bd_`, namespace `EclecticEdition\BlankDesk`, REST `blank-desk/v1`.

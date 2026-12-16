@@ -1,7 +1,7 @@
 {
   "name": "WordPress Plain Backend",
-  "suite_version": "0.1.0",
-  "schema_target": 6,
+  "suite_version": "0.2.0",
+  "schema_target": 8,
   "php": "8.2",
   "wordpress": "6.5",
   "plugins": [
@@ -116,6 +116,10 @@
     {
       "dir": "blank-desk-ad-tracker-notice",
       "test": "tests/live-ad-tracker-notice.php"
+    },
+    {
+      "dir": "blank-desk-story-importance",
+      "test": "tests/live-story-importance.php"
     }
   ],
   "tables": [
