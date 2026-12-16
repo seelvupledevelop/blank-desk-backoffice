@@ -85,6 +85,7 @@ services:
       - ./plugins/blank-desk-ad-tracker-notice:/var/www/html/wp-content/plugins/blank-desk-ad-tracker-notice
       - ./plugins/blank-desk-story-importance:/var/www/html/wp-content/plugins/blank-desk-story-importance
       - ./plugins/blank-desk-ai-desk:/var/www/html/wp-content/plugins/blank-desk-ai-desk
+      - ./plugins/blank-desk-breaking-popup:/var/www/html/wp-content/plugins/blank-desk-breaking-popup
 
   cli:
     image: wordpress:cli-php8.3
@@ -149,6 +150,7 @@ services:
       - ./plugins/blank-desk-ad-tracker-notice:/var/www/html/wp-content/plugins/blank-desk-ad-tracker-notice
       - ./plugins/blank-desk-story-importance:/var/www/html/wp-content/plugins/blank-desk-story-importance
       - ./plugins/blank-desk-ai-desk:/var/www/html/wp-content/plugins/blank-desk-ai-desk
+      - ./plugins/blank-desk-breaking-popup:/var/www/html/wp-content/plugins/blank-desk-breaking-popup
       - ./scripts:/bd-scripts:ro
       - ./tests:/bd-tests:ro
     working_dir: /var/www/html
@@ -215,6 +217,7 @@ services:
       - ./plugins/blank-desk-ad-tracker-notice:/var/www/html/wp-content/plugins/blank-desk-ad-tracker-notice
       - ./plugins/blank-desk-story-importance:/var/www/html/wp-content/plugins/blank-desk-story-importance
       - ./plugins/blank-desk-ai-desk:/var/www/html/wp-content/plugins/blank-desk-ai-desk
+      - ./plugins/blank-desk-breaking-popup:/var/www/html/wp-content/plugins/blank-desk-breaking-popup
     working_dir: /var/www/html
 
 volumes:

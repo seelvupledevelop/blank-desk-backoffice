@@ -82,6 +82,9 @@ function bd_events_catalog(): array {
         'grid.updated'=>'A page grid was saved (key, version, element count).',
         'story.importance_changed'=>'Score, tier, popup flag or homepage weight changed for one story.',
         'ai.job_updated'=>'An AI Desk job changed state (queued, awaiting approval, approved, rejected, done, failed or blocked).',
+        'popup.requested'=>'A breaking popup was requested for a story (pending or auto-approved).',
+        'popup.shown'=>'A reader saw an approved breaking popup.',
+        'popup.dismissed'=>'A reader closed an approved breaking popup or opened its story.',
     ];
 }
 

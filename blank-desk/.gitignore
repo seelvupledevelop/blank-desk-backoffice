@@ -1,5 +1,11 @@
 reports/check-all-20*.txt
 
+# Local project secrets and runtime data (never commit)
+.env
+.hermes-key
+.ai-desk-webhook-secret
+wordpress/
+
 # A downloaded third-party dev dependency (Action Scheduler), not part of the package.
 dev-plugins/
 

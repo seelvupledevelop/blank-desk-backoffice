@@ -4,6 +4,11 @@ One skill per plugin. Each skill is a small, self-contained capability a Hermes 
 or an MCP client can invoke. Read the command map (`hermes-command-map.md`) for the
 full command list and gaps.
 
+Native Hermes newsroom skills live in `hermes/skills/` with the shared policy
+`hermes/policy/editorial-policy.md`, article contract `hermes/schemas/article-contract.json`,
+and role map `hermes/ai-desk-map.json`. Run `sh install-hermes.sh` to install them.
+For the exact rules of every command, read `docs/command-do-dont.md`.
+
 ## Core
 - **blank-desk-core** — Registries, routes, story type, migrations. Theme-independent base for all other plugins.
   Skills: site-status, get-editions, save-editions, desk-directory, list-plugins, set-plugin-state, get-newspaper-layout, save-newspaper-layout, list-layout-versions, restore-layout-version, get-global-front-page, save-global-front-page.

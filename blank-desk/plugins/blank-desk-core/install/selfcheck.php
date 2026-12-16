@@ -51,7 +51,7 @@ if(function_exists('bd_migrate_status')){
 } else scline('FAIL','schema at target','bd_migrate_status missing');
 
 // ---------- 3. Tables this release needs ----------
-foreach(['bd_jobs','bd_newsletter','bd_idempotency','bd_story_meta','bd_audit','bd_stats','bd_activity','bd_login_log','bd_nl_campaign','bd_mail_log','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_sched_items','bd_redirects','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_consent','bd_newspaper_layout','bd_newspaper_layout_versions','bd_presentations','bdg_grids','bdg_revisions','bd_backups','bd_news_jobs','bd_news_items','bd_news_drafts','bd_news_reviews','bd_news_locks','bd_news_days','bd_news_intake','bd_webhook_endpoints','bd_webhook_outbox','bd_mcp_keys','bd_spam_log','bd_spam_tokens'] as $table){
+foreach(['bd_jobs','bd_newsletter','bd_idempotency','bd_story_meta','bd_audit','bd_stats','bd_activity','bd_login_log','bd_nl_campaign','bd_mail_log','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_sched_items','bd_redirects','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_consent','bd_newspaper_layout','bd_newspaper_layout_versions','bd_presentations','bdg_grids','bdg_revisions','bd_backups','bd_news_jobs','bd_news_items','bd_news_drafts','bd_news_reviews','bd_news_locks','bd_news_days','bd_news_intake','bd_webhook_endpoints','bd_webhook_outbox','bd_mcp_keys','bd_spam_log','bd_spam_tokens','bd_popup_queue'] as $table){
     $t=$wpdb->prefix.$table;
     sccheck('table '.$table,(string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$t))===$t);
 }

@@ -1,0 +1,165 @@
+/* Blank Desk Breaking Popup — bottom-right floating card.
+   Uses the same theme tokens and card language as the Ad & Tracker Notice.
+   The fallbacks keep a neutral card on other themes. */
+.bd-bp,.bd-bp *{box-sizing:border-box}
+.bd-bp{
+  --bd-bp-bg:var(--bg,#ffffff);
+  --bd-bp-bg-2:var(--bg-2,#f4f1ea);
+  --bd-bp-fg:var(--ink,#141518);
+  --bd-bp-fg-2:var(--ink-2,var(--bd-bp-fg));
+  --bd-bp-muted:var(--muted,#5f5769);
+  --bd-bp-line:var(--rule,rgba(20,21,24,.14));
+  --bd-bp-radius:var(--bd-consent-radius,12px);
+  --bd-bp-font-ui:var(--f-ui,system-ui,-apple-system,"Segoe UI",sans-serif);
+  --bd-bp-font-body:var(--f-body,var(--bd-bp-font-ui));
+  --bd-bp-font-display:var(--f-display,Georgia,"Times New Roman",serif);
+  --bd-bp-font-mono:var(--f-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
+  position:fixed;
+  right:18px;
+  bottom:var(--bd-bp-bottom,20px);
+  z-index:99998;
+  width:min(390px,calc(100vw - 24px));
+  max-height:calc(100vh - var(--bd-bp-bottom,20px) - 12px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--bd-bp-line) transparent;
+  padding:1rem 1.05rem .95rem;
+  background:var(--bd-bp-bg);
+  color:var(--bd-bp-fg);
+  border:1px solid var(--bd-bp-line);
+  border-radius:var(--bd-bp-radius);
+  box-shadow:var(--bd-consent-shadow,0 24px 60px -24px rgba(0,0,0,.45));
+  font-family:var(--bd-bp-font-ui);
+  font-size:15px;
+  line-height:1.5;
+  text-align:left;
+  animation:bd-bp-in .25s var(--ease,cubic-bezier(.22,.61,.36,1)) both;
+}
+.bd-bp[hidden]{display:none!important}
+.bd-bp::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:0;
+  right:0;
+  height:3px;
+  background:var(--accent,#b98a4b);
+  border-radius:var(--bd-bp-radius) var(--bd-bp-radius) 0 0;
+}
+.bd-bp__close{
+  position:absolute;
+  top:.3rem;
+  right:.35rem;
+  width:32px;
+  height:32px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:var(--bd-bp-muted);
+  font:400 1.35rem/1 var(--bd-bp-font-ui);
+  cursor:pointer;
+}
+.bd-bp__close:hover{background:var(--hover,rgba(0,0,0,.06));color:var(--bd-bp-fg)}
+.bd-bp .bd-bp__eyebrow{
+  margin:0 2.2rem .3rem 0;
+  font:700 .62rem/1.3 var(--bd-bp-font-mono);
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--bd-bp-muted);
+}
+.bd-bp h2{
+  margin:0 2rem .45rem 0;
+  font-family:var(--bd-bp-font-display);
+  font-weight:600;
+  font-size:1.25rem;
+  line-height:1.15;
+  letter-spacing:-.01em;
+  color:inherit;
+}
+.bd-bp p{
+  margin:0 0 .65rem;
+  font-family:var(--bd-bp-font-body);
+  font-size:.9rem;
+  line-height:1.5;
+  color:var(--bd-bp-fg-2);
+}
+.bd-bp__actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.5rem .9rem;
+  margin-top:.35rem;
+}
+.bd-bp__btn{
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:36px;
+  padding:.45rem .95rem;
+  border:1px solid var(--bd-bp-fg);
+  border-radius:var(--bd-consent-button-radius,999px);
+  background:var(--bd-bp-fg);
+  color:var(--bd-bp-bg);
+  font:700 .68rem/1 var(--bd-bp-font-ui);
+  letter-spacing:.08em;
+  text-decoration:none;
+  text-transform:uppercase;
+  cursor:pointer;
+}
+.bd-bp__btn:hover{background:var(--bd-bp-fg-2);border-color:var(--bd-bp-fg-2);color:var(--bd-bp-bg)}
+.bd-bp__link{
+  appearance:none;
+  padding:0;
+  border:0;
+  background:transparent;
+  font:600 .72rem/1.3 var(--bd-bp-font-ui);
+  color:var(--bd-bp-fg);
+  text-decoration:underline;
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.bd-bp__link:hover{opacity:.7}
+.bd-bp__btn:focus-visible,.bd-bp__close:focus-visible,.bd-bp__link:focus-visible{
+  outline:2px solid var(--accent,#b98a4b);
+  outline-offset:2px;
+}
+.bd-bp .bd-bp__live{
+  position:absolute!important;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
+/* Static sample in Popup > Rules. */
+.bd-bp--preview{
+  position:relative;
+  right:auto;
+  bottom:auto;
+  z-index:auto;
+  width:min(390px,100%);
+  max-height:none;
+  overflow:visible;
+  margin:0;
+  animation:none;
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+@media (max-width:560px){
+  .bd-bp{left:12px;right:12px;width:auto;max-width:none;padding:.9rem .95rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .bd-bp{animation:none}
+}
+@keyframes bd-bp-in{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:none}
+}

@@ -1,0 +1,842 @@
+{
+  "policy_version": "2026-12-16.3",
+  "role_defaults": {
+    "max_stories_per_day": 900
+  },
+  "roles": {
+    "editor-in-chief": {
+      "label": "Editor-in-chief",
+      "level": "C",
+      "duty": "Final hold, sensitive stories, AI Desk governance and site-wide operations.",
+      "allowed_commands": [
+        "approve-ai-job",
+        "audit-tail",
+        "cancel-job",
+        "consent-purge",
+        "consent-settings-save",
+        "consent-status",
+        "get-ai-audit",
+        "get-ai-job",
+        "get-ai-role",
+        "get-ai-skill",
+        "list-ai-jobs",
+        "list-ai-roles",
+        "list-ai-skills",
+        "list-backups",
+        "list-compat-runs",
+        "list-failed-deliveries",
+        "list-job-queue",
+        "list-memberships",
+        "list-plugins",
+        "list-privacy-requests",
+        "list-webhooks",
+        "mail-status",
+        "migration-status",
+        "reject-ai-job",
+        "replay-delivery",
+        "retry-job",
+        "run-migration",
+        "save-ai-role",
+        "save-ai-skill",
+        "save-editions",
+        "save-popup-settings",
+        "save-series",
+        "security-status",
+        "set-plugin-state",
+        "site-status",
+        "submit-ai-job",
+        "sync-ai-skills",
+        "trigger-backup"
+      ]
+    },
+    "duty-editor": {
+      "label": "Duty editor",
+      "level": "B",
+      "duty": "After-hours decisions, publishing, corrections and breaking alerts.",
+      "allowed_commands": [
+        "approve-story",
+        "bulk-approve",
+        "bulk-publish",
+        "create-draft",
+        "editorial-queue",
+        "execute-plan",
+        "list-corrections",
+        "list-revisions",
+        "propose-revision",
+        "publish-story",
+        "search-stories"
+      ]
+    },
+    "page-editor": {
+      "label": "Page editor",
+      "level": "B",
+      "duty": "Organize the homepage, sections, front page and newspaper layout.",
+      "allowed_commands": [
+        "blocks-status",
+        "front-page-placements",
+        "get-global-front-page",
+        "get-newspaper-layout",
+        "get-presentations",
+        "get-story-importance",
+        "grid-apply",
+        "grid-autoplan",
+        "grid-create",
+        "grid-list",
+        "grid-plan",
+        "grid-restore",
+        "grid-worksheet",
+        "list-important-stories",
+        "list-layout-versions",
+        "plan-front-page",
+        "restore-layout-version",
+        "save-blocks-settings",
+        "save-global-front-page",
+        "save-newspaper-layout",
+        "save-presentation",
+        "search-stories"
+      ]
+    },
+    "desk-editor": {
+      "label": "Desk editor",
+      "level": "B",
+      "duty": "Route stories, check local impact and clear duplicates.",
+      "allowed_commands": [
+        "desk-directory",
+        "editorial-queue",
+        "find-duplicate-stories",
+        "get-editions",
+        "list-crowdfund",
+        "list-flags",
+        "list-issues",
+        "list-memberships",
+        "list-revisions",
+        "search-stories"
+      ]
+    },
+    "section-editor": {
+      "label": "Section editor",
+      "level": "B",
+      "duty": "Review section copy, evidence and approval readiness.",
+      "allowed_commands": [
+        "approve-story",
+        "bulk-approve",
+        "bulk-publish",
+        "editorial-queue",
+        "execute-plan",
+        "find-duplicate-stories",
+        "headline-ab",
+        "list-corrections",
+        "list-flags",
+        "list-issues",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "breaking-news-editor": {
+      "label": "Breaking news editor",
+      "level": "B",
+      "duty": "Check urgent stories and breaking popup requests.",
+      "allowed_commands": [
+        "cancel-popup",
+        "get-popup-settings",
+        "get-story-importance",
+        "list-popup-queue",
+        "preview-popup",
+        "request-popup",
+        "save-popup-settings",
+        "search-stories",
+        "set-story-importance"
+      ]
+    },
+    "headline-editor": {
+      "label": "Headline editor",
+      "level": "B",
+      "duty": "Keep each headline, excerpt and A/B variant equal to its evidence.",
+      "allowed_commands": [
+        "find-duplicate-stories",
+        "headline-ab",
+        "list-editorial-templates",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "corrections-editor": {
+      "label": "Corrections editor",
+      "level": "B",
+      "duty": "Review correction wording and affected languages.",
+      "allowed_commands": [
+        "list-corrections",
+        "list-issues",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "opinion-editor": {
+      "label": "Opinion editor",
+      "level": "B",
+      "duty": "Check opinion copy and separate facts from views.",
+      "allowed_commands": [
+        "create-draft",
+        "editorial-queue",
+        "list-editorial-templates",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "reporter": {
+      "label": "Reporter",
+      "level": "B",
+      "duty": "Write original copy from verified facts and sources.",
+      "allowed_commands": [
+        "create-draft",
+        "find-duplicate-stories",
+        "get-editions",
+        "list-editorial-templates",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "fact-checker": {
+      "label": "Fact checker",
+      "level": "B",
+      "duty": "Check claims, source evidence and contradiction holds.",
+      "allowed_commands": [
+        "editorial-queue",
+        "find-duplicate-stories",
+        "get-ai-audit",
+        "get-story-importance",
+        "list-corrections",
+        "list-revisions",
+        "preview-popup",
+        "search-stories"
+      ]
+    },
+    "translator": {
+      "label": "Translator",
+      "level": "B",
+      "duty": "Create required language variants from the same evidence.",
+      "allowed_commands": [
+        "create-draft",
+        "desk-directory",
+        "get-editions",
+        "list-revisions",
+        "propose-revision",
+        "search-stories"
+      ]
+    },
+    "social-editor": {
+      "label": "Social editor",
+      "level": "B",
+      "duty": "Queue factual social posts for published stories.",
+      "allowed_commands": [
+        "get-ai-job",
+        "list-jobs",
+        "list-social-jobs",
+        "queue-post",
+        "search-stories"
+      ]
+    },
+    "newsletter-editor": {
+      "label": "Newsletter editor",
+      "level": "B",
+      "duty": "Draft and queue the edition newsletter.",
+      "allowed_commands": [
+        "draft-newsletter",
+        "list-jobs",
+        "list-social-jobs",
+        "newsletter-status",
+        "queue-morning-mail",
+        "queue-newsletter",
+        "search-stories"
+      ]
+    },
+    "seo-editor": {
+      "label": "SEO editor",
+      "level": "B",
+      "duty": "Check routes, redirects, canonicals and search metadata.",
+      "allowed_commands": [
+        "create-redirect",
+        "desk-directory",
+        "get-editions",
+        "get-newspaper-layout",
+        "list-redirects",
+        "search-stories",
+        "seo-settings-save",
+        "seo-status",
+        "site-status"
+      ]
+    },
+    "data-reporter": {
+      "label": "Data reporter",
+      "level": "B",
+      "duty": "Collect and normalize source data with provenance.",
+      "allowed_commands": [
+        "desk-directory",
+        "find-duplicate-stories",
+        "get-ai-job",
+        "get-editions",
+        "list-job-queue",
+        "list-jobs",
+        "newsdesk-status",
+        "run-newsdesk",
+        "search-stories",
+        "submit-ai-job"
+      ]
+    },
+    "photo-editor": {
+      "label": "Photo editor",
+      "level": "B",
+      "duty": "Check media rights, credits and caption accuracy.",
+      "allowed_commands": [
+        "get-ai-job",
+        "list-job-queue",
+        "list-jobs",
+        "list-revisions",
+        "media-rights-set",
+        "media-status",
+        "queue-media-upload",
+        "search-stories"
+      ]
+    },
+    "podcast-producer": {
+      "label": "Podcast producer",
+      "level": "B",
+      "duty": "Prepare podcast media, uploads and show notes.",
+      "allowed_commands": [
+        "get-ai-job",
+        "list-job-queue",
+        "list-jobs",
+        "list-revisions",
+        "media-status",
+        "queue-media-upload",
+        "queue-youtube-upload",
+        "search-stories"
+      ]
+    },
+    "audience-analyst": {
+      "label": "Audience analyst",
+      "level": "A",
+      "duty": "Read audience, traffic and site statistics only.",
+      "allowed_commands": [
+        "dunning-status",
+        "headline-ab",
+        "list-important-stories",
+        "list-job-queue",
+        "list-referrals",
+        "list-social-jobs",
+        "market-status",
+        "newsletter-status",
+        "readers-summary",
+        "seo-status",
+        "site-stats",
+        "site-status",
+        "wire-status"
+      ]
+    },
+    "archive-librarian": {
+      "label": "Archive librarian",
+      "level": "A",
+      "duty": "Read, search and organize archive records only.",
+      "allowed_commands": [
+        "find-duplicate-stories",
+        "get-editions",
+        "list-corrections",
+        "list-crowdfund",
+        "list-editorial-templates",
+        "list-flags",
+        "list-issues",
+        "list-revisions",
+        "list-series",
+        "search-stories"
+      ]
+    },
+    "moderation-worker": {
+      "label": "Moderation worker",
+      "level": "A",
+      "duty": "Read the comment queue without reader private data.",
+      "allowed_commands": [
+        "activity-tail",
+        "comment-queue",
+        "list-flags",
+        "search-stories"
+      ]
+    },
+    "layout-assistant": {
+      "label": "Layout assistant",
+      "level": "B",
+      "duty": "Read worksheets and propose homepage or grid plans.",
+      "allowed_commands": [
+        "blocks-status",
+        "front-page-placements",
+        "get-global-front-page",
+        "get-newspaper-layout",
+        "get-presentations",
+        "get-story-importance",
+        "grid-autoplan",
+        "grid-list",
+        "grid-plan",
+        "grid-worksheet",
+        "list-editorial-templates",
+        "list-important-stories",
+        "list-layout-versions",
+        "plan-front-page",
+        "search-stories"
+      ]
+    },
+    "research-assistant": {
+      "label": "Research assistant",
+      "level": "A",
+      "duty": "Read the command map, roles, skills, jobs and newsroom reads only.",
+      "allowed_commands": [
+        "desk-directory",
+        "editorial-calendar",
+        "editorial-queue",
+        "get-ai-audit",
+        "get-ai-job",
+        "get-ai-role",
+        "get-ai-skill",
+        "get-editions",
+        "get-story-importance",
+        "list-ai-jobs",
+        "list-ai-roles",
+        "list-ai-skills",
+        "list-corrections",
+        "list-editorial-templates",
+        "list-flags",
+        "list-important-stories",
+        "list-issues",
+        "list-revisions",
+        "search-stories",
+        "site-status"
+      ]
+    }
+  },
+  "skills": {
+    "blank-desk-newsroom": {
+      "name": "Blank Desk newsroom guide",
+      "role_key": "research-assistant",
+      "allowed_commands": [
+        "site-status",
+        "desk-directory",
+        "get-editions",
+        "search-stories",
+        "editorial-queue",
+        "list-revisions",
+        "list-issues",
+        "list-corrections",
+        "list-flags",
+        "list-ai-roles",
+        "get-ai-role",
+        "list-ai-skills",
+        "get-ai-skill",
+        "list-ai-jobs",
+        "get-ai-job",
+        "get-ai-audit",
+        "get-story-importance",
+        "list-important-stories",
+        "list-editorial-templates",
+        "editorial-calendar"
+      ],
+      "active": true
+    },
+    "blank-desk-desk-routing": {
+      "name": "Desk routing and duplicate check",
+      "role_key": "desk-editor",
+      "allowed_commands": [
+        "search-stories",
+        "get-editions",
+        "desk-directory",
+        "find-duplicate-stories",
+        "editorial-queue",
+        "list-issues",
+        "list-revisions",
+        "list-memberships",
+        "list-crowdfund",
+        "list-flags"
+      ],
+      "active": true
+    },
+    "blank-desk-source-intake": {
+      "name": "Source intake and provenance",
+      "role_key": "data-reporter",
+      "allowed_commands": [
+        "search-stories",
+        "get-editions",
+        "desk-directory",
+        "find-duplicate-stories",
+        "newsdesk-status",
+        "run-newsdesk",
+        "list-job-queue",
+        "list-jobs",
+        "get-ai-job",
+        "submit-ai-job"
+      ],
+      "active": true
+    },
+    "blank-desk-fact-check": {
+      "name": "Fact-check and evidence ledger",
+      "role_key": "fact-checker",
+      "allowed_commands": [
+        "search-stories",
+        "list-revisions",
+        "list-corrections",
+        "find-duplicate-stories",
+        "get-story-importance",
+        "editorial-queue",
+        "preview-popup",
+        "get-ai-audit"
+      ],
+      "active": true
+    },
+    "blank-desk-original-writing": {
+      "name": "Original writing from verified facts",
+      "role_key": "reporter",
+      "allowed_commands": [
+        "search-stories",
+        "get-editions",
+        "list-revisions",
+        "create-draft",
+        "propose-revision",
+        "find-duplicate-stories",
+        "list-editorial-templates"
+      ],
+      "active": true
+    },
+    "blank-desk-review-edit": {
+      "name": "Review and edit stories",
+      "role_key": "section-editor",
+      "allowed_commands": [
+        "search-stories",
+        "editorial-queue",
+        "list-revisions",
+        "list-issues",
+        "list-corrections",
+        "list-flags",
+        "headline-ab",
+        "approve-story",
+        "propose-revision",
+        "bulk-approve",
+        "bulk-publish",
+        "execute-plan",
+        "find-duplicate-stories"
+      ],
+      "active": true
+    },
+    "blank-desk-headline-editor": {
+      "name": "Headline and excerpt editor",
+      "role_key": "headline-editor",
+      "allowed_commands": [
+        "search-stories",
+        "list-revisions",
+        "headline-ab",
+        "propose-revision",
+        "list-editorial-templates",
+        "find-duplicate-stories"
+      ],
+      "active": true
+    },
+    "blank-desk-translate-localize": {
+      "name": "Translate and localize",
+      "role_key": "translator",
+      "allowed_commands": [
+        "search-stories",
+        "get-editions",
+        "desk-directory",
+        "list-revisions",
+        "create-draft",
+        "propose-revision"
+      ],
+      "active": true
+    },
+    "blank-desk-publish-correct": {
+      "name": "Publish and correct",
+      "role_key": "duty-editor",
+      "allowed_commands": [
+        "search-stories",
+        "editorial-queue",
+        "list-revisions",
+        "list-corrections",
+        "create-draft",
+        "propose-revision",
+        "approve-story",
+        "publish-story",
+        "bulk-approve",
+        "bulk-publish",
+        "execute-plan"
+      ],
+      "active": true
+    },
+    "blank-desk-breaking-popup": {
+      "name": "Breaking popup approval",
+      "role_key": "breaking-news-editor",
+      "allowed_commands": [
+        "search-stories",
+        "get-story-importance",
+        "set-story-importance",
+        "list-popup-queue",
+        "preview-popup",
+        "request-popup",
+        "cancel-popup",
+        "get-popup-settings",
+        "save-popup-settings"
+      ],
+      "active": true
+    },
+    "blank-desk-opinion": {
+      "name": "Opinion and analysis editing",
+      "role_key": "opinion-editor",
+      "allowed_commands": [
+        "search-stories",
+        "editorial-queue",
+        "list-revisions",
+        "create-draft",
+        "propose-revision",
+        "list-editorial-templates"
+      ],
+      "active": true
+    },
+    "blank-desk-corrections": {
+      "name": "Corrections desk",
+      "role_key": "corrections-editor",
+      "allowed_commands": [
+        "search-stories",
+        "list-corrections",
+        "list-revisions",
+        "propose-revision",
+        "list-issues"
+      ],
+      "active": true
+    },
+    "blank-desk-layout-frontpage": {
+      "name": "Front page and layout",
+      "role_key": "page-editor",
+      "allowed_commands": [
+        "search-stories",
+        "get-global-front-page",
+        "save-global-front-page",
+        "front-page-placements",
+        "get-newspaper-layout",
+        "save-newspaper-layout",
+        "list-layout-versions",
+        "restore-layout-version",
+        "get-presentations",
+        "save-presentation",
+        "blocks-status",
+        "save-blocks-settings",
+        "grid-list",
+        "grid-worksheet",
+        "grid-plan",
+        "grid-autoplan",
+        "grid-apply",
+        "grid-create",
+        "grid-restore",
+        "plan-front-page",
+        "get-story-importance",
+        "list-important-stories"
+      ],
+      "active": true
+    },
+    "blank-desk-layout-assistant": {
+      "name": "Layout assistant",
+      "role_key": "layout-assistant",
+      "allowed_commands": [
+        "search-stories",
+        "get-global-front-page",
+        "front-page-placements",
+        "get-newspaper-layout",
+        "list-layout-versions",
+        "get-presentations",
+        "blocks-status",
+        "grid-list",
+        "grid-worksheet",
+        "grid-plan",
+        "grid-autoplan",
+        "plan-front-page",
+        "get-story-importance",
+        "list-important-stories",
+        "list-editorial-templates"
+      ],
+      "active": true
+    },
+    "blank-desk-media-rights": {
+      "name": "Media rights and captions",
+      "role_key": "photo-editor",
+      "allowed_commands": [
+        "search-stories",
+        "list-revisions",
+        "media-status",
+        "media-rights-set",
+        "queue-media-upload",
+        "list-jobs",
+        "list-job-queue",
+        "get-ai-job"
+      ],
+      "active": true
+    },
+    "blank-desk-podcast-production": {
+      "name": "Podcast production",
+      "role_key": "podcast-producer",
+      "allowed_commands": [
+        "search-stories",
+        "list-revisions",
+        "media-status",
+        "queue-media-upload",
+        "queue-youtube-upload",
+        "list-jobs",
+        "list-job-queue",
+        "get-ai-job"
+      ],
+      "active": true
+    },
+    "blank-desk-social-distribution": {
+      "name": "Social distribution",
+      "role_key": "social-editor",
+      "allowed_commands": [
+        "search-stories",
+        "list-social-jobs",
+        "queue-post",
+        "list-jobs",
+        "get-ai-job"
+      ],
+      "active": true
+    },
+    "blank-desk-newsletter-campaigns": {
+      "name": "Newsletter campaigns",
+      "role_key": "newsletter-editor",
+      "allowed_commands": [
+        "search-stories",
+        "newsletter-status",
+        "draft-newsletter",
+        "queue-newsletter",
+        "queue-morning-mail",
+        "list-social-jobs",
+        "list-jobs"
+      ],
+      "active": true
+    },
+    "blank-desk-seo-routes": {
+      "name": "SEO, redirects and routes",
+      "role_key": "seo-editor",
+      "allowed_commands": [
+        "site-status",
+        "get-editions",
+        "desk-directory",
+        "search-stories",
+        "seo-status",
+        "seo-settings-save",
+        "list-redirects",
+        "create-redirect",
+        "get-newspaper-layout"
+      ],
+      "active": true
+    },
+    "blank-desk-audience-stats": {
+      "name": "Audience and statistics",
+      "role_key": "audience-analyst",
+      "allowed_commands": [
+        "site-status",
+        "site-stats",
+        "seo-status",
+        "readers-summary",
+        "dunning-status",
+        "list-referrals",
+        "newsletter-status",
+        "market-status",
+        "wire-status",
+        "list-social-jobs",
+        "list-job-queue",
+        "list-important-stories",
+        "headline-ab"
+      ],
+      "active": true
+    },
+    "blank-desk-moderation": {
+      "name": "Community moderation",
+      "role_key": "moderation-worker",
+      "allowed_commands": [
+        "comment-queue",
+        "activity-tail",
+        "search-stories",
+        "list-flags"
+      ],
+      "active": true
+    },
+    "blank-desk-archive-research": {
+      "name": "Archive and research",
+      "role_key": "archive-librarian",
+      "allowed_commands": [
+        "search-stories",
+        "list-issues",
+        "list-series",
+        "list-editorial-templates",
+        "list-revisions",
+        "list-corrections",
+        "list-flags",
+        "find-duplicate-stories",
+        "list-crowdfund",
+        "get-editions"
+      ],
+      "active": true
+    },
+    "blank-desk-ai-desk-admin": {
+      "name": "AI Desk governance",
+      "role_key": "editor-in-chief",
+      "allowed_commands": [
+        "site-status",
+        "list-ai-roles",
+        "get-ai-role",
+        "save-ai-role",
+        "list-ai-skills",
+        "get-ai-skill",
+        "save-ai-skill",
+        "sync-ai-skills",
+        "list-ai-jobs",
+        "get-ai-job",
+        "submit-ai-job",
+        "approve-ai-job",
+        "reject-ai-job",
+        "get-ai-audit",
+        "audit-tail",
+        "list-plugins"
+      ],
+      "active": true
+    },
+    "blank-desk-ops-backup-security": {
+      "name": "Operations, backup and security",
+      "role_key": "editor-in-chief",
+      "allowed_commands": [
+        "site-status",
+        "security-status",
+        "list-plugins",
+        "set-plugin-state",
+        "list-backups",
+        "trigger-backup",
+        "migration-status",
+        "list-compat-runs",
+        "run-migration",
+        "audit-tail",
+        "list-webhooks",
+        "list-failed-deliveries",
+        "replay-delivery",
+        "consent-status",
+        "consent-settings-save",
+        "consent-purge",
+        "mail-status",
+        "list-privacy-requests",
+        "list-memberships",
+        "list-job-queue",
+        "cancel-job",
+        "retry-job",
+        "save-editions",
+        "save-series",
+        "save-popup-settings"
+      ],
+      "active": true
+    }
+  }
+}

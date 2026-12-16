@@ -102,6 +102,69 @@ function bd_ai_webhook_secret(): string {
     return '';
 }
 
+/** Raise the old 20/day default to 900/day for roles that still use a lower finite cap. */
+function bd_ai_upgrade_role_limits(): void {
+    if((string)get_option('bd_ai_role_limits_version','')==='900') return;
+    global $wpdb;
+    $table=bd_ai_table('roles');
+    $rows=$wpdb->get_results("SELECT id, limits FROM $table",ARRAY_A)?:[];
+    foreach($rows as $row){
+        $limits=json_decode((string)($row['limits']??'{}'),true);
+        if(!is_array($limits)) $limits=[];
+        $current=(int)($limits['max_stories_per_day']??0);
+        if($current>0 && $current<900){
+            $limits['max_stories_per_day']=900;
+            $wpdb->update($table,['limits'=>wp_json_encode($limits)],['id'=>(int)$row['id']]);
+        }
+    }
+    update_option('bd_ai_role_limits_version','900',false);
+}
+
+/** Professional command allowlist for each seeded newsroom role. No role gets '*'. */
+function bd_ai_role_command_map(): array {
+    return [
+        'archive-librarian'=>['find-duplicate-stories','get-editions','list-corrections','list-crowdfund','list-editorial-templates','list-flags','list-issues','list-revisions','list-series','search-stories'],
+        'audience-analyst'=>['dunning-status','headline-ab','list-important-stories','list-job-queue','list-referrals','list-social-jobs','market-status','newsletter-status','readers-summary','seo-status','site-stats','site-status','wire-status'],
+        'breaking-news-editor'=>['cancel-popup','get-popup-settings','get-story-importance','list-popup-queue','preview-popup','request-popup','save-popup-settings','search-stories','set-story-importance'],
+        'corrections-editor'=>['list-corrections','list-issues','list-revisions','propose-revision','search-stories'],
+        'data-reporter'=>['desk-directory','find-duplicate-stories','get-ai-job','get-editions','list-job-queue','list-jobs','newsdesk-status','run-newsdesk','search-stories','submit-ai-job'],
+        'desk-editor'=>['desk-directory','editorial-queue','find-duplicate-stories','get-editions','list-crowdfund','list-flags','list-issues','list-memberships','list-revisions','search-stories'],
+        'duty-editor'=>['approve-story','bulk-approve','bulk-publish','create-draft','editorial-queue','execute-plan','list-corrections','list-revisions','propose-revision','publish-story','search-stories'],
+        'editor-in-chief'=>['approve-ai-job','audit-tail','cancel-job','consent-purge','consent-settings-save','consent-status','get-ai-audit','get-ai-job','get-ai-role','get-ai-skill','list-ai-jobs','list-ai-roles','list-ai-skills','list-backups','list-compat-runs','list-failed-deliveries','list-job-queue','list-memberships','list-plugins','list-privacy-requests','list-webhooks','mail-status','migration-status','reject-ai-job','replay-delivery','retry-job','run-migration','save-ai-role','save-ai-skill','save-editions','save-popup-settings','save-series','security-status','set-plugin-state','site-status','submit-ai-job','sync-ai-skills','trigger-backup'],
+        'fact-checker'=>['editorial-queue','find-duplicate-stories','get-ai-audit','get-story-importance','list-corrections','list-revisions','preview-popup','search-stories'],
+        'headline-editor'=>['find-duplicate-stories','headline-ab','list-editorial-templates','list-revisions','propose-revision','search-stories'],
+        'layout-assistant'=>['blocks-status','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-autoplan','grid-list','grid-plan','grid-worksheet','list-editorial-templates','list-important-stories','list-layout-versions','plan-front-page','search-stories'],
+        'moderation-worker'=>['activity-tail','comment-queue','list-flags','search-stories'],
+        'newsletter-editor'=>['draft-newsletter','list-jobs','list-social-jobs','newsletter-status','queue-morning-mail','queue-newsletter','search-stories'],
+        'opinion-editor'=>['create-draft','editorial-queue','list-editorial-templates','list-revisions','propose-revision','search-stories'],
+        'page-editor'=>['blocks-status','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-apply','grid-autoplan','grid-create','grid-list','grid-plan','grid-restore','grid-worksheet','list-important-stories','list-layout-versions','plan-front-page','restore-layout-version','save-blocks-settings','save-global-front-page','save-newspaper-layout','save-presentation','search-stories'],
+        'photo-editor'=>['get-ai-job','list-job-queue','list-jobs','list-revisions','media-rights-set','media-status','queue-media-upload','search-stories'],
+        'podcast-producer'=>['get-ai-job','list-job-queue','list-jobs','list-revisions','media-status','queue-media-upload','queue-youtube-upload','search-stories'],
+        'reporter'=>['create-draft','find-duplicate-stories','get-editions','list-editorial-templates','list-revisions','propose-revision','search-stories'],
+        'research-assistant'=>['desk-directory','editorial-calendar','editorial-queue','get-ai-audit','get-ai-job','get-ai-role','get-ai-skill','get-editions','get-story-importance','list-ai-jobs','list-ai-roles','list-ai-skills','list-corrections','list-editorial-templates','list-flags','list-important-stories','list-issues','list-revisions','search-stories','site-status'],
+        'section-editor'=>['approve-story','bulk-approve','bulk-publish','editorial-queue','execute-plan','find-duplicate-stories','headline-ab','list-corrections','list-flags','list-issues','list-revisions','propose-revision','search-stories'],
+        'seo-editor'=>['create-redirect','desk-directory','get-editions','get-newspaper-layout','list-redirects','search-stories','seo-settings-save','seo-status','site-status'],
+        'social-editor'=>['get-ai-job','list-jobs','list-social-jobs','queue-post','search-stories'],
+        'translator'=>['create-draft','desk-directory','get-editions','list-revisions','propose-revision','search-stories'],
+    ];
+}
+
+/** Replace the old '*' or empty allowlist on seeded roles with the professional role commands. */
+function bd_ai_upgrade_role_commands(): void {
+    if((string)get_option('bd_ai_role_commands_version','')==='2026-12-16') return;
+    global $wpdb;
+    $table=bd_ai_table('roles');
+    foreach(bd_ai_role_command_map() as $role_key=>$commands){
+        $row=$wpdb->get_row($wpdb->prepare("SELECT id, allowed_commands FROM $table WHERE role_key=%s",$role_key),ARRAY_A);
+        if(!is_array($row)) continue;
+        $current=Policy::normalizeCommands(json_decode((string)($row['allowed_commands']??'[]'),true));
+        if($current===['*']||$current===[]){
+            $wpdb->update($table,['allowed_commands'=>wp_json_encode($commands),'updated_at'=>bd_ai_now()],['id'=>(int)$row['id']]);
+        }
+    }
+    update_option('bd_ai_role_commands_version','2026-12-16',false);
+}
+
 /** Install or update the four AI Desk tables, caps, seed roles and retention cron. */
 function bd_ai_install(): void {
     static $done=false;
@@ -115,6 +178,8 @@ function bd_ai_install(): void {
         }
         if($ok){
             if((string)get_option('bd_ai_caps_version','')!==$schema) bd_ai_grant_caps();
+            bd_ai_upgrade_role_limits();
+            bd_ai_upgrade_role_commands();
             $done=true;
             return;
         }
@@ -206,6 +271,8 @@ function bd_ai_install(): void {
     bd_ai_grant_caps();
     update_option('bd_ai_schema_version',$schema,false);
     bd_ai_seed_roles();
+    bd_ai_upgrade_role_limits();
+    bd_ai_upgrade_role_commands();
     if(function_exists('wp_next_scheduled')&&!wp_next_scheduled('bd_ai_audit_retention_cron')){
         wp_schedule_event(time()+3600,'daily','bd_ai_audit_retention_cron');
     }
@@ -237,9 +304,9 @@ function bd_ai_role_defaults(): array {
         'label'=>'',
         'level'=>'B',
         'desk'=>'',
-        'allowed_commands'=>['*'],
+        'allowed_commands'=>['search-stories','get-editions','desk-directory','editorial-queue'],
         'limits'=>[
-            'max_stories_per_day'=>20,
+            'max_stories_per_day'=>900,
             'languages'=>[],
             'dry_run_only'=>false,
             'publish_forbidden'=>true,
@@ -395,10 +462,12 @@ function bd_ai_seed_roles(): int {
     ];
     $made=0;
     $now=bd_ai_now();
+    $commandMap=bd_ai_role_command_map();
     foreach($seed as [$key,$label,$level]){
+        $commands=$commandMap[$key]??bd_ai_role_defaults()['allowed_commands'];
         $ok=$wpdb->insert($table,[
             'role_key'=>$key,'label'=>$label,'level'=>$level,'desk'=>'',
-            'allowed_commands'=>wp_json_encode(['*']),
+            'allowed_commands'=>wp_json_encode(array_values($commands)),
             'limits'=>wp_json_encode(bd_ai_role_defaults()['limits']),
             'active'=>1,'policy_version'=>'','created_at'=>$now,'updated_at'=>$now,
         ]);

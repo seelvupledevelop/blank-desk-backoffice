@@ -17,6 +17,12 @@ Any tool accepts `dry_run=true` to preview without changing anything.
   `sh scripts/generate-command-docs.sh` after a command change. Check-all fails when
   these files or `schemas/commands.json` are out of date.
 
+## Before you call
+
+- Read `docs/command-do-dont.md` for the exact DO and DON'T rule of every command.
+- Read `docs/newsroom-ai-skills-research.md` for the professional rules behind the skills.
+- Install all Hermes roles, 900/day limits, 24 skills and MCP config with `sh install-hermes.sh`.
+
 ## How to call
 
 - Hermes admin: `POST /blank-desk/v1/ai` with `command` and `params`.
@@ -34,7 +40,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
   Stories, ads, paywall, media, consent, mail, social, newsletter, front page, newspaper
   layout/versions, editions, plugins, SEO, redirects, readers, newsdesk, market, wire, series,
   blocks, presentations, compat migration, backup, jobs and StatDesk all have write commands.
-- Command count: 118 commands in the registry (111 base + 7 Grid Elements).
+- Command count: 124 commands in the registry (117 base + 7 Grid Elements).
 
 ## Map by feature
 
@@ -103,6 +109,15 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `list-important-stories` (read, importance:read) — list stories by desk, language, tier, minimum score, popup flag and time window.
 - `clear-story-importance` (destructive, importance:write) — remove the saved importance record for one story. Needs `confirm=true`.
 - Webhook event: `story.importance_changed`.
+
+### Breaking popup (blank-desk-breaking-popup)
+- `list-popup-queue` (read, popup:read) — list popup requests by desk, language, tier and state; pending or history filters.
+- `request-popup` (write, popup:write) — request a popup for one published story; enters the editor queue, or auto-approves a level A breaking request when the desk rule allows.
+- `cancel-popup` (write, popup:write) — cancel one pending or approved request by popup_id, or the active request for story_id.
+- `get-popup-settings` (read, popup:read) — read global popup rules and the effective rules for one desk.
+- `save-popup-settings` (write, popup:write) — save per-desk or global rules; partial input keeps other fields.
+- `preview-popup` (read, popup:read) — build preview fields and HTML for one story without a queue request.
+- Webhook events: `popup.requested`, `popup.shown`, `popup.dismissed`. Reader events arrive on public `POST /wp-json/blank-desk/v1/breaking-popup/event` for approved popups only.
 
 ### Ads
 - `propose-placement` (write) — propose an ad placement (waits for operator approval).
@@ -249,7 +264,8 @@ All 16 feature groups now have a write command:
 - Stories, Ads, Paywall, Readers, Media, Consent, Mail, Social, Newsletter, Front page,
   Newspaper layout and versions, SEO, Redirects, Editions, Plugins, Webhooks (replay),
   Newsdesk, Market, Wire, Series, Blocks, Presentations, Compat migration, Backup, Jobs, StatDesk,
-  Grid Elements (list, worksheet, plan, autoplan, apply, create, restore, webhook).
+  Grid Elements (list, worksheet, plan, autoplan, apply, create, restore, webhook), Breaking Popup
+  (queue, request, cancel, settings, preview).
 
 ## Repository and handoff
 
@@ -312,7 +328,7 @@ All 16 feature groups now have a write command:
 - Grid Elements inbound webhook: `POST /wp-json/blank-desk/v1/grid-webhook` runs any grid command (same signed-body rule); listed in the AI catalog under `webhooks.inbound.grid`.
 - Hermes command registry: `bd_hermes_command_registry()` in blank-desk-automation.
 - MCP tool catalog: `bd_mcp_tools()` merges builtins + ext reads + registry commands; the generated list is `blank-desk/docs/mcp-tools.md`.
-- Command list (101): see `blank-desk/plugins/blank-desk-automation/schemas/commands.json` and the generated `blank-desk/docs/command-reference.md`.
+- Command list (124): see `blank-desk/plugins/blank-desk-automation/schemas/commands.json` and the generated `blank-desk/docs/command-reference.md`.
 - One-place write helper: `bd_hermes_register_command()` in blank-desk-automation wraps the
   handler with permission check (`bd_automation_authorize`), schema validation, `dry_run`
   preview, `confirm=true` for destructive commands and one `command:<name>` audit row.

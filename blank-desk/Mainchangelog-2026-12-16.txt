@@ -1300,3 +1300,177 @@ NOT TESTED
     only plugin copies and setup scripts were synced.
   * Hermes API/editorial policy docs were not regenerated for Eclectic; that
     belongs to Phase 7 of the plan.
+
+PHASE 3 — Breaking Popup plugin (FlashDesk) — 2026-12-16
+========================================================================
+  Added plugin blank-desk-breaking-popup v1.0.0 in
+  blank-desk-backoffice/blank-desk/plugins/blank-desk-breaking-popup/.
+  * src/Model.php: pure tier/minimum-tier, per-desk rule validation and merge,
+    quiet hours, lead trim, auto-approval and desk label helpers.
+  * includes/store.php: table bd_popup_queue, per-desk bd_popup_settings option,
+    caps bd_manage_popup / bd_approve_popup, request, approve, reject, cancel,
+    list, counts, active lookup, expiry sweep, reader event record and webhook
+    events popup.requested / popup.shown / popup.dismissed. Uses Story
+    Importance tier when active; approval accepts bd_ai_can_approve() when AI
+    Desk is active.
+  * includes/front.php: scope for matching local desk landing and desk article
+    pages, same language; never admin, REST, feeds, previews, 404, Global,
+    drafts, other desk or the story being read; card markup with desk label,
+    headline, trimmed lead, Read story link, close button and Escape; theme
+    token fallback card; stacking above cookie banner and Ad & Tracker Notice.
+  * includes/rest.php: public POST /blank-desk/v1/breaking-popup/event for
+    approved popups only.
+  * includes/admin.php: Popup > Queue, Rules and History screens; approve/reject
+    with expiry and note, cancel, per-desk rules form, preview and history
+    filters.
+  * assets/popup.css (same card style as Ad & Tracker Notice), assets/popup.js
+    (per-story device memory, cooldown, session limit, stacking, reduced motion
+    support, shown/dismissed events), assets/admin.css.
+  * includes/commands.php: list-popup-queue, request-popup, cancel-popup,
+    get-popup-settings, save-popup-settings, preview-popup.
+  * uninstall.php, readme.txt, tests/live-breaking-popup.php.
+
+  Suite upgrade (0.3.0 -> 0.4.0, schema target 9 -> 10):
+  * VERSION, suite.json, core constant moved to 0.4.0 by scripts/version.sh.
+  * blank-desk-core migrate.php: schema target 10, v10 step creates
+    bd_popup_queue, blank-desk-breaking-popup added to bd_plugin_dirs().
+  * blank-desk-guard: added scopes popup:read, popup:write.
+  * blank-desk-automation: added popup.requested, popup.shown, popup.dismissed
+    events; commands.json regenerated to 124 commands.
+  * suite.json: added plugin entry, live test and bd_popup_queue table; core
+    live test schema target updated to 10; selfcheck checks bd_popup_queue.
+  * scripts/setup-fresh.sh, scripts/wpcli-setup.sh: activate new plugin.
+  * scripts/export-sellable.sh: exports Wordpress-Breaking-Popup--FlashDesk.
+  * docker-compose.staging.yml: mounts new plugin in wp, cli and cron.
+  * tests/run.php: requires src/Model.php; 12 new pure popup checks (124 total).
+  * Regenerated docs/command-reference.md, docs/mcp-tools.md and
+    schemas/commands.json (124 commands, 124 MCP tools); updated
+    docs/hermes-command-map.md; added docs/breaking-popup-plugin.md.
+  * README.md, blank-desk/README.md, blank-desk-backoffice/README.md and
+    PLUGIN-FEATURES-LIST.md updated to 31 plugins, suite 0.4.0.
+  * Rebuilt dist/: 31 zips and checksums. Rebuilt sellable library: 23 products
+    and checksums including Wordpress-Breaking-Popup--FlashDesk; DEC-001 OK.
+
+  Synced plugin, core, guard, automation events/schema, docs and activation
+  lists to Eclectic Edition and EclecticEdition-Hermes-Setup; plugin activated
+  on the local Eclectic site and schema brought to 10.
+
+TESTED
+  * php -l on all new and changed PHP files: passed.
+  * node --check assets/popup.js: passed; suite.json and commands.json JSON parse: passed.
+  * tests/run.php: 124 passed, 0 failed (12 new popup pure checks).
+  * Plain staging stack (docker-compose.staging.yml, WordPress 6.5+/PHP 8.3):
+    - migration schema at 10, table bd_popup_queue exists.
+    - live-breaking-popup.php: 61 passed, 0 failed.
+    - generate-command-docs.php check: pass 7 fail 0 (124 commands, 124 tools).
+    - Table, options, test posts, endpoint, outbox and audit test rows cleaned.
+  * Eclectic local site: live-breaking-popup.php 61 passed, 0 failed; plugin
+    active, schema at 10, table created; test data cleaned.
+  * dist checksums: 31 zips OK; sellable checksums: 23 zips OK; DEC-001 OK.
+
+NOT TESTED
+  * No browser visual review of the popup card or the three Popup admin screens.
+  * Plain staging stack remains running after the live test.
+
+================================================================================
+2026-12-16 — AI Desk 900/day, professional Hermes package and command DO/DON'T rules
+================================================================================
+WHY
+  * Operator said AI Desk roles must not be capped at 20/day: use 900 per day for
+    all desks. Operator asked for researched professional newsroom skills, a
+    reusable Plain Desk Hermes AI package for other news sites, complete DO/DON'T
+    rules for every command, and automatic install.
+
+CHANGED
+  * Plugins/blank-desk-ai-desk/includes/store.php: default max_stories_per_day
+    is 900; new bd_ai_upgrade_role_limits() raises existing finite caps below 900
+    to 900 on install/upgrade; sync accepts 900. includes/admin.php: role form
+    note says default 900 per day for every desk (0 = no cap).
+    tests/live-ai-desk.php: added roles-daily-default-900 check (max=900).
+  * hermes/: reusable Plain Desk Hermes AI package:
+    - policy/editorial-policy.md (version 2026-12-16.3) with newsroom DO/DON'T
+      rules for sourcing, originality, fact check, corrections, headlines,
+      media rights, moderation, privacy, ads and automation.
+    - schemas/article-contract.json: structured article output contract.
+    - ai-desk-map.json: 23 roles across all desks, 24 skills, role_defaults
+      max_stories_per_day 900, all allowed_commands valid against the registry.
+    - skills/blank-desk-*/SKILL.md: 24 new native Hermes skills covering
+      newsroom, desk routing, source intake, fact check, original writing,
+      review edit, headline, translate/localize, publish/correct, breaking
+      popup, opinion, corrections, layout, media rights, podcast, social,
+      newsletter, SEO routes, audience stats, moderation, archive research,
+      AI Desk admin and ops/backup/security.
+    - README.md: install and reuse guide.
+  * docs/newsroom-ai-skills-research.md: sources and findings from AP, Reuters,
+    BBC, SPJ, Poynter, Trust Project, AFP, Google News, NPR, IPTC and US
+    Copyright Office.
+  * scripts/command-guidance.php and scripts/generate-command-docs.php:
+    generated docs/command-do-dont.md covers all 124 commands with exact DO and
+    DON'T rules; command-reference.md points to it.
+  * scripts/sync-hermes-ai.php, scripts/install-hermes-ai.sh, install-hermes.sh:
+    one-command install. Starts stack, activates plugins, creates .hermes-key and
+    .ai-desk-webhook-secret once (mode 600, values never printed), syncs 23 roles
+    (900/day) and 24 skills, copies Hermes skills/policy/schema, merges MCP
+    config and auto_load into Hermes config.yaml and .env; safe to run again.
+  * Updated .gitignore (secrets, wordpress/), README.md, docs/ai-desk-plugin.md,
+    docs/skills.md, docs/hermes-command-map.md. Regenerated docs/command-reference.md,
+    docs/command-do-dont.md, docs/mcp-tools.md and commands.json. Rebuilt dist/
+    zips and checksums (AI Desk zip now carries default 900).
+  * Synced the AI Desk plugin, policy, skills, role map, command schema and docs
+    to EclecticEdition and EclecticEdition-Hermes-Setup; Eclectic role map now
+    sends 900/day.
+
+TESTED
+  * PHP lint passed for store.php, admin.php, live-ai-desk.php,
+    generate-command-docs.php, command-guidance.php, sync-hermes-ai.php.
+  * sh -n passed for install-hermes.sh and scripts/install-hermes-ai.sh.
+  * tests/run.php: 124 passed, 0 failed.
+  * Plain staging stack: live-ai-desk.php 80 passed, 0 failed;
+    roles-daily-default-900 PASS max=900.
+  * generate-command-docs.sh check: COMMAND_DOCS pass=9 fail=0 (124 commands,
+    124 tools, DO/DON'T guide 124 of 124).
+  * scripts/install-hermes-ai.sh ran against plain staging (existing stack):
+    HERMES_SYNC_OK roles=23 skills=24 policy=2026-12-16.3 max_per_day=900;
+    second run skipped existing key/secret files (mode 600). Tested Hermes
+    config in a temp HERMES_HOME: 24 skills installed, config.yaml has blank-desk
+    MCP URL and auto_load blank-desk-newsroom, .env has key line and mode 600;
+    temp dir deleted.
+  * dist checksums: all zips OK; DEC-001 OK; AI Desk zip store.php has 900.
+
+NOT TESTED
+  * No browser visual check of the AI Desk role table.
+  * Did not run a fresh Plain Desk setup from an empty folder or a live Hermes
+    agent turn with a model key.
+  * Plain staging stack remains running after the tests.
+
+================================================================================
+2026-12-16 — AI Desk professional role command allowlists
+================================================================================
+WHY
+  * Fill out the AI Desk command side: every seeded role now has an explicit
+    professional command allowlist instead of '*'.
+
+CHANGED
+  * hermes/ai-desk-map.json: all 23 roles carry allowed_commands (derived from
+    their newsroom skills). No role uses '*'. Commands are checked against the
+    124-command registry.
+  * plugins/blank-desk-ai-desk/includes/store.php: new bd_ai_role_command_map()
+    and bd_ai_upgrade_role_commands(); fresh seed roles get the professional
+    allowlist; existing seeded roles with '*' or an empty list are upgraded.
+    Safe read-only default for a new manual role. includes/admin.php note now
+    says to prefer the professional allowlist and that '*' is not recommended.
+    readme.txt updated.
+  * scripts/sync-hermes-ai.php: sends role allowed_commands, rejects missing
+    lists, '*' and unknown commands. docs/ai-desk-plugin.md and hermes/README.md
+    updated. Rebuilt dist zips and checksums.
+
+TESTED
+  * PHP lint on store.php, admin.php, sync-hermes-ai.php, live-ai-desk.php.
+  * tests/run.php: 124 passed, 0 failed.
+  * Plain staging live-ai-desk.php: 82 passed, 0 failed (2 new allowlist checks).
+  * sync-hermes-ai.php on plain staging: HERMES_SYNC_OK roles=23 skills=24
+    policy=2026-12-16.3 max_per_day=900; 0 roles use '*'; reporter commands
+    are explicit (create-draft, ..., search-stories, no publish-story).
+
+NOT TESTED
+  * No browser visual check of the AI Desk Roles screen.

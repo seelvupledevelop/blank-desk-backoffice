@@ -1,7 +1,7 @@
 {
   "name": "WordPress Plain Backend",
-  "suite_version": "0.3.0",
-  "schema_target": 9,
+  "suite_version": "0.4.0",
+  "schema_target": 10,
   "php": "8.2",
   "wordpress": "6.5",
   "plugins": [
@@ -124,6 +124,10 @@
     {
       "dir": "blank-desk-ai-desk",
       "test": "tests/live-ai-desk.php"
+    },
+    {
+      "dir": "blank-desk-breaking-popup",
+      "test": "tests/live-breaking-popup.php"
     }
   ],
   "tables": [
@@ -163,7 +167,8 @@
     "bdg_grids",
     "bdg_revisions",
     "bd_spam_log",
-    "bd_spam_tokens"
+    "bd_spam_tokens",
+    "bd_popup_queue"
   ],
   "special_commands": [
     "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",

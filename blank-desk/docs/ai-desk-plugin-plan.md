@@ -1,9 +1,10 @@
 # AI Desk plugin family — build plan
 
 Date: 2026-12-16
-Status: Phase 1 and Phase 2 built. `blank-desk-story-importance` (PulseDesk) and
-`blank-desk-ai-desk` (CortexDesk) are in the plain suite, sellable library,
-Eclectic Edition and Hermes Setup. Suite is 0.3.0; schema target is 9.
+Status: Phases 1, 2 and 3 built. `blank-desk-story-importance` (PulseDesk),
+`blank-desk-ai-desk` (CortexDesk) and `blank-desk-breaking-popup` (FlashDesk)
+are in the plain suite, sellable library, Eclectic Edition and Hermes Setup.
+Suite is 0.4.0; schema target is 10.
 
 ## 1. Goal
 
@@ -372,8 +373,9 @@ Recommended answer is listed first.
 4. Publish rule: no AI role can publish without approval, at any level.
 5. Release version: all six start at 1.0.0 and they move together.
 6. Plain Global release: suite 0.2.0 / schema 8 shipped Story Importance; suite
-   0.3.0 / schema 9 ships AI Desk with the four AI tables. Bump again only when
-   tables change.
+   0.3.0 / schema 9 shipped AI Desk with the four AI tables; suite 0.4.0 /
+   schema 10 ships Breaking Popup with the popup queue table. Bump again only
+   when tables change.
 7. Translation links for corrections: use the project's existing link group;
    manual pick when absent.
 8. Fact-check language: neutral method, no country names in the method text.

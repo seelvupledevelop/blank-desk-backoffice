@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/../plugins/blank-desk-core/src/BlankDesk.php';
 require __DIR__.'/../plugins/blank-desk-story-importance/src/Model.php';
 require __DIR__.'/../plugins/blank-desk-ai-desk/src/Policy.php';
+require __DIR__.'/../plugins/blank-desk-breaking-popup/src/Model.php';
 use EclecticEdition\BlankDesk\{Editions,Sections,Routes,Slug,Workflow,Access,Idempotency,BulkPlan,Paywall,BillingFake,Podcast,Ads,Blocks,Search,Privacy,SocialJobs,VideoConsent,Sitemaps,Canonical,Redirects,ExportVerify,Plans,Prefs,Retention,BillingAdapter,StripeSignature,StripeEvent,StripeBilling};
 $fail=0;$ok=0;
 function check(string $n,bool $c){global $fail,$ok;echo($c?"PASS":"FAIL")." $n\n";$c?$ok++:$fail++;}
@@ -197,5 +198,22 @@ $pSkillMissing=$P::evaluate($roleBase,null,'get-story-importance',[],['skill_key
 check('ai-policy-skill-missing',in_array('skill_not_found',$pSkillMissing['reasons'],true));
 $pSkillCmd=$P::evaluate($roleBase,$skillOk,'search-stories',[],['skill_key'=>'s1','skill_version'=>'2']);
 check('ai-policy-skill-command',in_array('skill_command_not_allowed',$pSkillCmd['reasons'],true));
+
+// Breaking Popup pure model.
+$PM='\\EclecticEdition\\BlankDesk\\BreakingPopup\\Model';
+check('popup-tier-valid',$PM::validTier('breaking')&&!$PM::validTier('urgent'));
+check('popup-tier-min',$PM::meetsMinimumTier('breaking','important')&&!$PM::meetsMinimumTier('routine','breaking')&&$PM::meetsMinimumTier('important','important'));
+check('popup-default-settings',$PM::DEFAULT_SETTINGS['min_tier']==='breaking'&&$PM::DEFAULT_SETTINGS['enabled']===true&&$PM::DEFAULT_SETTINGS['auto_approve_level_a_breaking']===false);
+$popupSettings=$PM::applySettings($PM::defaultSettings(),['min_tier'=>'important','cooldown_minutes'=>100,'max_per_session'=>99,'quiet_start'=>'9:30','quiet_end'=>'23:05','enabled'=>'off','auto_approve_level_a_breaking'=>'yes']);
+check('popup-settings-apply',$popupSettings['min_tier']==='important'&&$popupSettings['cooldown_minutes']===100&&$popupSettings['max_per_session']===50&&$popupSettings['quiet_start']==='09:30'&&$popupSettings['quiet_end']==='23:05'&&$popupSettings['enabled']===false&&$popupSettings['auto_approve_level_a_breaking']===true);
+check('popup-settings-alias',$PM::applySettings($PM::defaultSettings(),['allow_level_a_auto_approve'=>true])['auto_approve_level_a_breaking']===true);
+check('popup-settings-validate',$PM::validateSettingsInput(['min_tier'=>'urgent'])!==null&&$PM::validateSettingsInput(['quiet_start'=>'25:00'])!==null&&$PM::validateSettingsInput(['cooldown_minutes'=>-1])!==null&&$PM::validateSettingsInput(['min_tier'=>'important','quiet_start'=>'23:00'])===null);
+check('popup-invalid-keeps-base',$PM::applySettings(['min_tier'=>'important'],['min_tier'=>'urgent'])['min_tier']==='important');
+check('popup-quiet-hours-night',$PM::inQuietHours('23:30','23:00','07:00')&&$PM::inQuietHours('02:15','23:00','07:00')&&!$PM::inQuietHours('12:00','23:00','07:00'));
+check('popup-quiet-hours-day',$PM::inQuietHours('09:00','09:00','17:00')&&!$PM::inQuietHours('17:00','09:00','17:00')&&!$PM::inQuietHours('12:00','',''));
+check('popup-trim-lead',mb_strlen($PM::trimLead(str_repeat('a ',200),160))<=160&&$PM::trimLead("  one   two \n",160)==='one two');
+$popupAuto=array_merge($PM::defaultSettings(),['auto_approve_level_a_breaking'=>true]);
+check('popup-auto-approve',$PM::shouldAutoApprove($popupAuto,'breaking','A')&&!$PM::shouldAutoApprove($popupAuto,'important','A')&&!$PM::shouldAutoApprove($popupAuto,'breaking','B')&&!$PM::shouldAutoApprove($PM::defaultSettings(),'breaking','A'));
+check('popup-desk-label',$PM::deskLabel('rome',[['code'=>'rome','city'=>'Rome']])==='Rome');
 
 echo "\n$ok passed, $fail failed\n";exit($fail?1:0);

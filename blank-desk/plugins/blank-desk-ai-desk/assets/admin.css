@@ -1,11 +1,13 @@
 /* AI Desk admin styles. Neutral fallback for any theme. */
 .bd-ai-wrap, .bd-ui-page { --bd-ai-gap: 16px; }
-.bd-ai-cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 20px; }
-.bd-ai-card { display: flex; flex-direction: column; gap: 6px; min-width: 150px; padding: 12px 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.bd-ai-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0 20px; }
+.bd-ai-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 16px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
 .bd-ai-card-label { font-size: 12px; color: #646970; text-transform: uppercase; letter-spacing: .03em; }
 .bd-ai-card-value { font-size: 24px; font-weight: 600; line-height: 1.1; }
 .bd-ai-filter, .bd-ai-form { margin: 12px 0 18px; }
-.bd-ai-filter label { margin-right: 10px; }
+.bd-ai-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.bd-ai-filter label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.bd-ai-filter input, .bd-ai-filter select { max-width: 100%; }
 .bd-ai-approval { margin: 18px 0 28px; padding: 16px; background: #fff; border: 1px solid #dcdcde; border-left: 4px solid #2271b1; border-radius: 4px; }
 .bd-ai-approval h2 { margin-top: 0; }
 .bd-ai-diff pre, .bd-ai-approval pre, .bd-ai-detail-row pre { white-space: pre-wrap; word-break: break-word; margin: 0; }

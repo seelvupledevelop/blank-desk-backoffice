@@ -31,7 +31,9 @@ function bd_ai_admin_menu(): void {
 
 function bd_ai_admin_assets(string $hook): void {
     if(!str_contains($hook,'bd-ai-desk')) return;
-    wp_enqueue_style('bd-ai-desk-admin',BD_AI_DESK_URL.'assets/admin.css',[],BD_AI_DESK_VERSION);
+    $cssFile=BD_AI_DESK_DIR.'assets/admin.css';
+    $cssVer=is_file($cssFile)?(string)filemtime($cssFile):BD_AI_DESK_VERSION;
+    wp_enqueue_style('bd-ai-desk-admin',BD_AI_DESK_URL.'assets/admin.css',[],$cssVer);
 }
 
 function bd_ai_admin_notices(): void {
@@ -251,8 +253,8 @@ function bd_ai_admin_roles(): void {
     echo '</select></label></p>';
     echo '<p><label>Desk<br><input type="text" name="desk" value="'.esc_attr((string)$form['desk']).'" placeholder="all desks"></label></p>';
     echo '<p><label>Allowed commands<br><textarea name="allowed_commands" rows="4" class="large-text">'.esc_textarea(implode(', ',(array)$form['allowed_commands'])).'</textarea></label><br>';
-    echo '<span class="description">Comma or newline separated. Use * for all commands.</span></p>';
-    echo '<p><label>Max stories per day<br><input type="number" min="0" max="10000" name="max_stories_per_day" value="'.esc_attr((string)$form['limits']['max_stories_per_day']).'"></label></p>';
+    echo '<span class="description">Comma or newline separated. Prefer the professional role allowlist. * allows every command and is not recommended.</span></p>';
+    echo '<p><label>Max stories per day<br><input type="number" min="0" max="10000" name="max_stories_per_day" value="'.esc_attr((string)$form['limits']['max_stories_per_day']).'"></label><br><span class="description">Default: 900 per day for every desk. Use 0 for no cap.</span></p>';
     echo '<p><label>Languages<br><input type="text" name="languages" value="'.esc_attr(implode(', ',(array)$form['limits']['languages'])).'" placeholder="empty means all"></label></p>';
     echo '<p><label><input type="checkbox" name="dry_run_only" value="1"'.checked(!empty($form['limits']['dry_run_only']),true,false).'> Dry-run only</label> ';
     echo '<label><input type="checkbox" name="publish_forbidden" value="1"'.checked(!empty($form['limits']['publish_forbidden']),true,false).'> Publish forbidden</label> ';

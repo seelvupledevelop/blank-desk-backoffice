@@ -20,14 +20,14 @@ declare(strict_types=1);
 defined('ABSPATH')||exit;
 
 /** Schema this release expects. Bump this and add one step per new version. */
-define('BD_SCHEMA_TARGET',9);
+define('BD_SCHEMA_TARGET',10);
 
 /**
  * The plugins of the package, in activation order. This list is the one place the package is declared, so the
  * doctor, the version stamp and the tests all read the same number. Add a plugin here and everywhere agrees.
  */
 function bd_plugin_dirs(): array {
-    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations','blank-desk-grid','blank-desk-backup','blank-desk-market','blank-desk-wire','blank-desk-series','blank-desk-blocks','blank-desk-newsdesk','blank-desk-mcp','blank-desk-antispam','blank-desk-ad-tracker-notice','blank-desk-story-importance','blank-desk-ai-desk'];
+    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations','blank-desk-grid','blank-desk-backup','blank-desk-market','blank-desk-wire','blank-desk-series','blank-desk-blocks','blank-desk-newsdesk','blank-desk-mcp','blank-desk-antispam','blank-desk-ad-tracker-notice','blank-desk-story-importance','blank-desk-ai-desk','blank-desk-breaking-popup'];
 }
 
 /** The plugin folders that really exist on disk, in package order. */
@@ -141,6 +141,7 @@ function bd_migrate_steps(): array {
         7=>['label'=>'move newsletter suppression/soft bounce and Stripe customer maps from options to table rows and user meta','run'=>'bd_migrate_v7'],
         8=>['label'=>'add the story importance table and per-story cache fields','run'=>'bd_migrate_v8'],
         9=>['label'=>'add AI Desk roles, skills, jobs and audit tables','run'=>'bd_migrate_v9'],
+        10=>['label'=>'add the breaking popup queue table and per-desk rules option','run'=>'bd_migrate_v10'],
     ];
 }
 
@@ -325,6 +326,16 @@ function bd_migrate_v9(): array {
     $installed=false;
     if(function_exists('bd_ai_install')){ bd_ai_install(); $installed=true; }
     return ['tables'=>['bd_ai_roles','bd_ai_skills','bd_ai_jobs','bd_ai_audit'],'installer'=>$installed?'ai-desk':'not loaded'];
+}
+
+/**
+ * v10: create the breaking popup queue table owned by blank-desk-breaking-popup.
+ * The installer is idempotent (dbDelta), so a second run changes nothing.
+ */
+function bd_migrate_v10(): array {
+    $installed=false;
+    if(function_exists('bd_popup_install')){ bd_popup_install(); $installed=true; }
+    return ['tables'=>['bd_popup_queue'],'installer'=>$installed?'breaking-popup':'not loaded'];
 }
 
 /** What is stored, what this release wants, and what is still to do. */

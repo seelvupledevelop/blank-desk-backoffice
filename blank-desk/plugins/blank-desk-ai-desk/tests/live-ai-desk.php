@@ -64,6 +64,16 @@ bdai_check('audit-columns',array_diff(['created_at','actor_type','actor_id','rol
 bdai_check('caps-granted',user_can($admin,'bd_manage_ai_desk')&&user_can($admin,'bd_approve_ai')&&user_can($admin,'bd_view_ai_audit'));
 $seeded=bd_ai_role_list();
 bdai_check('roles-seeded',count($seeded)>=20,'count '.count($seeded));
+$seededData=bd_ai_role_get('data-reporter');
+bdai_check('roles-daily-default-900',is_array($seededData)&&(int)($seededData['limits']['max_stories_per_day']??0)>=900,'max='.(int)($seededData['limits']['max_stories_per_day']??0));
+$noWildcard=true;
+foreach($seeded as $seedRole){
+    $cmds=(array)($seedRole['allowed_commands']??[]);
+    if($cmds===[]||in_array('*',$cmds,true)) $noWildcard=false;
+}
+bdai_check('roles-command-allowlists',$noWildcard,'seeded roles have explicit commands');
+$reporterRole=bd_ai_role_get('reporter');
+bdai_check('roles-reporter-commands',is_array($reporterRole)&&in_array('create-draft',(array)$reporterRole['allowed_commands'],true)&&!in_array('publish-story',(array)$reporterRole['allowed_commands'],true),'reporter allowlist');
 
 // 2. Test story.
 $postId=(int)wp_insert_post([

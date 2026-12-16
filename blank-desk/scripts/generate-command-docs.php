@@ -10,6 +10,7 @@
  * Outputs:
  *   plugins/blank-desk-automation/schemas/commands.json
  *   docs/command-reference.md
+ *   docs/command-do-dont.md
  *   docs/mcp-tools.md
  *
  * The command map (docs/hermes-command-map.md) stays hand-written for operators.
@@ -20,6 +21,7 @@
  *   BD_SCHEMA_OUT output schema path (default: the active automation plugin schema)
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/command-guidance.php';
 
 $mode = (string)($args[0] ?? 'check');
 if (!in_array($mode, ['write', 'check'], true)) {
@@ -124,10 +126,37 @@ $commandDoc = "# Command reference (generated)\n\n"
     ."- Call a command with `POST /wp-json/blank-desk/v1/ai/{command}`, as an MCP tool with the same name,\n"
     ."  or from the Blank Desk automation screen.\n"
     ."- Every call checks permission and schema, accepts `dry_run=true`, and writes one audit row\n"
-    ."  (`command:<name>`). Destructive commands also need `confirm=true`.\n\n"
+    ."  (`command:<name>`). Destructive commands also need `confirm=true`.\n"
+    ."- Read `docs/command-do-dont.md` for the exact DO and DON'T rule of every command.\n\n"
     ."| Command | Kind | Ability | Required params | Description |\n"
     ."|---|---|---|---|---|\n"
     .implode("\n", $cmdLines)."\n";
+
+// --- command-do-dont.md ------------------------------------------------
+$guideLines = [];
+foreach ($sorted as $name => $c) {
+    [$do, $dont] = bd_command_guidance((string)$name, $c);
+    $guideLines[] = sprintf(
+        '| `%s` | %s | %s | %s |',
+        (string)$name,
+        (string)$c['kind'],
+        gdcell($do),
+        gdcell($dont)
+    );
+}
+gdcheck('command DO and DON\'T guide covers schema', count($guideLines) === count($names), count($guideLines).' of '.count($names).' commands');
+$guideDoc = "# Command DO and DON'T guide (generated)\n\n"
+    ."Generated from the single command schema (`bd_hermes_command_registry()`) and\n"
+    ."`scripts/command-guidance.php` by `scripts/generate-command-docs.php`. Do not edit by hand.\n\n"
+    .'- Commands: '.count($names)."\n"
+    ."- Read `docs/command-do-dont.md` before choosing or submitting a command.\n"
+    ."- Every command checks permission and schema. Every call writes one audit row.\n"
+    ."- Use `dry_run=true` to preview. Destructive commands need `confirm=true` after a human decision.\n"
+    ."- AI Desk roles default to 900 jobs per day per role across all desks.\n"
+    ."- Never put API keys, MCP keys, passwords, webhook secrets or private reader data in prompts, notes, logs or chat.\n\n"
+    ."| Command | Kind | Do | Don't |\n"
+    ."|---|---|---|---|\n"
+    .implode("\n", $guideLines)."\n";
 
 // --- mcp-tools.md --------------------------------------------------------
 $mcpSorted = $mcpTools;
@@ -182,6 +211,7 @@ gdcheck('command map covers schema', $mapText !== '' && $missingMap === [],
 $outputs = [
     $schemaOut => $schemaJson,
     $docsDir.'/command-reference.md' => $commandDoc,
+    $docsDir.'/command-do-dont.md' => $guideDoc,
     $docsDir.'/mcp-tools.md' => $mcpDoc,
 ];
 

@@ -16,6 +16,12 @@ WordPress keeps the rules and the record.
 - **Role registry**: role key, label, level (A, B, C), desk, allowed commands,
   limits (max stories per day, languages, dry-run only, publish forbidden),
   active flag, policy version. 23 newsroom roles are seeded on a fresh desk.
+  The default limit is 900 jobs per day per role across all desks. Existing
+  roles with a lower finite cap are upgraded to 900 automatically. Each seeded
+  role has an explicit professional command allowlist from
+  `hermes/ai-desk-map.json`; no seeded role uses `*`. The sync rejects unknown
+  commands and `*`, and `bd_ai_upgrade_role_commands()` replaces old `*` or
+  empty allowlists on seeded roles.
 - **Skill registry**: skill key, name, description, role binding, allowed
   commands, prompt version, source (`hermes` or `local`), active flag. Hermes
   owns the prompt text; WordPress stores the rule side. Hermes sends its skill

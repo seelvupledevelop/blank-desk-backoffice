@@ -3,12 +3,13 @@
 Generated from the single command schema (`bd_hermes_command_registry()`) by
 `scripts/generate-command-docs.php`. Do not edit by hand.
 
-- Commands: 118
-- Read: 62, write: 44, plan: 5, destructive: 7
+- Commands: 124
+- Read: 65, write: 47, plan: 5, destructive: 7
 - Call a command with `POST /wp-json/blank-desk/v1/ai/{command}`, as an MCP tool with the same name,
   or from the Blank Desk automation screen.
 - Every call checks permission and schema, accepts `dry_run=true`, and writes one audit row
   (`command:<name>`). Destructive commands also need `confirm=true`.
+- Read `docs/command-do-dont.md` for the exact DO and DON'T rule of every command.
 
 | Command | Kind | Ability | Required params | Description |
 |---|---|---|---|---|
@@ -22,6 +23,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `bulk-move-section` | write | stories:plan | `ids`, `section` | Move a list of stories to one section. |
 | `bulk-publish` | plan | stories:plan | `ids` | Plan a publish for a list of stories. Writes a plan only. |
 | `cancel-job` | write | jobs:write | `id` | Cancel one queued, running or failed background job item. |
+| `cancel-popup` | write | popup:write | — | Cancel one pending or approved popup request by popup_id, or the active request for story_id. |
 | `clear-story-importance` | destructive | importance:write | `story_id` | Remove the saved importance record and cache for one story, so it returns to automatic. Safe mode: pass confirm=true. |
 | `comment-queue` | read | stories:read | — | Read the QuillDesk comment moderation queue: author name, text, status and counts. No e-mail addresses or IP addresses. |
 | `consent-purge` | destructive | consent:write | — | Delete consent log rows older than the retention window. Safe mode: pass confirm=true. |
@@ -44,6 +46,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `get-editions` | read | editions:read | — | Read the saved edition registry. |
 | `get-global-front-page` | read | front:read | — | Read the Global desk front-page list: story IDs and their titles, status, desk and URL. |
 | `get-newspaper-layout` | read | newspaper:read | — | Read the newspaper layout for one edition (YYYY-MM-DD) or the latest edition. Admin or a service identity with the newspaper:read scope. |
+| `get-popup-settings` | read | popup:read | — | Read the global popup rules and the effective rules for one desk, if given. |
 | `get-presentations` | read | presentations:read | — | Read PageDesk front-page presentation settings for one desk and language. |
 | `get-story-importance` | read | importance:read | `story_id` | Read score, tier, reasons, popup flag and homepage weight for one story. |
 | `grid-apply` | write | grid:write | `key` | Apply grid changes: pin articles, create carousels, place widgets, move, resize or remove elements. Needs a note and saves a new version. With draft=true it only plans and writes nothing. |
@@ -72,6 +75,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `list-layout-versions` | read | newspaper:read | — | List saved newspaper layout versions for one edition (default latest edition). |
 | `list-memberships` | read | desks:read | — | List newsroom desk memberships: user, desk, role, languages and sections. Filter by desk, role or user. No e-mail addresses. |
 | `list-plugins` | read | plugins:read | — | List installed plugins with version and active state. Default: Blank Desk plugins only. |
+| `list-popup-queue` | read | popup:read | — | List popup requests by desk, language, tier and state. Use pending_only or history_only for the queue and history views. |
 | `list-privacy-requests` | read | readers:read | — | Read reader privacy request records: masked e-mail, purpose, verified state and expiry. No tokens or token hashes. |
 | `list-redirects` | read | site:read | — | List stored redirects (old path to canonical path). |
 | `list-referrals` | read | readers:read | — | Read reader referral totals and top referrers: user ids, referral counts, credit days and access dates. No e-mail addresses, codes or links. |
@@ -89,6 +93,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `newsdesk-status` | read | newsdesk:read | — | Read Newsdesk status: job counts, drafts, reviews, locks, breaking banner and pinned story for one desk and day. |
 | `newsletter-status` | read | newsletter:read | — | Read newsletter status: lists, subscriber counts, campaigns, Morning mail lists and recent campaign failures. One campaign by id when asked. |
 | `plan-front-page` | plan | front:plan | `ids` | Check which stories may go on the front page. Writes nothing. |
+| `preview-popup` | read | popup:read | `story_id` | Build a preview of the popup card for one story without creating a queue request. Returns the fields and escaped HTML. |
 | `propose-paywall` | write | readers:propose | `id`, `paywall_status` | Propose a paywall state for one story. |
 | `propose-placement` | write | ads:propose | — | Propose an ad placement. It waits for operator approval. |
 | `propose-revision` | write | stories:revise | `id` | Propose a new revision of one story. |
@@ -104,6 +109,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `reject-ai-job` | write | ai:approve | `job_id` | Reject one awaiting AI Desk job. The command never runs. Needs human approval rights. |
 | `reject-placement` | write | ads:reject | `id` | Reject one ad placement creative. Operator action. |
 | `replay-delivery` | write | webhooks:manage | `id` | Put one failed webhook delivery back in the queue with a fresh attempt count. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `request-popup` | write | popup:write | `story_id` | Request a breaking popup for one published story. The request enters the editor approval queue, or is approved at once for a level A breaking request when the desk rule allows it. |
 | `restore-layout-version` | destructive | newspaper:write | `edition`, `version` | Restore one saved newspaper layout version as the active layout. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `retry-job` | write | jobs:write | `id` | Retry one failed, refused or cancelled background job item. |
 | `run-migration` | destructive | compat:write | `rows` | Apply legacy rows into bd_story posts and redirects. Safe mode: pass confirm=true. Supports dry_run=true. |
@@ -114,6 +120,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `save-editions` | write | editions:save | `editions` | Save the edition registry from a list of edition objects. |
 | `save-global-front-page` | write | front:write | `ids` | Save the Global desk front-page list as published story IDs in display order. Global list only; desk front pages are separate. Admin or a service identity with the front:write scope. Supports dry_run=true. |
 | `save-newspaper-layout` | write | newspaper:write | `edition`, `layout` | Save the newspaper layout for one edition (pages, articles, ads). Admin or a service identity with the newspaper:write scope. Supports dry_run=true. |
+| `save-popup-settings` | write | popup:write | — | Save popup rules for one desk, or the global defaults when desk is empty. Partial input keeps the other settings. |
 | `save-presentation` | write | presentations:write | `edition`, `language`, `settings` | Save presentation settings for one edition and language. |
 | `save-series` | write | series:write | — | Create or update one series term (name, slug, cover, order). |
 | `search-stories` | read | stories:read | — | Search stories the caller may read. |

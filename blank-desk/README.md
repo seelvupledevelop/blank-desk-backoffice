@@ -1,6 +1,6 @@
 # Blank Desk plugins
 
-30 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
+31 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
 Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root.
 
 ## Plugins
@@ -33,12 +33,19 @@ Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root
 - blank-desk-ad-tracker-notice: floating reader notice when the Advert block or statistics tracker is on, with ad/tracker controls and an admin warning. Docs: `docs/ad-tracker-notice-plugin.md`.
 - blank-desk-story-importance: one importance record per story (tier, score, reasons, evidence, popup flag, homepage weight), story edit box, helpers and commands. Docs: `docs/story-importance-plugin.md`.
 - blank-desk-ai-desk: AI worker role registry, skill registry, task queue, human approval flow, policy check, append-only audit log and signed Hermes bridge. Docs: `docs/ai-desk-plugin.md`.
+- blank-desk-breaking-popup: bottom-right breaking popup card with editor approval queue, per-desk rules, history and reader events. Docs: `docs/breaking-popup-plugin.md`.
 
 ## Podcast player
 Shortcode: `[bd_podcast_player show="main"]`. Empty `episode` shows the newest episode of the show; `episode="GUID"` pins one episode; `cover="https://..."` overrides the cover.
 The widget shows cover, play/pause, show name, episode title, time, a seekable waveform, and Save to Spotify, Share, Subscribe and Description.
 Episodes and show settings live in Blank Desk → Podcast. The MP3 plays in the browser with a native `<audio>` element.
 Spotify reads `/feed/podcast/` or `/feed/podcast/{show}/`; submit that URL in Spotify for Podcasters. No Spotify API call is made from the site.
+
+## Hermes AI setup for any news site
+- One command: `sh install-hermes.sh` (or `sh scripts/install-hermes-ai.sh`). It starts the stack, activates AI Desk, MCP and automation, creates local keys once, syncs 23 roles (900 jobs/day per role across all desks) and 24 skills, and configures Hermes when the command exists.
+- Reusable package: `hermes/` has the editorial policy, article contract, role/skill map and native skills. Docs: `hermes/README.md`, `docs/newsroom-ai-skills-research.md`.
+- Command DO and DON'T rules: `docs/command-do-dont.md` covers every command. `docs/command-reference.md` and `docs/mcp-tools.md` are generated lists.
+- AI Desk docs: `docs/ai-desk-plugin.md`. Default role limit is 900 jobs per day across all desks; existing 20/day roles upgrade to 900 automatically.
 
 ## AI and MCP
 - Command map: `docs/hermes-command-map.md` lists every feature and every Hermes AI / MCP command.

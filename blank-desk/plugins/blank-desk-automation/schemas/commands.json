@@ -98,6 +98,12 @@
         "get-ai-audit",
         "trigger-backup",
         "save-blocks-settings",
+        "list-popup-queue",
+        "request-popup",
+        "cancel-popup",
+        "get-popup-settings",
+        "save-popup-settings",
+        "preview-popup",
         "run-migration",
         "consent-settings-save",
         "consent-purge",
@@ -123,5 +129,5 @@
         "wire-refresh"
     ],
     "ai_aliases": [],
-    "count": 118
+    "count": 124
 }
