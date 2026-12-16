@@ -158,6 +158,7 @@ jcheck('retention-purges-old',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*
 jcheck('retention-keeps-recent',(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE item_key=%s",$keepKey))===1);
 jcheck('uninstall-guarded',is_file(dirname(__DIR__).'/uninstall.php')&&str_contains((string)file_get_contents(dirname(__DIR__).'/uninstall.php'),"defined('WP_UNINSTALL_PLUGIN')"));
 
+
 // --- Cleanup ---
 remove_all_filters('bd_sched_handlers'); remove_all_filters('bd_sched_backoff_seconds'); remove_all_filters('bd_sched_provider_handlers');
 foreach($posts as $postId) if($postId>0) wp_delete_post($postId,true);

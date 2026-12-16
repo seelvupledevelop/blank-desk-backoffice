@@ -49,3 +49,396 @@ NOT TESTED / OPEN
   * MCP-004 left claimed; its owner chat must add the done line, changelog
     entry and rebuilt zips.
   * No production deploy. GitHub push done with operator approval in this chat.
+
+================================================================================
+2026-12-16 — Save the plain desk baseline and open the optimization instance (PLAIN-SAVE-001)
+================================================================================
+WHY
+  * Operator asked to save the WordPress plain desk as a reusable baseline for
+    several instances, then open a new folder that uses this version to
+    optimize themes, articles, advertising and Hermes AI.
+
+CHANGED
+  * saved-wordpress-plain/: new self-contained baseline copied from
+    wordpress-plain. Holds wordpress/ (25 plugins, bundled themes: ipsum,
+    twentytwentythree, twentytwentyfour, twentytwentyfive), wordpress.tar.gz,
+    plugins/ source, support/{docs,tests,scripts}, plain.sql.gz (database dump
+    of the running desk), docker-compose.yml, setup.sh, .env.example,
+    .gitignore, README.md, make-instance.sh.
+  * The saved baseline has no bd-keys.php: setup.sh makes fresh keys for each
+    instance. docker-compose.yml and setup.sh take project name, host ports and
+    site URL from .env, so instances do not share containers, data or ports.
+  * make-instance.sh NAME HTTP_PORT DB_PORT MAIL_PORT makes a new instance
+    folder with its own .env.
+  * wordpress-plain-optimize/: new instance made with make-instance.sh
+    (project wordpress-plain-optimize, site http://127.0.0.1:8299, DB 3318,
+    mail 8027). README.md states the scope: themes, articles, advertising and
+    Hermes AI. .gitignore added.
+  * concurrent-working/registry.md and concurrent-working/LOG.md: PLAIN-SAVE-001
+    rows added.
+  * Mainchangelog-2026-12-16.txt: this entry (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * gzip -t on saved-wordpress-plain/plain.sql.gz: OK.
+  * Ran sh setup.sh in wordpress-plain-optimize: PLAIN_SETUP_OK
+    http://127.0.0.1:8299, 25 of 25 plugins activated, theme twentytwentyfive,
+    seed OK (schema=7, editions=39, sections=9, stories=4).
+  * HTTP GET http://127.0.0.1:8299/: 200. HTTP GET http://127.0.0.1:8199/: 200
+    (original desk unchanged). Containers of both projects run on their own
+    ports. No bd-keys.php in saved-wordpress-plain.
+
+NOT TESTED / OPEN
+  * The optional database restore steps in saved-wordpress-plain/README.md were
+    not run.
+  * No theme, article, advertising or Hermes AI change was made yet.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-16 — New plugin Blank Desk Grid Elements (GRID-001)
+================================================================================
+WHY
+  * Operator asked for a plugin that makes a news page a grid of elements and
+    lets Hermes AI organize the theme: pin sections of articles, create
+    carousels, place widgets, and reorganize the page like a worksheet.
+
+CHANGED
+  * wordpress-plain-optimize/plugins/blank-desk-grid/ (source) and
+    wordpress-plain-optimize/wordpress/wp-content/plugins/blank-desk-grid/
+    (active): new plugin version 0.1.0, namespace BlankDesk\Grid, its own
+    folder, uninstall.php, readme.txt, tests/.
+  * Grid: 4 columns (1-4) and 6 rows (A-F), 24 cells (A1..F4), same names on
+    desktop, tablet and mobile. CSS: 4 columns desktop, 2 tablet (<=1024px),
+    1 mobile (<=640px).
+  * Element types: story (pinned article), carousel, list, ad place (uses
+    bd_ad_slot_html() when the ad plugin is active), heading, html, widget
+    (fires bdg_widget_<name>).
+  * Storage: tables wp_bdg_grids and wp_bdg_revisions; every save makes a
+    new version with a note.
+  * Worksheet and plan: bdg_worksheet(), bdg_plan(); operations pin, carousel,
+    list, widget, move, resize, remove, clear, replace_layout; checks cells,
+    bounds, overlaps and published stories.
+  * REST under blank-desk/v1: GET/POST /grids, GET /grids/{key},
+    GET /grids/{key}/revisions, POST /grids/{key}/plan, /apply.
+  * Hermes AI: filter bd_hermes_commands adds grid-list (read, stories:read),
+    grid-worksheet (read), grid-plan (plan, stories:plan), grid-apply (write,
+    front:write), grid-create (write).
+  * Front end: shortcode [bd_grid key="front"], PHP bdg_render_grid(),
+    assets/grid.css and assets/grid.js (carousel arrows and autoplay).
+  * Admin: menu Grid Elements (edit_posts), nonce checked, create grid, edit
+    layout JSON, read worksheet, see versions.
+  * wordpress-plain-optimize/setup.sh activates blank-desk-grid when present.
+  * wordpress-plain-optimize/README.md, docs/blank-desk-grid.md updated.
+  * concurrent-working/registry.md, LOG.md: GRID-001 added.
+  * Mainchangelog-2026-12-16.txt: this entry (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * PHP lint on every plugin PHP file (wordpress:cli-php8.3): no syntax errors.
+  * Plugin activated in wordpress-plain-optimize (port 8299).
+  * Live test wp eval-file wp-content/plugins/blank-desk-grid/tests/live-grid.php:
+    47 passed, 0 failed. Covers tables, cells, create, worksheet, plan
+    (pin/carousel/list/widget), overlap/bounds/draft/story checks, replace,
+    save/versions, move/resize/remove, HTML sanitize, render, shortcode, ad
+    placeholder, widget hook, Hermes registry and handler, REST plan handler.
+
+NOT TESTED / OPEN
+  * Not viewed in a browser: the admin screen and the front-end grid CSS/JS
+    were not opened on a page.
+  * Not tried through a real Hermes service identity (Guard scopes); uses
+    existing scopes stories:read, stories:plan, front:write.
+  * Not sold yet: no sellable copy and no release zip built for this plugin.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-16 — Plan for Grid Elements, themes, articles, ads and Hermes AI (GRID-002)
+================================================================================
+WHY
+  * Operator asked for a plan for the Grid Elements plugin and the optimization
+    of themes, articles, advertising and Hermes AI in wordpress-plain-optimize.
+
+CHANGED
+  * wordpress-plain-optimize/PLAN-GRID.md: new plan with status today and
+    seven phases: grid on the real theme, theme adaptation, articles and
+    carousels, advertising places, Hermes AI organization, screen and UX,
+    release and sale. Each phase has steps, a done-when line and tests.
+  * concurrent-working/registry.md and LOG.md: GRID-002 added.
+  * Mainchangelog-2026-12-16.txt: this entry (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * No code changed. Plan file written only.
+
+NOT TESTED / OPEN
+  * No phase of the plan started.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-16 — Phase 1: grid block, seed front grid, front page check (GRID-003)
+================================================================================
+WHY
+  * Operator asked to start Phase 1 of wordpress-plain-optimize/PLAN-GRID.md:
+    add a grid block, create the seed grid front, put the grid on the front
+    page, and check desktop, tablet and mobile in the browser.
+
+CHANGED
+  * wordpress-plain-optimize/plugins/blank-desk-grid/ (source and active copy):
+    version 0.1.0 to 0.2.0.
+  * includes/block.php (new): bdg/grid dynamic block. Attribute key (default
+    front). Editor script blocks/grid/editor.js: select of grids, read-only
+    shortcode [bd_grid key="..."], live preview. Render callback calls
+    bdg_render_grid(). Works without a build step.
+  * includes/seed.php (new): bdg_seed_front(). Idempotent. Makes categories
+    World, Business, Culture, Sport; 7 sample posts (grid-sample-*); grid
+    front (surface front) with all 24 cells: 7 stories, 2 carousels, 2 lists,
+    4 headings, 2 ad places (front_grid_b4, front_grid_e4); page "Front page"
+    with the bdg/grid block; sets it as the static front page when none is set.
+  * blank-desk-grid.php: requires block.php and seed.php.
+  * readme.txt: 0.2.0, block usage and seed notes.
+  * wordpress-plain-optimize/plugins/blank-desk-core/install/seed.php (source
+    and active copy): calls \BlankDesk\Grid\bdg_seed_front() when the function
+    exists and prints grid_front=...
+  * tests/live-phase1.php (new): block, seed layout, seed idempotence, front
+    page checks.
+  * docs/blank-desk-grid.md, PLAN-GRID.md: Phase 1 done, results recorded.
+  * concurrent-working/registry.md, LOG.md: GRID-003 added.
+  * Mainchangelog-2026-12-16.txt: this entry (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * PHP lint on every blank-desk-grid PHP file: no syntax errors.
+  * Core seed on a reset (grid front and page removed, front set to posts):
+    run 1 -> grid_front=ok created=yes version=2 posts=7 page=29;
+    run 2 -> grid_front=ok created=no version=2 posts=0 page=29.
+  * live-phase1.php: 15 passed, 0 failed. live-grid.php: 47 passed, 0 failed.
+  * HTTP front page logged out: 200, 82,299 bytes, grid assets loaded.
+  * Headless Chrome screenshots (http://127.0.0.1:8299/):
+    desktop 1440px = 4 columns; tablet 900px = 2 columns; mobile 400px = 1 column.
+    Grid, stories, lists, carousels, headings and ad places all showed.
+  * Theme switch to ipsum: front page 200 and grid rendered (screenshot checked).
+    Switched back to twentytwentyfive: 200.
+  * Query Monitor on logged-in front page: 89 queries (logged-out HTML 82,299
+    bytes). No earlier baseline on this new instance.
+
+NOT TESTED / OPEN
+  * Block editor screen and live preview were not opened in a browser; block
+    registration and script were checked in PHP only.
+  * No Query Monitor baseline before the grid on this instance, so "no
+    regression" is not proven; only the current count is recorded.
+  * Phase 2..7 not started. No push, no deploy, no production change.
+
+
+================================================================================
+2026-12-16 — Hermes write gaps, newspaper layout versions and ads write path (HG-000..HG-300)
+================================================================================
+WHY
+  * Hermes AI and the MCP server had read/status commands for 16 feature groups but no
+    write command. Operators also had no layout rollback and no ads approve/reject tool.
+
+CHANGED
+  * blank-desk-automation: added bd_hermes_register_command() one-place write helper
+    (callable handler, schema validation, bd_automation_authorize, dry_run preview,
+    destructive confirm=true, command:<name> audit row). Runner now previews dry_run
+    for every registry command. MCP registry destructive tools keep confirm=true through
+    the call path. Added transactional_mail and media_upload cron job kinds.
+  * blank-desk-guard: added write abilities (seo:write, readers:write, media:write,
+    consent:write, mail:write, newsdesk:write, market:write, wire:write, series:write,
+    blocks:write, presentations:write, redirects:write, compat:write, backup:write,
+    jobs:write, stats:write, ads:approve, ads:reject) to BD_GUARD_SCOPES.
+  * HG-100/101: added bd_newspaper_layout_versions table; every live layout save writes
+    a version row and keeps the newest 20. Added list-layout-versions (read) and
+    restore-layout-version (destructive, confirm=true); restore writes a new version row.
+  * HG-102: added approve-placement and reject-placement in blank-desk-ads.
+  * HG-200..HG-215: added write commands and live tests:
+    seo-settings-save, create-redirect (bd_redirect_add), reader-set-status,
+    queue-media-upload, media-rights-set, consent-settings-save, consent-purge,
+    queue-transactional-mail, run-newsdesk, market-refresh, wire-refresh, save-series,
+    save-blocks-settings, save-presentation, run-migration, trigger-backup, cancel-job,
+    retry-job, statdesk-refresh.
+  * Docs/schema: commands.json now lists 87 commands and 37 slash aliases;
+    hermes-command-map.md and skills.md list every new command; data model, selfcheck,
+    suite.json and suite-smoke list bd_newspaper_layout_versions.
+  * Rebuilt 25 plugin zips/checksums and synced changed plugin copies into wordpress-plain.
+  * Registry/LOG/changelog updated. No push, no deploy, no real mail or payment.
+
+TESTED
+  * Focused live tests on staging: live-catalog 42/0, live-newspaper 28/0, live-ads 55/0,
+    live-seo 28/0, live-readers 100/0, live-media 46/0, live-consent 31/0,
+    live-mail 26/0, live-newsdesk 63/0, live-presentations 22/0, live-compat 30/0,
+    live-backup 33/0, live-jobdesk 42/0, live-statdesk 33/0, live-automation 21/0,
+    live-mcp 123/0, market/wire/series/blocks live-cmd 4/0,4/0,4/0,5/0.
+  * scripts/build-zips.sh: 25 archives, DEC-001 OK, 25 checksums OK.
+  * check-all staging (reports/check-all-hg-staging.txt): 101 suites, 2096 passed,
+    0 failed, 25 zips OK, CHECK OK.
+  * check-all plain (reports/check-all-hg-plain.txt): 101 suites, 2091 passed,
+    0 failed, 25 zips OK, CHECK OK.
+
+NOT TESTED / OPEN
+  * Clean-room --install was not run (skipped by check-all; existing install path not changed).
+  * The new commands were tested through bd_automation_run_ai_command()/live tests, not
+    clicked through the admin UI in a browser; UI was not viewed.
+  * Pre-existing PHP warning "Constant BD_MEDIA_RIGHTS already defined" remains from
+    blank-desk-editorial and blank-desk-media defining the same constant name; not changed.
+
+================================================================================
+2026-12-16 — Grid Elements complete: themes, articles, ads, Hermes webhook, screen, sale (GRID-004)
+================================================================================
+WHY
+  * Operator asked to finish the Grid Elements plugin so all planned parts are
+    ready, Hermes AI can handle the grid through a webhook, and the Hermes
+    command map and readmes are updated.
+
+CHANGED
+  * wordpress-plain-optimize/plugins/blank-desk-grid/ 0.2.0 to 0.3.0
+    (source, active copy and blank-desk-backoffice/blank-desk/plugins copy):
+    - helpers.php: story size (small/medium/large), kicker, story source
+      section; carousel loop and slide_width; list latest_only; style helper.
+    - worksheet.php: section catalog, story pinned marks, ad_cells map,
+      layout summary, bdg_autoplan(), bdg_restore_version().
+    - render.php: story size class and kicker toggle, rotating section lead,
+      carousel loop/width/dots, list latest_only, ad default slot from cell,
+      bdg_ad_context filter, lead-cell rule (bdg_ad_no_lead), excluded paths
+      (bdg_ad_exclude_paths), style class on .bdg-grid.
+    - assets/grid.css, assets/grid.js: style presets (sharp, soft, contrast),
+      story sizes, carousel dots, arrow keys, loop switch, slide width,
+      reduced-motion safe.
+    - store.php: save writes bd_audit, activity row grid_saved and outbound
+      event grid.updated.
+    - rest.php: /autoplan, /restore, apply needs a note, apply returns summary
+      and changed cells.
+    - hermes.php: abilities grid:read, grid:plan, grid:write; new commands
+      grid-autoplan and grid-restore (7 grid commands total).
+    - webhook.php (new): POST /blank-desk/v1/grid-webhook, HMAC-SHA256 in
+      x-signature (secret bdg_webhook_secret, fallback bd_webhook_secret_grid,
+      bd_webhook_secret_hermes-grid, bd_webhook_secret), replay guard, actor
+      option bdg_webhook_user (else first admin), runs any of the 7 commands
+      through bd_automation_run_ai_command() when active; adds inbound.grid and
+      grid.updated to bd_events_manifest.
+    - admin.php: grid map A1..F4, add/edit/remove forms, preview, style and ad
+      rules, versions with Restore, JSON, worksheet.
+    - block.php + templates/page-grid.php: "Grid page (Blank Desk)" template
+      offered in every theme with no theme code.
+    - readme.txt updated for 0.3.0.
+  * blank-desk-guard/blank-desk-guard.php: scopes grid:read, grid:plan,
+    grid:write; grid scopes fall back to stories:read, stories:plan, front:write.
+  * blank-desk-automation/includes/events.php: grid.updated in the catalog;
+    bd_events_manifest() passes through filter bd_events_manifest.
+  * Docs: wordpress-plain-optimize/README.md, docs/blank-desk-grid.md,
+    PLAN-GRID.md (phases 1-7 done), support/docs/hermes-command-map.md,
+    support/docs/webhooks.md, blank-desk-backoffice/blank-desk/docs/
+    hermes-command-map.md and webhooks.md updated with grid commands, scopes
+    and webhook.
+  * Release: export-sellable.sh adds Wordpress-Grid-Elements--GridDesk;
+    Plugin/Wordpress-Plugins/dist/Wordpress-Grid-Elements--GridDesk.zip built
+    (23 files, no tests/, no docs/), 18/18 checksums OK.
+  * tests/live-phase5.php (new, 38 checks); tests/live-grid.php ability check
+    updated to grid:write.
+  * concurrent-working/registry.md, LOG.md: GRID-004 added.
+  * Mainchangelog-2026-12-16.txt: this entry (also copied to wordpress-plain/
+    and blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * PHP lint on every blank-desk-grid file and changed guard/automation files:
+    no syntax errors.
+  * live-grid.php 47/0, live-phase1.php 15/0, live-phase5.php 38/0 (article and
+    carousel options, ad rules and context filter, style class, autoplan, note
+    required, summary/changed, audit + activity rows, restore, Guard scopes and
+    fallback, Hermes registry, signed webhook read/apply/replay, manifest, page
+    template).
+  * Front page HTTP 200 in all four themes (ipsum, twentytwentythree,
+    twentytwentyfour, twentytwentyfive); screenshots viewed for each at desktop
+    1440px and mobile 400px; grid and dots showed. Twentytwentyfive 900px tablet
+    checked in phase 1. Active theme restored to twentytwentyfive.
+  * Admin Grid Elements screen for key front: HTTP 200, no fatal, grid map and
+    add form present (HTML check, screen not viewed in a browser).
+  * bd_events_manifest() has inbound.grid; 7 grid commands in the registry.
+  * Sale zip: no tests/ or docs/ paths; 18/18 sellable checksums OK.
+
+NOT TESTED / OPEN
+  * Admin screen not viewed in a browser; drag-and-drop is not built (forms and
+    map only).
+  * Webhook tested with a local signed request through rest_do_request(); no
+    real Hermes agent or external sender called it yet. The secret must be set
+    (option bdg_webhook_secret) before use.
+  * No push, no deploy, no production change.
+
+POST-RUN ALIGNMENT
+  * Test filenames now match the phase list exactly: blank-desk-market/tests/live-market.php,
+    blank-desk-wire/tests/live-wire.php, blank-desk-series/tests/live-series.php,
+    blank-desk-blocks/tests/live-blocks.php, blank-desk-scheduler/tests/live-scheduler.php
+    (scheduler command checks moved out of live-jobdesk.php).
+  * Focused runs: market 4/0, wire 4/0, series 4/0, blocks 5/0, scheduler 5/0.
+  * Re-run check-all staging (reports/check-all-hg-staging.txt): 102 suites,
+    2097 passed, 0 failed, 25 zips OK, CHECK OK.
+  * Re-run check-all plain (reports/check-all-hg-plain.txt): 102 suites,
+    2092 passed, 0 failed, 25 zips OK, CHECK OK.
+
+================================================================================
+2026-12-16 — Grid readiness: real webhook secret, browser admin and editor checks, drag move (GRID-005)
+================================================================================
+WHY
+  * Operator asked to work until the plugin is ready. Close the open items from
+    GRID-004: live webhook secret, real HTTP test, admin screen and block editor
+    in the browser, and drag-to-move on the grid map.
+
+CHANGED
+  * wordpress-plain-optimize/plugins/blank-desk-grid/ (source, active copy and
+    blank-desk-backoffice/blank-desk/plugins/blank-desk-grid copy):
+    - admin.php: grid map cells are drag-and-drop; drop on a free cell sends
+      move, drop on a taken cell removes that element and moves this one
+      (REST /grids/{key}/apply with wp_rest nonce and note).
+    - uninstall.php: also deletes options bdg_theme_style, bdg_ad_no_lead,
+      bdg_ad_exclude_paths, bdg_webhook_secret, bdg_webhook_seen,
+      bdg_webhook_user.
+    - readme.txt: drag move and webhook secret setup notes.
+  * wordpress-plain-optimize/setup.sh: copies BDG_WEBHOOK_SECRET from .env to
+    option bdg_webhook_secret when the grid plugin is active.
+  * saved-wordpress-plain/.env.example: documents optional BDG_WEBHOOK_SECRET.
+  * wordpress-plain-optimize/.env (ignored, not committed): new local
+    BDG_WEBHOOK_SECRET; option bdg_webhook_secret set to the same value.
+  * Docs: wordpress-plain-optimize/README.md, docs/blank-desk-grid.md updated
+    (drag move, secret setup, real HTTP and browser results).
+  * Sale zip rebuilt: Plugin/Wordpress-Plugins/dist/
+    Wordpress-Grid-Elements--GridDesk.zip, 18/18 checksums OK, no tests/docs.
+  * concurrent-working/registry.md, LOG.md: GRID-005 added.
+  * Mainchangelog-2026-12-16.txt: this entry (copies in wordpress-plain/ and
+    blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * PHP lint: no syntax errors. sh -n setup.sh: OK.
+  * live-grid 47/0, live-phase1 15/0, live-phase5 38/0.
+  * Real HTTP webhook (curl to http://127.0.0.1:8299/wp-json/blank-desk/v1/grid-webhook):
+    signed grid-worksheet 200 with 24 cells; same body replay=true; bad
+    signature 401; signed grid-apply on a temp grid 200 with version 2 and
+    summary "1 elements; A1:heading"; temp grid removed.
+  * Real browser (Freebuff Local browser preview, logged in as deskadmin):
+    Grid Elements screen for key front loaded 200 with grid map and preview;
+    drag moved story-3 from C3 to A1 (version 3, reported by the page); seed
+    layout restored as version 4 (page HTTP 200, data-version 4).
+    Block editor post-new.php: wp.blocks.getBlockType('bdg/grid') exists
+    (title "Grid Elements", attribute key) and window.bdgGrids is set.
+  * Removed an old leftover test grid (testgrid19731).
+
+NOT TESTED / OPEN
+  * No external Hermes agent has sent the webhook yet; the secret is set in
+    .env and the option, ready for use.
+  * No push, no deploy, no production change.
+
+RELEASE VERIFICATION (HG-301, 2026-12-16)
+  * Independently checked the current tree and repaired Grid Elements release drift.
+  * Registered blank-desk-grid in bd_plugin_dirs(), suite.json, suite-smoke.php and staging compose;
+    copied all 26 plugins to wordpress-plain and activated blank-desk-grid on staging and plain.
+  * Added the seven grid commands to commands.json (count 94, list 94) and docs/hermes-command-map.md
+    (94); added grid skills and missing command names to docs/skills.md; added bdg_grids and bdg_revisions
+    to docs/architecture/03-data-model.md (39 tables).
+  * Added grid:read/grid:plan/grid:write and Guard fallback in core Guard; added grid.updated and
+    bd_events_manifest filter in core events; added grid front seeding to core install/seed.php;
+    added bdg tables to core selfcheck.
+  * Moved the Grid Elements admin page from a second top-level bdg-grid menu to a bd submenu so
+    suite-smoke sees one Blank Desk top menu.
+  * Rebuilt release dist/ (26 zips, checksums OK) and sale library export; verified 296 files in the
+    zips match current plugin sources byte-for-byte with no tests/docs paths.
+  * Final check-all staging: 105 suites, 2197 passed, 0 failed, 26 zips OK, CHECK OK.
+  * Final check-all plain: 105 suites, 2192 passed, 0 failed, 26 zips OK, CHECK OK.
+  * suite-smoke: 192 pass, 0 fail on both stacks; active plugins: 26 on both stacks.
+  * No push or deploy.

@@ -68,6 +68,23 @@ bcheck('restore-report-has-plugins', count($rest['report']['present']??[])>=1);
 // retention
 bd_backup_retention();
 bcheck('retention-runs', true);
+
+// HG-213: trigger-backup command (dry run, confirm gate, create, cleanup).
+wp_set_current_user($admin);
+$beforeBackups=count(bd_backup_list(500));
+$cmdDry=bd_automation_run_ai_command('trigger-backup',$admin,['kind'=>'manual','dry_run'=>true]);
+$afterDryBackups=count(bd_backup_list(500));
+bcheck('backup-command-dry-run', !is_wp_error($cmdDry) && ($cmdDry['dry_run']??false)===true && $afterDryBackups===$beforeBackups, is_wp_error($cmdDry)?$cmdDry->get_error_code():'count '.$afterDryBackups);
+$cmdNoConfirm=bd_automation_run_ai_command('trigger-backup',$admin,['kind'=>'manual']);
+bcheck('backup-command-confirm-required', is_wp_error($cmdNoConfirm) && $cmdNoConfirm->get_error_code()==='bd_confirm_required', is_wp_error($cmdNoConfirm)?$cmdNoConfirm->get_error_code():'no error');
+$cmdBackup=bd_automation_run_ai_command('trigger-backup',$admin,['kind'=>'manual','confirm'=>true]);
+$cmdBackupId=(int)($cmdBackup['id']??0);
+bcheck('backup-command-creates', !is_wp_error($cmdBackup) && ($cmdBackup['ok']??false)===true && $cmdBackupId>0 && !empty($cmdBackup['path']) && is_file((string)$cmdBackup['path']), is_wp_error($cmdBackup)?$cmdBackup->get_error_code():json_encode($cmdBackup));
+$cmdAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:trigger-backup'));
+bcheck('backup-command-audited', $cmdAudit>0, 'rows='.$cmdAudit);
+if($cmdBackupId>0) bd_backup_delete($cmdBackupId);
+bcheck('backup-command-cleaned-up', $cmdBackupId>0 && bd_backup_get($cmdBackupId)===null);
+
 // cleanup probe
 @unlink($probeFile); delete_option('bd_backup_probe');
 wp_set_current_user(0);

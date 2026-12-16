@@ -274,3 +274,22 @@ function bd_compat_migration_rollback(string $runId,int $uid): array {
     return ['ok'=>true,'run_id'=>$runId,'deleted'=>$deleted];
 }
 function bd_compat_runs(): array { return get_option('bd_compat_runs',[])?:[]; }
+
+// Hermes / MCP command to run the legacy migration. Safe mode: pass confirm=true.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('run-migration', [
+        'description' => 'Apply legacy rows into bd_story posts and redirects. Safe mode: pass confirm=true. Supports dry_run=true.',
+        'ability' => 'compat:write', 'kind' => 'destructive', 'maps_to' => 'compat',
+        'schema' => ['type' => 'object', 'required' => ['rows'], 'properties' => [
+            'rows' => ['type' => 'array', 'items' => ['type' => 'object']],
+            'confirm' => ['type' => 'boolean'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $out = bd_compat_migration_apply((array)($args['rows'] ?? []), $uid);
+            if (isset($out['error'])) return new WP_Error('bd_compat_' . $out['error'], (string)$out['error'], ['status' => $out['error'] === 'denied' ? 403 : 400]);
+            return $out;
+        },
+    ]);
+}, 20);

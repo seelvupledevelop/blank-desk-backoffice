@@ -191,6 +191,25 @@ adcheck('placement-delete-needs-capability', (bd_ad_placement_delete((int)$on['i
 wp_set_current_user($adminId);
 adcheck('placement-delete-admin', (bd_ad_placement_delete((int)$on['id'])['ok']??false)===true);
 
+
+// --- HG-102: approve-placement / reject-placement commands ---
+$cmdPend=bd_ad_placement_propose($adminId,['slot'=>'front_grid','size'=>'300x250','unit'=>'ca-pub-CMDAPPROVE','campaign'=>'adstest-cmd-approve','active'=>1,'weight'=>60]);
+$cmdPendId=(int)($cmdPend['id']??0);
+$cmdPendRej=bd_ad_placement_propose($adminId,['slot'=>'front_grid','size'=>'300x250','unit'=>'ca-pub-CMDREJECT','campaign'=>'adstest-cmd-reject','active'=>1,'weight'=>50]);
+$cmdPendRejId=(int)($cmdPendRej['id']??0);
+$cmdDry=bd_automation_run_ai_command('approve-placement',$adminId,['id'=>$cmdPendId,'dry_run'=>true]);
+$rowAfterDry=$wpdb->get_row($wpdb->prepare("SELECT approval FROM {$wpdb->prefix}bd_ad_placements WHERE id=%d",$cmdPendId),ARRAY_A);
+adcheck('placement-approve-command-dry-run', !is_wp_error($cmdDry) && ($cmdDry['dry_run']??false)===true && ($rowAfterDry['approval']??'')==='pending', is_wp_error($cmdDry)?$cmdDry->get_error_code():json_encode($rowAfterDry));
+$cmdApprove=bd_automation_run_ai_command('approve-placement',$adminId,['id'=>$cmdPendId]);
+$cmdReject=bd_automation_run_ai_command('reject-placement',$adminId,['id'=>$cmdPendRejId]);
+$rowApprove=$wpdb->get_row($wpdb->prepare("SELECT approval FROM {$wpdb->prefix}bd_ad_placements WHERE id=%d",$cmdPendId),ARRAY_A);
+$rowReject=$wpdb->get_row($wpdb->prepare("SELECT approval FROM {$wpdb->prefix}bd_ad_placements WHERE id=%d",$cmdPendRejId),ARRAY_A);
+adcheck('placement-approve-command', !is_wp_error($cmdApprove) && ($cmdApprove['approval']??'')==='approved' && ($rowApprove['approval']??'')==='approved', is_wp_error($cmdApprove)?$cmdApprove->get_error_code():json_encode($rowApprove));
+adcheck('placement-reject-command', !is_wp_error($cmdReject) && ($cmdReject['approval']??'')==='rejected' && ($rowReject['approval']??'')==='rejected', is_wp_error($cmdReject)?$cmdReject->get_error_code():json_encode($rowReject));
+$auditApprove=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:approve-placement'));
+$auditReject=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:reject-placement'));
+adcheck('placement-commands-audited', $auditApprove>0 && $auditReject>0, 'approve '.$auditApprove.' reject '.$auditReject);
+
 // --- cleanup: remove only the rows this suite made ---
 $wpdb->query("DELETE FROM $tbl WHERE campaign LIKE 'adstest%'");
 foreach(array_diff(array_map('intval',$wpdb->get_col("SELECT id FROM $tbl")?:[]),$rowsBefore) as $madeId){ $wpdb->delete($tbl,['id'=>(int)$madeId]); }

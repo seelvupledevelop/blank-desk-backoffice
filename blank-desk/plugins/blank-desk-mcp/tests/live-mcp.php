@@ -74,9 +74,9 @@ mcheck('ping', $out['status']===200 && array_key_exists('result',$out['data']??[
 // 6. tools/list
 $out=mcp_rpc('tools/list',[],$writeKey);
 $tools=array_column((array)($out['data']['result']['tools']??[]),null,'name');
-$need=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page','search-stories','create-draft','propose-revision','bulk-publish','get-editions'];
+$need=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page','search-stories','create-draft','propose-revision','bulk-publish','get-editions','site-stats','list-jobs','list-job-queue','list-backups','list-ad-placements','newsletter-status','audit-tail','list-webhooks','list-failed-deliveries','replay-delivery','editorial-queue','list-issues','list-corrections','list-editorial-templates','editorial-calendar','list-revisions','find-duplicate-stories','list-flags','list-crowdfund','seo-status','readers-summary','list-social-jobs','media-status','security-status','list-compat-runs','activity-tail','login-log','mail-status','consent-status','get-presentations','newsdesk-status','market-status','wire-status','list-series','blocks-status','migration-status','list-redirects'];
 $missing=array_values(array_diff($need,array_keys($tools)));
-mcheck('tools-list-complete', $out['status']===200 && $missing===[] && count($tools)>=27, 'missing='.implode(',',$missing).' count='.count($tools));
+mcheck('tools-list-complete', $out['status']===200 && $missing===[] && count($tools)>=64, 'missing='.implode(',',$missing).' count='.count($tools));
 $schemaOk=true; foreach($tools as $t){ if(($t['inputSchema']['type']??'')!=='object'||!isset($t['inputSchema']['properties'])) $schemaOk=false; }
 mcheck('tools-schema-object', $schemaOk);
 
@@ -194,7 +194,7 @@ $needCmd=['site-status','desk-directory','list-plugins','set-plugin-state','appr
 $missCmd=array_values(array_diff($needCmd,array_keys($cmdRows)));
 mcheck('catalog-has-mcp-tools', $cr->get_status()===200 && $missCmd===[] && ($cat['version']??0)===2, 'missing='.implode(',',$missCmd).' version='.($cat['version']??''));
 mcheck('catalog-tool-abilities', ($cmdRows['publish-story']['ability']??'')==='stories:publish' && ($cmdRows['execute-plan']['ability']??'')==='stories:execute' && ($cmdRows['execute-plan']['kind']??'')==='destructive' && ($cmdRows['set-plugin-state']['ability']??'')==='plugins:manage' && ($cmdRows['execute-plan']['allowed']??null)===true, wp_json_encode(['e'=>$cmdRows['execute-plan']['ability']??null]));
-mcheck('catalog-mcp-section', is_array($cat['mcp']??null) && ($cat['mcp']['tools_count']??0)>=27 && ($cat['mcp']['endpoint']??'')!=='' && !empty($cat['mcp']['how']) && count((array)($cat['mcp']['tools']??[]))>=27, wp_json_encode(array_keys((array)($cat['mcp']??[]))));
+mcheck('catalog-mcp-section', is_array($cat['mcp']??null) && ($cat['mcp']['tools_count']??0)>=64 && ($cat['mcp']['endpoint']??'')!=='' && !empty($cat['mcp']['how']) && count((array)($cat['mcp']['tools']??[]))>=64 && !empty($cat['mcp']['resources']) && !empty($cat['mcp']['prompts']), wp_json_encode(array_keys((array)($cat['mcp']??[]))));
 $catJson=(string)wp_json_encode($cat);
 mcheck('catalog-mcp-no-secret', !str_contains($catJson,$writeKey) && !str_contains($catJson,$adminKey));
 mcheck('catalog-webhooks-section', isset($cat['webhooks']['outbound']['events']['story.published'],$cat['webhooks']['inbound']['route']) && ($cat['webhooks']['outbound']['delivery']['headers']['X-BD-Signature']??'')!=='' && count((array)($cat['webhooks']['outbound']['events']??[]))>=11, wp_json_encode(array_keys((array)($cat['webhooks']??[]))));
@@ -221,7 +221,7 @@ mcheck('hermes-publish-story-handler', $out['status']===404 && ($out['data']['co
 // 18. Hermes service identity: fail closed by default, new scopes grantable by the operator
 $svc=(int)wp_insert_user(['user_login'=>'mcp.hermes.'.$stamp,'user_email'=>'mcp.hermes.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
 $wpdb->replace($wpdb->prefix.'bd_memberships',['user_id'=>$svc,'edition'=>'global','role'=>'hermes','languages'=>'[]','sections'=>'[]']);
-mcheck('guard-mcp-scopes-listed', defined('BD_GUARD_SCOPES') && in_array('plugins:read',BD_GUARD_SCOPES,true) && in_array('plugins:manage',BD_GUARD_SCOPES,true) && in_array('stories:publish',BD_GUARD_SCOPES,true) && in_array('stories:execute',BD_GUARD_SCOPES,true) && in_array('stories:approve',BD_GUARD_SCOPES,true) && in_array('editions:save',BD_GUARD_SCOPES,true) && in_array('newspaper:write',BD_GUARD_SCOPES,true) && in_array('front:write',BD_GUARD_SCOPES,true));
+mcheck('guard-mcp-scopes-listed', defined('BD_GUARD_SCOPES') && in_array('plugins:read',BD_GUARD_SCOPES,true) && in_array('plugins:manage',BD_GUARD_SCOPES,true) && in_array('stories:publish',BD_GUARD_SCOPES,true) && in_array('stories:execute',BD_GUARD_SCOPES,true) && in_array('stories:approve',BD_GUARD_SCOPES,true) && in_array('editions:save',BD_GUARD_SCOPES,true) && in_array('newspaper:write',BD_GUARD_SCOPES,true) && in_array('front:write',BD_GUARD_SCOPES,true) && in_array('stats:read',BD_GUARD_SCOPES,true) && in_array('jobs:read',BD_GUARD_SCOPES,true) && in_array('backups:read',BD_GUARD_SCOPES,true) && in_array('ads:read',BD_GUARD_SCOPES,true) && in_array('newsletter:read',BD_GUARD_SCOPES,true) && in_array('audit:read',BD_GUARD_SCOPES,true) && in_array('webhooks:read',BD_GUARD_SCOPES,true) && in_array('webhooks:manage',BD_GUARD_SCOPES,true) && in_array('readers:read',BD_GUARD_SCOPES,true) && in_array('media:read',BD_GUARD_SCOPES,true) && in_array('market:read',BD_GUARD_SCOPES,true));
 mcheck('hermes-mcp-fails-closed', bd_automation_authorize($svc,'plugins:read')===false && bd_automation_authorize($svc,'stories:execute')===false && bd_automation_authorize($svc,'stories:publish')===false);
 $grant=bd_guard_set_service_scopes($svc,['stories:publish','plugins:read'],$admin);
 mcheck('hermes-mcp-scopes-grantable', ($grant['ok']??false)===true && bd_automation_authorize($svc,'stories:publish')===true && bd_automation_authorize($svc,'plugins:read')===true && bd_automation_authorize($svc,'plugins:manage')===false, wp_json_encode($grant));
@@ -269,6 +269,89 @@ mcheck('hermes-frontpage-get', $out['status']===200 && ($out['data']['executed']
 // Restore the Global front-page option and remove the test layout row.
 if($origFpRaw===null) delete_option('bd_front_page'); else update_option('bd_front_page',$origFpRaw,false);
 $wpdb->delete($wpdb->prefix.'bd_newspaper_layout',['edition'=>$npEdition]);
+
+// 20. Read tools for every plugin
+$reads=[
+    'site-stats'=>[], 'list-jobs'=>['limit'=>5], 'list-job-queue'=>['limit'=>5], 'list-backups'=>['limit'=>5],
+    'list-ad-placements'=>['limit'=>5], 'newsletter-status'=>['limit'=>5], 'audit-tail'=>['limit'=>5],
+    'list-webhooks'=>[], 'list-failed-deliveries'=>['limit'=>5],
+    'editorial-queue'=>['limit'=>5], 'list-issues'=>[], 'list-corrections'=>['limit'=>5],
+    'list-editorial-templates'=>[], 'editorial-calendar'=>[], 'list-revisions'=>['id'=>$bulkId],
+    'find-duplicate-stories'=>['title'=>'MCP bulk '.$stamp], 'list-flags'=>[], 'list-crowdfund'=>[],
+    'seo-status'=>[], 'readers-summary'=>[], 'list-social-jobs'=>['limit'=>5], 'media-status'=>['limit'=>5],
+    'security-status'=>[], 'list-compat-runs'=>[], 'activity-tail'=>['limit'=>5], 'login-log'=>['limit'=>5],
+    'mail-status'=>['limit'=>5], 'consent-status'=>['limit'=>5], 'get-presentations'=>['edition'=>'global'],
+    'newsdesk-status'=>[], 'market-status'=>[], 'wire-status'=>[], 'list-series'=>[], 'blocks-status'=>[],
+    'migration-status'=>[], 'list-redirects'=>['limit'=>5],
+];
+foreach($reads as $tool=>$args){
+    $out=mcp_tool($adminKey,$tool,$args);
+    mcheck('read-tool-'.$tool, !$out['isError'] && is_array($out['sc']), wp_json_encode($out['sc']));
+}
+
+// 21. Resources: front page, newspaper layout and story text
+$out=mcp_rpc('resources/list',[],$adminKey);
+$uris=array_column((array)($out['data']['result']['resources']??[]),'uri');
+mcheck('resources-list', $out['status']===200 && in_array('blankdesk://front-page/global',$uris,true) && in_array('blankdesk://newspaper/latest',$uris,true) && in_array('blankdesk://story/'.$bulkId,$uris,true), wp_json_encode($uris));
+$out=mcp_rpc('resources/templates/list',[],$adminKey);
+$templates=array_column((array)($out['data']['result']['resourceTemplates']??[]),'uriTemplate');
+mcheck('resources-templates', $out['status']===200 && in_array('blankdesk://story/{id}',$templates,true) && in_array('blankdesk://newspaper/{edition}',$templates,true), wp_json_encode($templates));
+$out=mcp_rpc('resources/read',['uri'=>'blankdesk://story/'.$bulkId],$adminKey);
+$text=(string)($out['data']['result']['contents'][0]['text']??'');
+mcheck('resource-story', $out['status']===200 && str_contains($text,'Story ID: '.$bulkId) && str_contains($text,'MCP bulk '.$stamp), $text);
+$out=mcp_rpc('resources/read',['uri'=>'blankdesk://front-page/global'],$adminKey);
+$fpText=(string)($out['data']['result']['contents'][0]['text']??'');
+$fpData=json_decode($fpText,true);
+mcheck('resource-front-page', $out['status']===200 && is_array($fpData) && isset($fpData['ids']) && isset($fpData['stories']), $fpText);
+bd_mcp_newspaper_layout(['edition'=>$npEdition,'layout'=>$layout],$admin,'save');
+$out=mcp_rpc('resources/read',['uri'=>'blankdesk://newspaper/latest'],$adminKey);
+$npText=(string)($out['data']['result']['contents'][0]['text']??'');
+$npData=json_decode($npText,true);
+mcheck('resource-newspaper-latest', $out['status']===200 && is_array($npData) && isset($npData['edition'],$npData['layout']), $npText);
+$out=mcp_rpc('resources/read',['uri'=>'blankdesk://newspaper/'.$npEdition],$adminKey);
+$npText=(string)($out['data']['result']['contents'][0]['text']??'');
+$npData=json_decode($npText,true);
+mcheck('resource-newspaper-edition', $out['status']===200 && is_array($npData) && ($npData['edition']??'')===$npEdition, $npText);
+$wpdb->delete($wpdb->prefix.'bd_newspaper_layout',['edition'=>$npEdition]);
+$out=mcp_rpc('resources/read',['uri'=>'blankdesk://story/99999999'],$adminKey);
+mcheck('resource-story-missing', (int)($out['data']['error']['code']??0)===-32002, wp_json_encode($out['data']));
+
+// 22. Prompts for common newsroom jobs
+$out=mcp_rpc('prompts/list',[],$adminKey);
+$prompts=array_column((array)($out['data']['result']['prompts']??[]),'name');
+mcheck('prompts-list', $out['status']===200 && in_array('morning-edition-review',$prompts,true) && in_array('publish-approved-economy-stories',$prompts,true) && count($prompts)>=14, wp_json_encode($prompts));
+$out=mcp_rpc('prompts/get',['name'=>'morning-edition-review','arguments'=>['edition'=>'global','language'=>'en']],$adminKey);
+$ptext=(string)($out['data']['result']['messages'][0]['content']['text']??'');
+mcheck('prompt-morning', $out['status']===200 && str_contains($ptext,'editorial-queue') && str_contains($ptext,'get-newspaper-layout'), $ptext);
+$out=mcp_rpc('prompts/get',['name'=>'publish-approved-economy-stories','arguments'=>['edition'=>'global','language'=>'en']],$adminKey);
+$ptext=(string)($out['data']['result']['messages'][0]['content']['text']??'');
+mcheck('prompt-publish', $out['status']===200 && str_contains($ptext,'bulk-publish') && str_contains($ptext,'execute-plan'), $ptext);
+$out=mcp_rpc('prompts/get',['name'=>'no-such-prompt'],$adminKey);
+mcheck('prompt-unknown', (int)($out['data']['error']['code']??0)===-32602, wp_json_encode($out['data']));
+
+// 23. Webhook operations: list without secrets, failed rows, replay
+$ep=bd_events_endpoint_create(['name'=>'MCP test hook '.$stamp,'url'=>'https://example.invalid/hook','events'=>'story.published','active'=>1],$admin);
+$epId=(int)($ep['id']??0); $epSecret=(string)($ep['secret']??'');
+$now=current_time('mysql',true);
+$wpdb->insert($wpdb->prefix.'bd_webhook_outbox',[
+    'endpoint_id'=>$epId,'event'=>'story.published','payload'=>'{"story_id":'.$bulkId.'}',
+    'status'=>'failed','attempts'=>6,'max_attempts'=>6,'next_attempt_at'=>null,'last_error'=>'HTTP 500',
+    'delivered_at'=>null,'created_at'=>$now,'updated_at'=>$now,
+]);
+$outboxId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'list-webhooks');
+$json=(string)wp_json_encode($out['sc']);
+mcheck('webhooks-list', !$out['isError'] && in_array($epId,array_column((array)($out['sc']['endpoints']??[]),'id'),true) && $epSecret!=='' && !str_contains($json,$epSecret), $json);
+$out=mcp_tool($adminKey,'list-failed-deliveries',['endpoint_id'=>$epId]);
+mcheck('webhook-failed-list', !$out['isError'] && in_array($outboxId,array_column((array)($out['sc']['deliveries']??[]),'id'),true), wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'replay-delivery',['id'=>$outboxId]);
+mcheck('webhook-replay-confirm', $out['isError'] && ($out['sc']['error']??'')==='bd_mcp_confirm_required', wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'replay-delivery',['id'=>$outboxId,'confirm'=>true,'dry_run'=>true]);
+mcheck('webhook-replay-dry-run', !$out['isError'] && ($out['sc']['dry_run']??false)===true, wp_json_encode($out['sc']));
+$out=mcp_tool($adminKey,'replay-delivery',['id'=>$outboxId,'confirm'=>true]);
+mcheck('webhook-replay', !$out['isError'] && ($out['sc']['status']??'')==='queued' && (string)$wpdb->get_var($wpdb->prepare("SELECT status FROM {$wpdb->prefix}bd_webhook_outbox WHERE id=%d",$outboxId))==='queued', wp_json_encode($out['sc']));
+$wpdb->delete($wpdb->prefix.'bd_webhook_outbox',['id'=>$outboxId]);
+if($epId>0) bd_events_endpoint_delete($epId,$admin);
 
 // Cleanup: test keys and test story. Audit rows stay.
 foreach($createdKeys as $id){ if($id>0) $wpdb->delete($table,['id'=>$id]); }

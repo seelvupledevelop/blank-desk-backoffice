@@ -28,7 +28,7 @@ if (!function_exists('bd_h2_command_slice')) {
             // bd_routes(), but H2 needs a named read command against the
             // command registry, not only the admin shell.
             'get-editions' => [
-                'description' => 'List the edition registry as a named read command.',
+                'description' => 'Read the saved edition registry.',
                 'ability'    => 'editions:read',
                 'kind'       => 'read',
                 'maps_to'    => 'editions',
@@ -38,7 +38,7 @@ if (!function_exists('bd_h2_command_slice')) {
             // write command: saves edition registry via the existing editorial
             // service, with the same validation the admin screen already uses.
             'save-editions' => [
-                'description' => 'Save the edition registry from a command payload.',
+                'description' => 'Save the edition registry from a list of edition objects.',
                 'ability'    => 'editions:save',
                 'kind'       => 'write',
                 'maps_to'    => 'editions',

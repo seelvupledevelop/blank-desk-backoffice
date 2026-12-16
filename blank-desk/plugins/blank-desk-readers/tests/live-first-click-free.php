@@ -3,7 +3,9 @@ defined('ABSPATH')||exit;
 $GLOBALS['fcf_ok']=0;$GLOBALS['fcf_fail']=0;
 function fcfcheck(string $n,bool $c,string $d=''):void{$GLOBALS[$c?'fcf_ok':'fcf_fail']++;echo ($c?'PASS':'FAIL').' '.$n.($d!==''?' - '.$d:'')."\n";}
 
-// toggle off by default
+// toggle off for the test, then restore the prior values
+$oldFcf=get_option('bd_fcf_enabled',null);
+$oldFcfCount=get_option('bd_fcf_count',null);
 update_option('bd_fcf_enabled',false);
 update_option('bd_fcf_count',2);
 fcfcheck('disabled',!bd_fcf_enabled());
@@ -39,6 +41,7 @@ update_option('bd_fcf_count',2);
 
 require_once ABSPATH.'wp-admin/includes/user.php';
 wp_delete_user($u);
-update_option('bd_fcf_enabled',false);
+if($oldFcf===null) delete_option('bd_fcf_enabled'); else update_option('bd_fcf_enabled',$oldFcf);
+if($oldFcfCount===null) delete_option('bd_fcf_count'); else update_option('bd_fcf_count',$oldFcfCount);
 echo "\n".$GLOBALS['fcf_ok']." passed, ".$GLOBALS['fcf_fail']." failed\n";
 exit($GLOBALS['fcf_fail']?1:0);

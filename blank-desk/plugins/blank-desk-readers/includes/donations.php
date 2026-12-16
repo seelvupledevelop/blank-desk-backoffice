@@ -275,6 +275,7 @@ add_action('init',function(){
 });
 add_filter('query_vars',function(array $v): array {
     $v[]='bd_support_page';
+    $v[]='bd_legal_page';
     $v[]='session_id';
     return $v;
 });
@@ -287,6 +288,129 @@ add_action('template_redirect',function(){
     get_footer();
     exit;
 },5);
+
+/* --- Legal docs --- */
+
+function bd_legal_doc_path(string $slug): string {
+    $candidates = [
+        '/bd-docs/' . $slug . '.md',
+        dirname(__DIR__, 3) . '/docs/' . $slug . '.md',
+    ];
+    foreach ($candidates as $c) {
+        if (is_string($c) && $c !== '' && is_readable($c)) return $c;
+    }
+    return '';
+}
+
+function bd_legal_markdown_inline(string $s): string {
+    $s = esc_html($s);
+    $s = preg_replace('/`([^`]+)`/', '<code>$1</code>', $s);
+    $s = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $s);
+    $s = preg_replace('/\[(.+?)\]\((.+?)\)/', '<a href="$2">$1</a>', $s);
+    return $s;
+}
+
+function bd_legal_markdown_to_html(string $md): string {
+    $lines = preg_split('/\r\n|\r|\n/', $md);
+    $html = '';
+    $inList = false;
+    $para = '';
+    $flushPara = function () use (&$html, &$para): void {
+        if (trim($para) !== '') {
+            $html .= '<p>' . bd_legal_markdown_inline(trim($para)) . '</p>' . "\n";
+            $para = '';
+        }
+    };
+    foreach ($lines as $line) {
+        $t = rtrim((string) $line);
+        if (trim($t) === '') {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            continue;
+        }
+        if (preg_match('/^# (.+)$/', $t, $m)) {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            $html .= '<h1>' . bd_legal_markdown_inline(trim($m[1])) . '</h1>' . "\n";
+            continue;
+        }
+        if (preg_match('/^## (.+)$/', $t, $m)) {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            $html .= '<h2>' . bd_legal_markdown_inline(trim($m[1])) . '</h2>' . "\n";
+            continue;
+        }
+        if (preg_match('/^### (.+)$/', $t, $m)) {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            $html .= '<h3>' . bd_legal_markdown_inline(trim($m[1])) . '</h3>' . "\n";
+            continue;
+        }
+        if (preg_match('/^---+$/', trim($t))) {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            $html .= "<hr>\n";
+            continue;
+        }
+        if (preg_match('/^> (.+)$/', $t, $m)) {
+            $flushPara();
+            if ($inList) { $html .= "</ul>\n"; $inList = false; }
+            $html .= '<blockquote>' . bd_legal_markdown_inline(trim($m[1])) . '</blockquote>' . "\n";
+            continue;
+        }
+        if (preg_match('/^- (.+)$/', $t, $m)) {
+            $flushPara();
+            if (!$inList) { $html .= "<ul>\n"; $inList = true; }
+            $html .= '<li>' . bd_legal_markdown_inline(trim($m[1])) . '</li>' . "\n";
+            continue;
+        }
+        if ($inList) { $html .= "</ul>\n"; $inList = false; }
+        $para .= ($para === '' ? '' : ' ') . $t;
+    }
+    $flushPara();
+    if ($inList) { $html .= "</ul>\n"; }
+    return $html;
+}
+
+add_action('init', function (): void {
+    foreach (['terms-of-support', 'refund-policy', 'privacy-policy-support'] as $slug) {
+        add_rewrite_rule('^' . $slug . '/?$', 'index.php?bd_legal_page=' . $slug, 'top');
+    }
+});
+
+add_action('template_redirect', function (): void {
+    $page = (string) get_query_var('bd_legal_page');
+    if ($page === '') return;
+    $allowed = ['terms-of-support', 'refund-policy', 'privacy-policy-support'];
+    if (!in_array($page, $allowed, true)) return;
+    status_header(200);
+    nocache_headers();
+    get_header();
+    echo '<main class="bd-legal-doc">';
+    $path = bd_legal_doc_path($page);
+    if ($path !== '' && is_readable($path)) {
+        echo bd_legal_markdown_to_html((string) file_get_contents($path));
+    } else {
+        echo '<p>Document not available.</p>';
+    }
+    echo '</main>';
+    get_footer();
+    exit;
+}, 5);
+
+/* --- Rewrite flush on activation and upgrade --- */
+
+$bd_readers_main_plugin = dirname(__DIR__) . '/blank-desk-readers.php';
+register_activation_hook(plugin_basename($bd_readers_main_plugin), function (): void {
+    flush_rewrite_rules(false);
+});
+
+add_action('init', function (): void {
+    if (get_option('bd_legal_routes_version') !== '1') {
+        flush_rewrite_rules(false);
+        update_option('bd_legal_routes_version', '1', false);
+    }
+}, 20);
 
 /* --- Admin --- */
 

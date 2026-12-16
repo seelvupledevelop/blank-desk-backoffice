@@ -15,6 +15,31 @@ The desk sends events to active endpoints kept in `bd_webhook_endpoints`. The de
 - Admin screen: Automation -> Webhook endpoints (add, edit, enable/disable, rotate secret shown once, delete) and Outbound delivery log (newest 50 rows, attempts, next attempt, last error, Replay). Admin only (`manage_options`). The secret is never shown in the list or in audit rows.
 - Live test: `plugins/blank-desk-automation/tests/live-events.php`. It verifies signature, retry schedule, terminal failure, replay, PII scrub, rotation and the admin screen with a fake HTTP transport (`pre_http_request`). No real external endpoint has received an event yet.
 
+## Grid Elements webhook (blank-desk-grid)
+
+`POST /wp-json/blank-desk/v1/grid-webhook`. HMAC-SHA256 of the raw body in `x-signature` (lower hex), checked against option `bdg_webhook_secret`, then `bd_webhook_secret_grid`, `bd_webhook_secret_hermes-grid`, `bd_webhook_secret`. A bad or missing signature returns 401; no secret set returns 503. A repeated body hash returns `replay=true` (option `bdg_webhook_seen`).
+
+Body: `{"command":"grid-apply","params":{"key":"front","operations":[...],"note":"..."}}` (params may also sit next to `command`). Commands: `grid-list`, `grid-worksheet`, `grid-plan`, `grid-autoplan`, `grid-apply`, `grid-create`, `grid-restore`. The actor is option `bdg_webhook_user`, else the first site administrator. The command runs through `bd_automation_run_ai_command()` when automation is active (same permission gate, schema check and audit row as REST), else locally with an editor check. Every call writes activity row `grid_webhook`. A save emits outbound event `grid.updated` through `bd_event_emit()`.
+
+The AI catalog (`/wp-json/blank-desk/v1/ai/catalog`) lists this route under `webhooks.inbound.grid`.
+
 ## Webhook guide for AI clients
 
 `GET /wp-json/blank-desk/v1/ai/catalog` has a `webhooks` key from `bd_events_manifest()`: outbound subscribe steps, headers, signature rule, retry schedule, the event list from `bd_events_catalog()`, and the inbound route and signature rule. No secrets are in it. Hermes AI reads this one catalog for commands, MCP how-to and webhooks.
+
+## Webhook operations from MCP
+
+The MCP server exposes three webhook operations tools, so an AI agent can see delivery
+health and resend a failed row without the admin screen:
+
+- `list-webhooks` — endpoints with name, URL, events, active state and last delivery. The
+  secret is never returned.
+- `list-failed-deliveries` — delivery rows by status (`failed` by default, or `queued`,
+  `delivered`, `all`) with endpoint, attempts, next attempt and last error. Payloads are not
+  returned.
+- `replay-delivery` — puts one failed row back in the queue with a fresh attempt count.
+  Write scope, safe mode `confirm=true`, supports `dry_run=true`. Only a `failed` row can be
+  replayed; a delivered row is refused to avoid a duplicate send.
+
+The same tools are Hermes commands (`/ai/list-webhooks`, `/ai/list-failed-deliveries`,
+`/ai/replay-delivery`) with the `webhooks:read` and `webhooks:manage` guard scopes.

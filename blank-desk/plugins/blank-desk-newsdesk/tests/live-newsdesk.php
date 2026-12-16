@@ -270,6 +270,21 @@ ndcheck('atom-source-parse', count($parsedAtom)===1 && $parsedAtom[0]['url']==='
 $rssBad=false; try { $rss->parse('<html>not a feed</html>','https://example.test/bad','2025-03-03'); } catch (Throwable $e) { $rssBad=true; }
 ndcheck('rss-bad-body-throws', $rssBad);
 
+
+// HG-205: run-newsdesk command triggers one desk/day through the fixture source.
+$newsAdmin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($newsAdmin);
+$jobsTbl=bd_news_table('jobs');
+$beforeCmdJobs=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTbl WHERE desk=%s AND day=%s",'rome','2025-01-13'));
+$newsDry=bd_automation_run_ai_command('run-newsdesk',$newsAdmin,['desk'=>'rome','day'=>'2025-01-13','limit'=>2,'concurrency'=>1,'dry_run'=>true]);
+$afterDryJobs2=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTbl WHERE desk=%s AND day=%s",'rome','2025-01-13'));
+ndcheck('newsdesk-command-dry-run', !is_wp_error($newsDry) && ($newsDry['dry_run']??false)===true && $afterDryJobs2===$beforeCmdJobs, is_wp_error($newsDry)?$newsDry->get_error_code():'jobs '.$afterDryJobs2);
+$newsCmd=bd_automation_run_ai_command('run-newsdesk',$newsAdmin,['desk'=>'rome','day'=>'2025-01-13','limit'=>2,'concurrency'=>1]);
+$afterCmdJobs=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTbl WHERE desk=%s AND day=%s",'rome','2025-01-13'));
+ndcheck('newsdesk-command-runs', !is_wp_error($newsCmd) && ($newsCmd['ok']??false)===true && ($newsCmd['result']['desk']??'')==='rome' && ($newsCmd['result']['day']??'')==='2025-01-13' && $afterCmdJobs>$beforeCmdJobs, is_wp_error($newsCmd)?$newsCmd->get_error_code():json_encode(['before'=>$beforeCmdJobs,'after'=>$afterCmdJobs]));
+$newsAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:run-newsdesk'));
+ndcheck('newsdesk-command-audited', $newsAudit>0, 'rows='.$newsAudit);
+
 // 12. Purge rolls back one desk+day: posts and rows gone.
 $beforePosts=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key='bd_news_day' AND m.meta_value=%s AND p.post_type='bd_story'",'2025-01-06'));
 $purge=bd_news_purge('rome','2025-01-06');

@@ -40,7 +40,7 @@ function bd_mcp_object_schema(array $schema): array {
 /** Built-in tools of this plugin. */
 function bd_mcp_builtin_tools(): array {
     $empty=['type'=>'object','properties'=>(object)[]];
-    return [
+    $out=[
         'site-status'=>[
             'description'=>'Read site health: WordPress and PHP version, plugin counts, schema version, desks, tools.',
             'kind'=>'read','required_scope'=>'read','inputSchema'=>$empty,
@@ -119,6 +119,13 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
     ];
+    // Read tools for every plugin, plus webhook operations. Defined in reads.php.
+    if(function_exists('bd_mcp_ext_defs')){
+        foreach(bd_mcp_ext_defs() as $name=>$t){
+            $out[$name]=$t;
+        }
+    }
+    return $out;
 }
 
 /** Full tool catalog: registry commands plus built-in tools. */
@@ -146,7 +153,7 @@ function bd_mcp_tools(): array {
                 'description'=>(string)($c['description']??''),
                 'kind'=>$kind,
                 'required_scope'=>bd_mcp_tool_scope($kind),
-                'confirm'=>false,
+                'confirm'=>($kind==='destructive'),
                 'source'=>'registry',
                 'inputSchema'=>bd_mcp_object_schema(is_array($c['schema']??null)?$c['schema']:[]),
             ];
@@ -221,6 +228,7 @@ function bd_mcp_call_tool(string $name,array $args,int $uid,string $scope,string
     }
     if(($tool['source']??'')==='registry'){
         if(!function_exists('bd_automation_run_ai_command')) return new WP_Error('bd_mcp_unavailable','Automation plugin is not active',['status'=>501]);
+        if(!empty($tool['confirm'])) $args['confirm']=true;
         $out=bd_automation_run_ai_command($name,$uid,$args,$surface);
     } else {
         $out=bd_mcp_run_builtin($name,$args,$uid);
@@ -247,6 +255,9 @@ function bd_mcp_run_builtin(string $name,array $args,int $uid): array|WP_Error {
         case 'save-newspaper-layout': return bd_mcp_newspaper_layout($args,$uid,'save');
         case 'get-global-front-page': return bd_mcp_global_front_page($args,$uid,'get');
         case 'save-global-front-page': return bd_mcp_global_front_page($args,$uid,'save');
+    }
+    if(function_exists('bd_mcp_ext_defs')&&isset(bd_mcp_ext_defs()[$name])&&function_exists('bd_mcp_run_extended_tool')){
+        return bd_mcp_run_extended_tool($name,$args,$uid);
     }
     return new WP_Error('bd_mcp_unknown_tool','Unknown tool: '.$name,['status'=>404]);
 }
@@ -347,7 +358,7 @@ function bd_mcp_tool_ability(string $name): string {
         'save-newspaper-layout'=>'newspaper:write',
         'get-global-front-page'=>'front:read',
         'save-global-front-page'=>'front:write',
-        default=>'mcp:'.$name,
+        default=>(function_exists('bd_mcp_ext_ability')?bd_mcp_ext_ability($name):'')?:'mcp:'.$name,
     };
 }
 
@@ -385,7 +396,7 @@ function bd_mcp_manifest(): array {
         'protocol'=>'mcp',
         'transport'=>'streamable-http',
         'endpoint'=>rest_url('blank-desk/v1/mcp'),
-        'methods'=>['initialize','notifications/initialized','ping','tools/list','tools/call'],
+        'methods'=>['initialize','notifications/initialized','ping','tools/list','tools/call','resources/list','resources/templates/list','resources/read','prompts/list','prompts/get'],
         'auth'=>[
             'header'=>'Authorization: Bearer <key>',
             'key_create'=>'Settings -> Blank Desk MCP, or: wp bd-mcp key create --name=<name> --user=<login> --scope=read|write|admin',
@@ -409,6 +420,18 @@ function bd_mcp_manifest(): array {
             'GET the endpoint for readiness: name, version, key count, tool count, status ready or no_keys.',
         ],
         'connect'=>['claude_code'=>'claude mcp add --transport http blank-desk <endpoint> --header "Authorization: Bearer <key>"'],
+        'resources'=>function_exists('bd_mcp_resources_list')?[
+            'list'=>'resources/list',
+            'templates'=>'resources/templates/list',
+            'read'=>'resources/read',
+            'uris'=>['blankdesk://front-page/global','blankdesk://newspaper/latest','blankdesk://story/{id}','blankdesk://newspaper/{edition}'],
+            'templates_list'=>bd_mcp_resource_templates(),
+        ]:[],
+        'prompts'=>function_exists('bd_mcp_prompts_list')?[
+            'list'=>'prompts/list',
+            'get'=>'prompts/get',
+            'prompts'=>bd_mcp_prompts_list(),
+        ]:[],
         'tools_count'=>count(bd_mcp_tools()),
         'tools'=>bd_mcp_tools_public(),
     ];

@@ -74,8 +74,44 @@ ncheck('newspaper-nightly-due', bd_newspaper_nightly_due()===true || bd_newspape
 $nr=bd_newspaper_nightly_run();
 ncheck('newspaper-nightly-ran', is_array($nr) && isset($nr['ran']));
 
+
+// HG-100/101: version history, cap of 20, list and restore commands.
+$vtable=bd_newspaper_versions_table();
+$vexists=(string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$vtable));
+ncheck('newspaper-versions-table-exists', $vexists===$vtable, $vexists);
+$vcols=array_map('strval',(array)$wpdb->get_col("DESCRIBE $vtable"));
+ncheck('newspaper-versions-columns', !array_diff(['id','edition','version','layout_json','saved_by','saved_at'],$vcols), implode(',',$vcols));
+$vEd='2026-12-14';
+$wpdb->query($wpdb->prepare("DELETE FROM $vtable WHERE edition=%s",$vEd));
+$wpdb->query($wpdb->prepare("DELETE FROM $table WHERE edition=%s",$vEd));
+for($i=1;$i<=22;$i++){
+    $lay=['edition'=>$vEd,'pages'=>[['name'=>'main','articles'=>[['story_id'=>$i,'position'=>'lead','size'=>'large','effect'=>'hero']]]],'ads'=>[]];
+    $okPut=bd_newspaper_put($vEd,$lay);
+    if(!$okPut) break;
+}
+$vers=bd_newspaper_versions($vEd,100);
+ncheck('newspaper-versions-cap-20', count($vers)===20, 'count '.count($vers));
+ncheck('newspaper-versions-newest-first', (int)($vers[0]['version']??0)===22 && (int)($vers[19]['version']??0)===3, json_encode(array_slice(array_column($vers,'version'),0,3)));
+$adminNp=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($adminNp);
+$listCmd=bd_automation_run_ai_command('list-layout-versions',$adminNp,['edition'=>$vEd,'limit'=>5]);
+ncheck('newspaper-list-command', !is_wp_error($listCmd) && ($listCmd['count']??0)===5 && ($listCmd['versions'][0]['version']??0)===22, is_wp_error($listCmd)?$listCmd->get_error_code():json_encode($listCmd));
+$restDry=bd_automation_run_ai_command('restore-layout-version',$adminNp,['edition'=>$vEd,'version'=>3,'confirm'=>true,'dry_run'=>true]);
+$still22=(int)(bd_newspaper_versions($vEd,1)[0]['version']??0);
+ncheck('newspaper-restore-dry-run-no-write', !is_wp_error($restDry) && ($restDry['dry_run']??false)===true && $still22===22, 'version '.$still22);
+$restNoConfirm=bd_automation_run_ai_command('restore-layout-version',$adminNp,['edition'=>$vEd,'version'=>3]);
+ncheck('newspaper-restore-needs-confirm', is_wp_error($restNoConfirm) && $restNoConfirm->get_error_code()==='bd_confirm_required', is_wp_error($restNoConfirm)?$restNoConfirm->get_error_code():'no error');
+$rest=bd_automation_run_ai_command('restore-layout-version',$adminNp,['edition'=>$vEd,'version'=>3,'confirm'=>true]);
+$newVers=bd_newspaper_versions($vEd,1);
+$restoredLayout=bd_newspaper_get($vEd);
+$firstStory=(int)($restoredLayout['layout']['pages'][0]['articles'][0]['story_id']??0);
+$auditNp=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:restore-layout-version'));
+ncheck('newspaper-restore-writes-new-version', !is_wp_error($rest) && ($rest['restored_from']??0)===3 && (int)($newVers[0]['version']??0)===23 && $firstStory===3, is_wp_error($rest)?$rest->get_error_code():json_encode($rest));
+ncheck('newspaper-restore-audited', $auditNp>0, 'rows='.$auditNp);
+
 // Cleanup.
-$wpdb->query($wpdb->prepare("DELETE FROM $table WHERE edition IN (%s,%s)",$edition,'2026-12-16'));
-ncheck('newspaper-cleanup', bd_newspaper_get($edition)===null);
+$wpdb->query($wpdb->prepare("DELETE FROM $table WHERE edition IN (%s,%s,%s)",$edition,'2026-12-16',$vEd));
+$wpdb->query($wpdb->prepare("DELETE FROM $vtable WHERE edition IN (%s,%s,%s)",$edition,'2026-12-16',$vEd));
+ncheck('newspaper-cleanup', bd_newspaper_get($edition)===null && bd_newspaper_get($vEd)===null);
 
 echo "\n".$GLOBALS['n_ok']." passed, ".$GLOBALS['n_fail']." failed\n";

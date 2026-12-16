@@ -84,6 +84,16 @@ pcheck('admin-screen-shows-saved-value',str_contains($html,'value="21"') && str_
 
 pcheck('uninstall-guarded',is_file(dirname(__DIR__).'/uninstall.php') && str_contains((string)file_get_contents(dirname(__DIR__).'/uninstall.php'),"defined('WP_UNINSTALL_PLUGIN')"));
 
+
+// HG-210: save-presentation command.
+$cmdPres=bd_automation_run_ai_command('save-presentation',$adminId,['edition'=>'global','language'=>'en','settings'=>['lead_ids'=>[21],'quote_style'=>'bar','drop_cap'=>'lead','image_placement'=>'left','animation'=>'slide']]);
+$gotCmd=bd_pres_get_full('global','en');
+pcheck('presentation-command-save', !is_wp_error($cmdPres) && ($cmdPres['ok']??false)===true && ($gotCmd['settings']['quote_style']??'')==='bar' && ($gotCmd['settings']['lead_ids']??[])===[21], is_wp_error($cmdPres)?$cmdPres->get_error_code():json_encode($gotCmd));
+$cmdPresDry=bd_automation_run_ai_command('save-presentation',$adminId,['edition'=>'global','language'=>'en','settings'=>['quote_style'=>'none'],'dry_run'=>true]);
+pcheck('presentation-command-dry-run', !is_wp_error($cmdPresDry) && ($cmdPresDry['dry_run']??false)===true && (bd_pres_get_full('global','en')['settings']['quote_style']??'')==='bar', is_wp_error($cmdPresDry)?$cmdPresDry->get_error_code():'changed');
+$presAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:save-presentation'));
+pcheck('presentation-command-audited', $presAudit>0, 'rows='.$presAudit);
+
 // Cleanup: remove the test row and restore a previous row if one existed.
 $wpdb->delete($table,['edition'=>'global','language'=>'en'],['%s','%s']);
 if($snap) $wpdb->insert($table,$snap);

@@ -55,6 +55,7 @@ export_one blank-desk-media Wordpress-Podcast-Media--EchoDesk "Podcast Media"
 export_one blank-desk-guard Wordpress-Security-Guard--AegisDesk "Security Guard"
 export_one blank-desk-compat Wordpress-Legacy-Compatibility--BridgeDesk "Legacy Compatibility"
 export_one blank-desk-mcp    Wordpress-MCP-Server--SaddleDesk "MCP Server"
+export_one blank-desk-grid  Wordpress-Grid-Elements--GridDesk "Grid Elements"
 
 cd "$LIB/dist"
 for z in *.zip; do

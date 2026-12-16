@@ -107,3 +107,41 @@ function bd_import_episode(array $ep): string { $all=bd_episodes(); $existing=ar
 require_once __DIR__.'/includes/podcast-admin.php';
 require_once __DIR__.'/includes/rights.php';
 require_once __DIR__.'/includes/rights-auto.php';
+
+// Hermes / MCP commands for media upload queue and rights.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('queue-media-upload', [
+        'description' => 'Queue one media attachment for upload as a background job. Does not send bytes.',
+        'ability' => 'media:write', 'kind' => 'write', 'maps_to' => 'media',
+        'schema' => ['type' => 'object', 'required' => ['media_id'], 'properties' => [
+            'media_id' => ['type' => 'integer', 'minimum' => 1],
+            'language' => ['type' => 'string'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $mediaId = (int)($args['media_id'] ?? 0);
+            if ($mediaId < 1 || get_post_type($mediaId) !== 'attachment') return new WP_Error('bd_media_not_found', 'Attachment not found', ['status' => 404]);
+            if (!function_exists('bd_queue_job')) return new WP_Error('bd_jobs_missing', 'Job queue is not active', ['status' => 501]);
+            $language = sanitize_key((string)($args['language'] ?? ''));
+            $jobId = bd_queue_job('media_upload', (string)$mediaId, ['media_id' => $mediaId, 'language' => $language]);
+            if ($jobId < 1) return new WP_Error('bd_queue_failed', 'Could not queue job', ['status' => 500]);
+            return ['ok' => true, 'job_id' => $jobId, 'media_id' => $mediaId, 'queued' => true];
+        },
+    ]);
+    bd_hermes_register_command('media-rights-set', [
+        'description' => 'Set the rights state (and optional licence) of one media attachment.',
+        'ability' => 'media:write', 'kind' => 'write', 'maps_to' => 'media',
+        'schema' => ['type' => 'object', 'required' => ['attachment_id', 'rights'], 'properties' => [
+            'attachment_id' => ['type' => 'integer', 'minimum' => 1],
+            'rights' => ['type' => 'string', 'enum' => ['unknown', 'owned', 'licensed', 'creative_commons', 'public_domain', 'press_agency']],
+            'licence' => ['type' => 'string'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $out = bd_media_rights_set((int)($args['attachment_id'] ?? 0), (string)($args['rights'] ?? ''), (string)($args['licence'] ?? ''));
+            if (isset($out['error'])) return new WP_Error('bd_media_' . $out['error'], (string)$out['error'], ['status' => 400]);
+            return $out;
+        },
+    ]);
+}, 20);

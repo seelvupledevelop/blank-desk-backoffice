@@ -33,7 +33,7 @@ Base: `/wp-json/blank-desk/v1/`. Every route has a permission callback. What the
 - Command bodies are validated against the registry schema. A bad type, a missing required field or a bad enum value returns `400 bd_bad_request` before the handler runs.
 - The permission callback of `/ai/{command}` is `bd_rest_can_write`, the same one every typed write route uses. `bd_automation_authorize()` then applies the ability scope to REST, MCP/Cowboy, webhooks and the admin runner. A command never gets a weaker gate.
 - Each command calls the typed route handler, so the handler's own `bd_can` desk check runs again on the current user. The body cannot name an actor.
-- The command list ships inside the plugin at `schemas/commands.json`; the map and schema list the same 14 commands and the test checks they agree.
+- The command list ships inside the plugin at `schemas/commands.json`; the map and schema list the same commands (16 automation commands plus the built-in MCP tools when `blank-desk-mcp` is active) and the test checks they agree.
 - The JSON body reaches the handler as request params. There is no copy step and no second allowlist to keep in step with the handlers.
 - Reply: `command`, `maps_to` (the typed route family), `executed`, `result` (the handler reply). The command name wins: `bulk-publish` always plans the publish action, whatever the body says.
 - Unknown command: `404 bd_unknown_command`. A registry entry with no callable handler: `501 bd_command_unavailable`.

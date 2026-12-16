@@ -606,3 +606,274 @@ NOT TESTED / OPEN
     first-click-free is enabled in the local stacks (unrelated option state);
     all Stripe-focused and other readers suites passed on both stacks.
   * No git commit, push, deploy or production change.
+
+================================================================================
+2026-12-15 — MCP-004 Newspaper layout and Global front-page MCP tools with tests
+================================================================================
+WHY
+  * Operator asked for MCP tools for the newspaper layout and the Global desk front
+    page, with tests.
+
+CHANGED
+  * blank-desk-mcp/includes/tools.php: 4 new built-in tools (27 tools total).
+    - get-newspaper-layout (read, admin scope, ability newspaper:read): one edition or latest.
+    - save-newspaper-layout (write, admin scope, ability newspaper:write, dry_run): one edition layout.
+      Both use bd_rest_newspaper_get/put (fallback bd_newspaper_get/put) and allow a site admin
+      or a service identity whose Guard scope is granted (bd_mcp_admin_or_service()).
+    - get-global-front-page (read scope, ability front:read): option bd_front_page IDs plus story rows.
+    - save-global-front-page (write scope, ability front:write, dry_run): published bd_story IDs
+      only, rejects non-integer and non-published IDs, saves via bd_front_page_set(), audits
+      frontpage:global / save, returns changed flag; admin or granted service identity.
+    - Built-in tools registered as Hermes commands as before (4 more names in /ai/catalog).
+  * blank-desk-automation/schemas/commands.json: commands list 27.
+  * blank-desk-guard/blank-desk-guard.php: BD_GUARD_SCOPES adds newspaper:read, newspaper:write,
+    front:read, front:write.
+  * blank-desk-mcp/tests/live-mcp.php: 71 checks (was 57). New: read key denied newspaper and
+    front-page save; bad date; dry_run; save/get layout; latest; front-page get, dry_run,
+    save, unpublished/missing rejected, bad id type; /ai get-newspaper-layout and
+    /ai get-global-front-page. Test restores bd_front_page and deletes the test layout row.
+  * docs/mcp-server.md, docs/frontpage-media.md, PLUGIN-FEATURES-LIST.md,
+    Plugin/Wordpress-Plugins/README.md updated. Plain plugin copies synced.
+  * dist/ rebuilt (25 zips) and sellable export refreshed (17 zips).
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181): live-mcp 71 passed 0 failed; live-catalog 33/0; live-automation 21/0;
+    live-ai 20/0; live-cowboy 4/0; live-guard 53/0; live-newspaper 19/0; selfcheck 53/0;
+    suite smoke 177/0; wp bd-mcp status tools=27.
+  * check-all --no-live: CHECK OK, 25/25 plugins, 25 zips OK, unit 77/0, doctor 81 PASS 3 WARN 0 FAIL.
+  * php -l clean; commands.json valid JSON with 27 commands; zips and sellable checksums OK.
+
+NOT TESTED
+  * No real MCP client connection; calls used rest_do_request in the test.
+  * No browser view of the Global front page admin screen after the test restore.
+  * Plain stack not running; files only synced.
+  * No push, no deploy, no production change.
+
+================================================================================
+2026-12-15 — Staging privacy policy draft updated to version 1.1.1
+================================================================================
+WHY
+  * Operator asked to copy docs/privacy-policy.md into the staging WordPress
+    privacy policy draft page and not publish it.
+
+CHANGED
+  * Staging WordPress draft page ID 3 (option wp_page_for_privacy_policy=3,
+    slug privacy-policy): content replaced with the version 1.1.1 policy
+    converted to 28 Gutenberg blocks (13 headings, 10 lists, 5 paragraphs).
+    Title remains Privacy Policy. Status remains draft.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * HTML text matches docs/privacy-policy.md after removing Markdown syntax.
+  * Draft check: post_type=page, status=draft, title=Privacy Policy,
+    content_len=9242, modified GMT 2026-12-15 23:37:41.
+  * Content has version 1.1.1, native reader votes and bd_votes; search finds
+    zero WP ULike, wp_ulike, wp-ulike, ULike, fingerprint or Hub references.
+  * Page was not published and no production site or deploy was touched.
+
+================================================================================
+2026-12-15 — Removed opening H1 from staging privacy draft
+================================================================================
+WHY
+  * Operator asked to remove the extra H1 from the staging privacy policy draft
+    because the page title already renders as the heading.
+
+CHANGED
+  * Staging WordPress draft page ID 3: removed the opening core/heading H1 block
+    from the version 1.1.1 content. Status remains draft; title unchanged.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * Draft check: post_type=page, status=draft, title=Privacy Policy,
+    content_len=9109, modified GMT 2026-12-15 23:43:07.
+  * h1_tags=0, h1_blocks=0. 27 blocks remain: 12 headings, 10 lists, 5
+    paragraphs. Stored content matches generated file.
+  * Content starts with Version: 1.1.1 and keeps native votes and bd_votes.
+  * Note: the draft had reverted to the old default WordPress privacy text;
+    the version 1.1.1 policy was restored without its opening H1.
+  * Page was not published and no production site or deploy was touched.
+
+================================================================================
+2026-12-15 — Consent policy version bumped to 1.1.1
+================================================================================
+WHY
+  * Match the privacy policy version 1.1.1 so existing consent cookies are
+    ignored and the banner asks visitors again.
+
+CHANGED
+  * blank-desk-consent includes/choice.php:
+    - BD_CONSENT_POLICY_VERSION set to '1.1.1' (string).
+    - BD_CONSENT_SCHEMA='2'. Version column changed from INT to VARCHAR(16);
+      existing installs alter the column on load.
+    - Cookie version comparison reads scalar values as strings and requires an
+      exact match; version 1 cookies are ignored.
+    - Policy-version purge no longer blocks on the missing optional
+      bd_sessions_purge_all(); core stats/statdesk purge still required.
+  * includes/banner.php: banner script reads data-version as a string (no
+    parseInt), so the cookie stores "1.1.1".
+  * tests/live-consent.php: old cookie uses numeric version 1; added
+    save-log-version check for 1.1.1.
+  * docs/consent-plugin.md updated. Plain copies synced.
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+CHECKED
+  * php -l clean; suite and plain copies match.
+  * Staging: policy version='1.1.1', schema option='2', applied policy version
+    '1.1.1', version column varchar(16). Policy bump purged 10 bd_stats rows
+    (now 0); bd_geo_stats and bd_heat_stats already 0; bd_sessions missing.
+  * Staging live-consent: 25 passed, 0 failed (including save-log-version).
+  * Banner HTTP 200: no cookie and old numeric version 1 cookie show the
+    banner with data-version="1.1.1". New string version "1.1.1" cookie hides
+    the banner and shows Change cookie choice. Banner script has no parseInt.
+  * Staging consent settings checked: bd_consent_settings absent -> defaults
+    (Your privacy matters; default banner/category texts/labels);
+    bd_retention_days absent -> effective 90 days; bd_data_level absent ->
+    effective minimal; wp_page_for_privacy_policy=3; 146 old consent log rows
+    at version '1' remain.
+
+NOT TESTED / OPEN
+  * dist/blank-desk-consent.zip is still the old build (policy version 1);
+    release zips were not rebuilt.
+  * No production site or deploy.
+
+================================================================================
+2026-12-15 — Stripe regression gate pass and first-click-free test isolation
+================================================================================
+WHY
+  * Prove the Stripe test solution is regression-free with a full gate on both
+    local stacks. Confirm or correct the first-click-free explanation for the
+    standalone live-membership and live-metered failures. Fix only real issues.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-readers/tests/
+    live-membership.php: snapshot bd_fcf_enabled, disable first-click-free for
+    the wall checks, restore the prior value after cleanup.
+    live-metered.php: same isolation; still restores bd_metered_allowance.
+    live-first-click-free.php: snapshot and restore bd_fcf_enabled and
+    bd_fcf_count instead of forcing them off at the end.
+    live-new-features.php: snapshot and restore bd_fcf_enabled and
+    bd_fcf_count after its quick check instead of leaving enabled=true/count=4.
+  * All four test files copied to wordpress-plain plugin tree (same hashes).
+    No product code changed and no assertion was removed, skipped or weakened.
+  * Local staging and plain DBs reset from leaked first-click-free state
+    enabled=1/count=4 to product defaults enabled=1/count=3; after both gates
+    the values remain enabled=1/count=3. Stripe test options remain intact on
+    both stacks.
+  * Reports: reports/check-all-staging-stripe-2026-12-15.txt,
+    reports/check-all-plain-stripe-2026-12-15.txt.
+  * BD-504 evidence/AI records and Mainchangelog-2026-12-15.txt (all 3 copies)
+    updated. No commit, push or deploy. SMTP and YouTube not touched.
+
+CHECKED
+  * Root cause confirmed, with the earlier report corrected: both local DBs had
+    bd_fcf_enabled=1 and bd_fcf_count=4. live-new-features.php forced true/4
+    and never restored it. In the sorted full gate live-first-click-free.php
+    ran before live-membership/metered and forced first-click-free off, so the
+    gate passed; standalone runs failed because first-click-free let fresh
+    readers see the full story. This was not a Stripe regression.
+  * Earlier intermittent core live-ui 64/2 in another session's full gate was
+    caused by concurrent direct tests from another session on the same stack
+    (backup/ui/etc. processes were seen overlapping); sequential full gate
+    gives live-ui 66 passed, 0 failed on both stacks.
+  * Staging full gate: sh scripts/check-all.sh --compose
+    docker-compose.staging.yml --both --install --report
+    reports/check-all-staging-stripe-2026-12-15.txt
+    -> CHECK OK, 0 failed, 0 skipped; 97 suites, 1957 passed, 0 failed;
+    clean-room INSTALL_OK, SELFCHECK|pass=53 fail=0; 25 zips/25 checksums OK;
+    doctor on both stacks and unit 77/0 passed.
+  * Plain full gate: sh scripts/check-all.sh --compose
+    ../../wordpress-plain/docker-compose.yml --plugins
+    ../../wordpress-plain/wordpress/wp-content/plugins --install --report
+    reports/check-all-plain-stripe-2026-12-15.txt
+    -> CHECK OK, 0 failed, 0 skipped; 97 suites, 1952 passed, 0 failed;
+    clean-room INSTALL_OK, SELFCHECK|pass=53 fail=0; 25 zips/25 checksums OK;
+    unit 77/0. (Plain counts differ by 5 environment-dependent checks:
+    live-cowboy 3 vs 4 and live-votes 44 vs 48; both 0 failed.)
+  * On both stacks in the gates: live-first-click-free 11/0, live-membership
+    27/0, live-metered 19/0, live-readers 96/0, live-new-features 22/0,
+    live-checkout 20/0, live-stripe 27/0, live-recon 20/0, live-ui 66/0.
+  * Real Stripe test API smoke with restored old settings re-run on both
+    stacks: mode=test, plan=digital, price_cents=600, currency=eur,
+    checkout_ok=true, cs_test_ prefix, portal_ok=true, customer_linked=true,
+    customer_removed=true, reader_removed=true, ok=true.
+  * Signed webhook flows on both stacks: stripe-flow.sh 12/0, support-flow.sh
+    8/0. Signed HTTP checkout.session.completed signed with the restored old
+    whsec secret: HTTP 200, applied=true, plan=digital, status=active,
+    paid=true on both stacks; temp user removed.
+  * Redacted final config on both stacks: fcf enabled=1/count=3; Stripe mode
+    test, secret_len=107, hook_len=70, not a flow test secret, currency=eur,
+    prices 600/1200/12000, periods month/month/year; 0 leftover oldhook users.
+  * Tracked-file secret scan (git grep for long rk_test_/sk_test_/sk_live_/
+    whsec_ values under blank-desk-backoffice): 0 matches.
+
+NOT TESTED / OPEN
+  * No browser card payment and no Stripe dashboard webhook delivery (no public
+    webhook URL/Stripe CLI); real test API sessions and signed HTTP webhooks
+    were verified.
+  * SMTP and YouTube settings remain untouched for later.
+  * No commit, push, deploy or production change.
+
+================================================================================
+2026-12-15 — MCP-005 Read tools for every plugin, resources, prompts and webhook operations
+================================================================================
+WHY
+  * Operator asked for the next brainstorm items: read tools for the uncovered features,
+    MCP resources and prompts, and webhook operations tools, for every plugin and every
+    plugin's features.
+
+CHANGED
+  * blank-desk-mcp/includes/reads.php (new): 36 read tools + replay-delivery.
+    - Ops: site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements,
+      newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery.
+    - Editorial: editorial-queue, list-issues, list-corrections, list-editorial-templates,
+      editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund.
+    - Other plugins: seo-status, readers-summary, list-social-jobs, media-status,
+      security-status, list-compat-runs, activity-tail, login-log, mail-status,
+      consent-status, get-presentations, newsdesk-status, market-status, wire-status,
+      list-series, blocks-status, migration-status, list-redirects.
+    - Every read tool returns counts, rows and settings only. No API keys, passwords,
+      webhook secrets or full e-mail addresses. mail-status masks the address;
+      readers-summary returns totals; activity and login rows mask the IP.
+    - replay-delivery is write scope, safe mode confirm=true, dry_run, failed rows only.
+  * blank-desk-mcp/includes/resources.php (new): resources/list, resources/templates/list,
+    resources/read for the Global front page, latest/one edition layout and story text;
+    prompts/list and prompts/get with 14 ready newsroom jobs (morning edition review,
+    publish approved economy stories, site health, editorial queue, newsletter, webhook
+    triage, backups, ads, reader billing, media, social queue, security audit, newspaper
+    layout, suite feature review).
+  * blank-desk-mcp/includes/server.php: initialize advertises resources and prompts;
+    new JSON-RPC methods resources/list, resources/templates/list, resources/read,
+    prompts/list, prompts/get. Unknown resource returns -32002.
+  * blank-desk-mcp/includes/tools.php: built-in catalog merges the new tools (64 total);
+    abilities map to the new guard scopes; manifest carries resources and prompts.
+  * blank-desk-guard/blank-desk-guard.php: BD_GUARD_SCOPES adds stats:read, jobs:read,
+    backups:read, ads:read, newsletter:read, audit:read, webhooks:read, webhooks:manage,
+    distribution:read, media:read, readers:read, compat:read, activity:read, users:read,
+    mail:read, consent:read, presentations:read, newsdesk:read, market:read, wire:read,
+    series:read, blocks:read. Defaults unchanged (stories:read, stories:create).
+  * blank-desk-automation/schemas/commands.json: 64 commands (16 registry + 48 built-in).
+  * blank-desk-mcp/tests/live-mcp.php: 123 checks (was 71). New: every read tool, resources
+    list/templates/read, story/front-page/layout reads, missing resource -32002, prompts
+    list/get/unknown, webhook list without secret, failed delivery list, replay safe mode,
+    dry_run and replay. Test endpoint, outbox row and layout are removed.
+  * blank-desk-mcp version 1.1.0; readme, docs/mcp-server.md, docs/webhooks.md,
+    PLUGIN-FEATURES-LIST.md, Plugin/Wordpress-Plugins/README.md updated.
+  * Plain plugin copies synced; dist rebuilt (25 zips) and sellable export refreshed (17 zips).
+  * Mainchangelog-2026-12-15.txt: this entry (copied to suite and plain roots).
+
+TESTED
+  * Staging (8181): live-mcp 123/0; live-catalog 33/0; live-automation 21/0; live-ai 20/0;
+    live-cowboy 4/0; live-guard 53/0; live-newspaper 19/0; selfcheck 53/0; suite smoke 177/0;
+    wp bd-mcp status tools=64.
+  * check-all --no-live: CHECK OK, 25/25 plugins, 25 zips OK, unit 77/0, doctor 82 PASS
+    2 WARN 0 FAIL.
+  * php -l clean; commands.json valid JSON with 64 commands; zips and sellable checksums OK.
+
+TESTED (PLAIN)
+  * Plain stack (8199): live-mcp 123/0; live-automation 21/0; live-catalog 33/0;
+    live-guard 53/0; selfcheck 53/0.
+
+NOT TESTED
+  * No real MCP client connection (Claude/ChatGPT/Codex); calls used rest_do_request.
+  * No browser view of the MCP settings screen or the new resources/prompts in a client.

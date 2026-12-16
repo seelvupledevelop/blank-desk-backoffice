@@ -78,6 +78,10 @@
       "test": "tests/live-presentations.php"
     },
     {
+      "dir": "blank-desk-grid",
+      "test": "tests/live-grid.php, tests/live-phase1.php, tests/live-phase5.php"
+    },
+    {
       "dir": "blank-desk-backup",
       "test": "tests/live-backup.php"
     },
@@ -129,6 +133,7 @@
     "bd_consent",
     "bd_votes",
     "bd_newspaper_layout",
+    "bd_newspaper_layout_versions",
     "bd_presentations",
     "bd_backups",
     "bd_news_jobs",
@@ -138,7 +143,9 @@
     "bd_news_locks",
     "bd_news_days",
     "bd_news_intake",
-    "bd_mcp_keys"
+    "bd_mcp_keys",
+    "bdg_grids",
+    "bdg_revisions"
   ],
   "special_commands": [
     "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",

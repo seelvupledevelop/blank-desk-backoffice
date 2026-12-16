@@ -87,6 +87,28 @@ mcheck('retention-purges-old',$oldLeft===0,'old left '.$oldLeft);
 mcheck('retention-keeps-recent',$keepLeft===1);
 $createdLogIds[]=$keepId;
 
+
+// HG-204: queue one transactional email job (no send).
+$mailAdmin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+$mailPrev=(int)get_current_user_id();
+wp_set_current_user($mailAdmin);
+$jobsTable=$wpdb->prefix.'bd_jobs';
+$toQueue='queue.test@example.invalid';
+$beforeJobs=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTable WHERE kind=%s AND target=%s",'transactional_mail',$toQueue));
+$mailDry=bd_automation_run_ai_command('queue-transactional-mail',$mailAdmin,['to'=>$toQueue,'subject'=>'Dry','text'=>'Dry body','dry_run'=>true]);
+$afterDryJobs=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTable WHERE kind=%s AND target=%s",'transactional_mail',$toQueue));
+mcheck('mail-queue-command-dry-run', !is_wp_error($mailDry) && ($mailDry['dry_run']??false)===true && $afterDryJobs===$beforeJobs, is_wp_error($mailDry)?$mailDry->get_error_code():'jobs '.$afterDryJobs);
+$mailBad=bd_automation_run_ai_command('queue-transactional-mail',$mailAdmin,['to'=>'not-an-email','subject'=>'Bad','text'=>'Bad']);
+mcheck('mail-queue-command-bad-address', is_wp_error($mailBad) && $mailBad->get_error_data()['status']===400, is_wp_error($mailBad)?$mailBad->get_error_code():'no error');
+$mailQ=bd_automation_run_ai_command('queue-transactional-mail',$mailAdmin,['to'=>$toQueue,'subject'=>'Queued subject','text'=>'Queued body']);
+$mailJobId=(int)($mailQ['job_id']??0);
+$mailJob=$mailJobId>0?$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobsTable WHERE id=%d",$mailJobId),ARRAY_A):null;
+mcheck('mail-queue-command-queues', !is_wp_error($mailQ) && $mailJob!==null && ($mailJob['kind']??'')==='transactional_mail' && ($mailJob['status']??'')==='queued' && ($mailJob['target']??'')===$toQueue, is_wp_error($mailQ)?$mailQ->get_error_code():json_encode($mailJob));
+$mailAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:queue-transactional-mail'));
+mcheck('mail-queue-command-audited', $mailAudit>0, 'rows='.$mailAudit);
+if($mailJobId>0) $wpdb->delete($jobsTable,['id'=>$mailJobId]);
+wp_set_current_user($mailPrev);
+
 // Cleanup: delete every row and option the test wrote.
 $createdLogIds=array_filter($createdLogIds);
 if($createdLogIds) $wpdb->query('DELETE FROM '.$table.' WHERE id IN ('.implode(',',$createdLogIds).')');

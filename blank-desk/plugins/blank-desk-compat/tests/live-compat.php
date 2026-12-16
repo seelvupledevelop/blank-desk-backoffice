@@ -111,6 +111,21 @@ $left=get_posts(['post_type'=>'bd_story','post_status'=>'any','posts_per_page'=>
 $redLeft=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_redirects WHERE from_path=%s",'old/compat-a-'.$mstamp));
 ccheck('compat-migration-rollback', ($roll['ok']??false)===true && ($roll['deleted']??0)===2 && $left===[] && $redLeft===0, json_encode($roll));
 
+
+// HG-212: run-migration command (dry run, confirm gate, apply, rollback).
+$cmdRow=['old_id'=>'compat-old-c-'.$mstamp,'title'=>'Compat Cmd C '.$mstamp,'slug'=>'compat-cmd-c-'.$mstamp,'edition'=>$ed,'language'=>$lang,'section'=>'economy','content'=>'Command migrated body'];
+$cmdDry=bd_automation_run_ai_command('run-migration',$adminId,['rows'=>[$cmdRow],'dry_run'=>true]);
+$cmdPre=get_posts(['post_type'=>'bd_story','post_status'=>'any','posts_per_page'=>-1,'meta_key'=>'bd_legacy_id','meta_value'=>'compat-old-c-'.$mstamp]);
+ccheck('compat-migration-command-dry-run', !is_wp_error($cmdDry) && ($cmdDry['dry_run']??false)===true && $cmdPre===[], is_wp_error($cmdDry)?$cmdDry->get_error_code():'posts '.count($cmdPre));
+$cmdNoConfirm=bd_automation_run_ai_command('run-migration',$adminId,['rows'=>[$cmdRow]]);
+ccheck('compat-migration-command-confirm-required', is_wp_error($cmdNoConfirm) && $cmdNoConfirm->get_error_code()==='bd_confirm_required', is_wp_error($cmdNoConfirm)?$cmdNoConfirm->get_error_code():'no error');
+$cmdApply=bd_automation_run_ai_command('run-migration',$adminId,['rows'=>[$cmdRow],'confirm'=>true]);
+$cmdPost=get_posts(['post_type'=>'bd_story','post_status'=>'any','posts_per_page'=>1,'meta_key'=>'bd_legacy_id','meta_value'=>'compat-old-c-'.$mstamp]);
+ccheck('compat-migration-command-apply', !is_wp_error($cmdApply) && ($cmdApply['ok']??false)===true && count($cmdApply['created']??[])===1 && count($cmdPost)===1, is_wp_error($cmdApply)?$cmdApply->get_error_code():json_encode($cmdApply));
+$cmdAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:run-migration'));
+ccheck('compat-migration-command-audited', $cmdAudit>0, 'rows='.$cmdAudit);
+if(!empty($cmdApply['run_id'])) bd_compat_migration_rollback((string)$cmdApply['run_id'],$adminId);
+
 // Clean up what this test made.
 foreach($made as $id) if($id>0) wp_delete_post($id,true);
 if($placementId>0) $wpdb->delete("{$wpdb->prefix}bd_placements",['id'=>$placementId]);

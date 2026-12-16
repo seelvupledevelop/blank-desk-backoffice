@@ -34,7 +34,7 @@ add_action('wp_footer',function(){
     echo '<script>(function(){'
         .'var b=document.getElementById("bd-consent-banner");if(!b)return;'
         .'var c=document.getElementById("bd-consent-custom");'
-        .'function save(cats){var v=parseInt(b.getAttribute("data-version")||"1",10);var val=encodeURIComponent(JSON.stringify({version:v,categories:cats,at:new Date().toISOString()}));document.cookie="bd_consent="+val+"; path=/; max-age=31536000; SameSite=Lax";fetch("/wp-json/blank-desk/v1/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categories:cats})}).then(function(){b.remove();});}'
+        .'function save(cats){var v=b.getAttribute("data-version");if(!v)return;var val=encodeURIComponent(JSON.stringify({version:v,categories:cats,at:new Date().toISOString()}));document.cookie="bd_consent="+val+"; path=/; max-age=31536000; SameSite=Lax";fetch("/wp-json/blank-desk/v1/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categories:cats})}).then(function(){b.remove();});}'
         .'b.addEventListener("click",function(e){var a=e.target.getAttribute("data-act");if(!a)return;'
         .'if(a==="custom"){c.style.display=c.style.display==="none"?"block":"none";b.querySelector("[data-act=save]").style.display="inline";return;}'
         .'if(a==="save"){var cats={};c.querySelectorAll("input[type=checkbox]").forEach(function(i){cats[i.getAttribute("data-cat")]=i.checked;});save(cats);return;}'

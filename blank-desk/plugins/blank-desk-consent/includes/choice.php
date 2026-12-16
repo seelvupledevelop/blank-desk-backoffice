@@ -8,8 +8,9 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
+const BD_CONSENT_SCHEMA='2';
 const BD_CONSENT_COOKIE='bd_consent';
-const BD_CONSENT_POLICY_VERSION=1;
+const BD_CONSENT_POLICY_VERSION='1.1.1';
 const BD_CONSENT_CATEGORIES=['functional','statistics','ads','media'];
 const BD_CONSENT_RETENTION_DAYS=365;
 const BD_CONSENT_DATA_LEVELS=['minimal','standard','full'];
@@ -25,19 +26,26 @@ function bd_consent_table(): string {
 /** Create the choice log. Safe on every load: dbDelta only adds what is missing. */
 function bd_consent_install(): void {
     global $wpdb;
-    if((string)get_option('bd_consent_schema','')==='1') return;
+    if((string)get_option('bd_consent_schema','')===BD_CONSENT_SCHEMA) return;
     require_once ABSPATH.'wp-admin/includes/upgrade.php';
     $charset=$wpdb->get_charset_collate();
     $table=bd_consent_table();
     dbDelta("CREATE TABLE {$table} (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-        version INT NOT NULL DEFAULT 1,
+        version VARCHAR(16) NOT NULL DEFAULT '',
         categories VARCHAR(255) NOT NULL DEFAULT '',
         created_at DATETIME NOT NULL,
-        PRIMARY KEY (id),
+        PRIMARY KEY  (id),
         KEY day_end (created_at)
     ) {$charset};");
-    update_option('bd_consent_schema','1',false);
+    $ok=((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table);
+    if($ok){
+        $col=$wpdb->get_row($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s",'version'),ARRAY_A);
+        if(is_array($col)&&stripos((string)($col['Type']??''),'varchar')!==0){
+            $ok=$wpdb->query("ALTER TABLE {$table} MODIFY version VARCHAR(16) NOT NULL DEFAULT ''")!==false;
+        }
+    }
+    if($ok) update_option('bd_consent_schema',BD_CONSENT_SCHEMA,false);
 }
 
 /** Current settings: banner text, policy version, texts per category. */
@@ -69,7 +77,10 @@ function bd_consent_read(): array {
     // cookie JSON arrives escaped. Strip slashes before decode.
     if(function_exists('wp_unslash')) $raw=wp_unslash($raw);
     $data=json_decode($raw,true);
-    if(!is_array($data)||(int)($data['version']??0)!==BD_CONSENT_POLICY_VERSION) return [];
+    if(!is_array($data)) return [];
+    $version=$data['version']??null;
+    $version=(is_string($version)||is_int($version)||is_float($version))?(string)$version:'';
+    if($version!==BD_CONSENT_POLICY_VERSION) return [];
     $cats=[];
     foreach(BD_CONSENT_CATEGORIES as $cat) $cats[$cat]=!empty($data['categories'][$cat]);
     $cats['functional']=true;
@@ -129,19 +140,19 @@ function bd_data_level(): string {
  * stale detail survives a policy change. Runs once per version bump.
  */
 function bd_consent_apply_policy_version(): void {
-    $applied=(int)get_option('bd_consent_applied_policy_version',0);
+    $applied=(string)get_option('bd_consent_applied_policy_version','');
     if($applied===BD_CONSENT_POLICY_VERSION) return;
     // First install: there is no prior policy version, so nothing to purge.
-    if($applied===0) {
+    if($applied===''||$applied==='0') {
         update_option('bd_consent_applied_policy_version',BD_CONSENT_POLICY_VERSION,false);
         return;
     }
-    // Partial load: only purge when every purge function is available, so a
-    // missing plugin cannot wipe a subset of the stats.
-    if(!function_exists('bd_stats_purge_all')||!function_exists('bd_statdesk_purge_all')||!function_exists('bd_sessions_purge_all')) return;
+    // Partial load: do not wipe any stats until the core purge functions exist.
+    // Sessions are optional; purge them when that plugin is active.
+    if(!function_exists('bd_stats_purge_all')||!function_exists('bd_statdesk_purge_all')) return;
     bd_stats_purge_all();
     bd_statdesk_purge_all();
-    bd_sessions_purge_all();
+    if(function_exists('bd_sessions_purge_all')) bd_sessions_purge_all();
     update_option('bd_consent_applied_policy_version',BD_CONSENT_POLICY_VERSION,false);
 }
 add_action('init','bd_consent_apply_policy_version',1);

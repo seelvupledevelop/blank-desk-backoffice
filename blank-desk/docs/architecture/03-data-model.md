@@ -2,7 +2,7 @@
 
 Use WordPress posts, revisions, users, usermeta and options first. A custom table exists only where a constraint or an index earns it.
 
-## The 32 tables, and what really writes them
+## The 39 tables, and what really writes them
 | Table | Owner | Written by | State |
 |---|---|---|---|
 | `bd_story_meta` | core | nothing | schema only |
@@ -29,9 +29,12 @@ Use WordPress posts, revisions, users, usermeta and options first. A custom tabl
 | `bd_mail_log` | mail | `bd_mail_send_stream()` on every send attempt; one row per attempt, no mail body | in use (blank-desk-mail) |
 | `bd_sched_items` | scheduler | `bd_sched_enqueue()` on every queued job; `bd_sched_process_item()` records attempts and per-item outcome; Action Scheduler id stored in `as_action_id` | in use (blank-desk-scheduler) |
 | `bd_newspaper_layout` | core | `bd_newspaper_put()` writes one row per edition with layout JSON; read by `bd_newspaper_get()` and `bd_newspaper_latest()` | in use (HERMES-001) |
+| `bd_newspaper_layout_versions` | core | `bd_newspaper_version_add()` writes one row on every live layout save; keeps 20 newest per edition. Read by `bd_newspaper_versions()`/`bd_newspaper_version_get()`; restore writes a new row. | in use (HG-100/101) |
 | `bd_backups` | backups | one row per SafeDesk backup: name, path, sha256, size, status, kind, manifest JSON, error, created_at | in use (blank-desk-backup) |
 | `bd_mcp_keys` | mcp | hashed MCP API keys with scope, safe mode, dry run, rate limit and audit metadata | in use (blank-desk-mcp) |
 | `bd_presentations` | presentations | `bd_pres_save()` writes one row per edition + language with presentation settings JSON; read by `bd_pres_get_full()` | in use (blank-desk-presentations) |
+| `bdg_grids` | grid | `bdg_create_grid()` and `bdg_save_grid()` write one row per grid key with layout JSON and version; read by `bdg_get_grid()`/`bdg_list_grids()` | in use (blank-desk-grid) |
+| `bdg_revisions` | grid | `bdg_save_grid()` writes one version row per save; read by `bdg_grid_revisions()`; restore writes a new row | in use (blank-desk-grid) |
 | `bd_conversions` | readers | conversion events linked to story and referrer for analytics | in use (FU-022) |
 | `bd_nl_ab` | newsletter | newsletter A/B variant subjects and metrics | in use (FU-023) |
 | `bd_news_jobs` | newsdesk | one row per job (desk, day, stage collect/rewrite/publish, source URL hash `source_key`, state new/working/done/failed, worker_id, claim_token, lease_until, attempts, max_attempts, available_at, payload, result). `bd_news_enqueue()` inserts with unique key (desk, stage, source_key); `bd_news_claim()` claims with one conditional UPDATE; `bd_news_fail_job()` retries with backoff or marks failed | in use (blank-desk-newsdesk) |
@@ -59,6 +62,7 @@ Use WordPress posts, revisions, users, usermeta and options first. A custom tabl
 - `bd_heat_stats` (blank-desk-statdesk): `id`, `day`, `hour`, `views`, unique `(day,hour)`, index `day_end`. No IP, no user agent. Retention 90 days. See `docs/statdesk-plugin.md`.
 - `bd_sched_items` (blank-desk-scheduler): `id`, `item_key` (unique idempotency key), `kind`, `target`, `payload`, `status` (queued, running, done, failed, refused), `attempts`, `max_attempts`, `as_action_id` (Action Scheduler action id), `outcome`, `last_error`, `next_run_at`, `created_at`, `updated_at`. Index `status_id (status,id)` (`bd_sched_schema = 2`). Retention 90 days (`bd_sched_purge_old()`). See `docs/jobdesk-plugin.md`.
 - `bd_newspaper_layout` (HERMES-001): `id`, `edition` (date), `layout_json` (longtext), `created_at`, `updated_at`. One row per edition. Unique `edition`. Layout JSON holds position, size, effect, diagram type, currency ticker and quotation. Article text is not stored; it lives in the `bd_story` post. Retention 90 days (`bd_newspaper_purge_old()`).
+- `bd_newspaper_layout_versions` (HG-100/101): `id`, `edition` (date), `version` (per-edition counter), `layout_json` (longtext), `saved_by` (user id), `saved_at`. Unique `(edition,version)`. Every live `bd_newspaper_put()` writes one row. The newest 20 rows per edition are kept. `restore-layout-version` restores a saved layout by calling `bd_newspaper_put()`, so the restore itself creates a new version row and can be rolled back.
 - Ads: table `bd_ad_placements` has `approval` (`pending`/`approved`/`rejected`), `approved_by`, `approved_at`, plus the slot, unit, window and weight fields. Only approved rows render.
 - Jobs: `bd_jobs` holds social posts (`pending_approval` until an operator approves), newsletters, YouTube uploads, webhooks and bulk plans. A YouTube job keeps `privacy=private`; public publication is recorded separately in `payload.public_approval`.
 - Outbound events (H3): `bd_webhook_endpoints` holds name, URL, secret (shown once on create and rotate, never in logs), event patterns (`*`, `story.*` or exact names), active, last delivery status. `bd_webhook_outbox` holds one delivery row per endpoint and event. `bd_event_emit($event, $payload)` scrubs sensitive keys and e-mail values and writes the rows. `bd_events_deliver()` runs from real cron: `X-BD-Event`, `X-BD-Delivery`, `X-BD-Timestamp`, `X-BD-Signature: sha256=HMAC-SHA256(secret, timestamp + "." + body)`; 2xx is delivered; failures retry after 1 min, 5 min, 30 min, 2 h and 6 h, then the row is failed and can be replayed. Schema v6 adds both tables. See `docs/webhooks.md`.
@@ -79,3 +83,5 @@ Use WordPress posts, revisions, users, usermeta and options first. A custom tabl
 Payment provider state, campaign sends, YouTube uploads and Cowboy sessions have no tables. Their code does not exist; see `docs/release-report.md`.
 
 - `bd_presentations` (blank-desk-presentations): `id`, `edition`, `language`, `settings` JSON (lead_ids, carousel, grids, quote_style, drop_cap, image_placement, animation), `updated_by`, `updated_at`, unique `(edition, language)`. See `docs/presentations-plugin.md`.
+- `bdg_grids` (blank-desk-grid): `id`, `grid_key`, `title`, `surface`, `ref_id`, `layout` JSON, `version`, `updated_by`, `created_at`, `updated_at`. Unique `grid_key`.
+- `bdg_revisions` (blank-desk-grid): `id`, `grid_id`, `version`, `layout` JSON, `note`, `user_id`, `created_at`. Unique `(grid_id, version)`.

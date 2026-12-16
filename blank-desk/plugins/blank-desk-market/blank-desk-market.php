@@ -33,3 +33,31 @@ require_once CHANGE_MARKET_DIR . '/inc/api.php';
 if ( is_admin() ) {
 	require_once CHANGE_MARKET_DIR . '/inc/settings.php';
 }
+
+/**
+ * Refresh: drop cached market answers and stamp the refresh time.
+ */
+add_action( 'plugins_loaded', static function (): void {
+	if ( ! function_exists( 'bd_hermes_register_command' ) ) {
+		return;
+	}
+	\bd_hermes_register_command( 'market-refresh', array(
+		'description' => 'Refresh market data caches: clears stock, coin, currency and calendar transients and records the refresh time.',
+		'ability' => 'market:write', 'kind' => 'write', 'maps_to' => 'market',
+		'schema' => array( 'type' => 'object', 'properties' => array( 'dry_run' => array( 'type' => 'boolean' ) ) ),
+		'handler' => static function ( array $args, int $uid ): array {
+			global $wpdb;
+			$like = $wpdb->esc_like( '_transient_change_market_' ) . '%';
+			$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) ) ?: array();
+			$cleared = 0;
+			foreach ( $names as $name ) {
+				$key = substr( (string) $name, strlen( '_transient_' ) );
+				if ( delete_transient( $key ) ) $cleared++;
+			}
+			$at = time();
+			update_option( 'change_market_last_refresh', $at, false );
+			$s = \ChangeMarket\settings();
+			return array( 'ok' => true, 'cleared' => $cleared, 'refreshed_at' => gmdate( 'c', $at ), 'source' => (string) ( $s['source'] ?? 'none' ) );
+		},
+	) );
+}, 20 );

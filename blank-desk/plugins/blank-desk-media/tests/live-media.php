@@ -111,4 +111,28 @@ mcheck('float-no-iframe', !str_contains($fh,'iframe'));
 // A home page or a desk page is not a story, so nothing prints there.
 mcheck('float-not-on-non-story', bd_float_should_print()===false);
 
+
+// HG-202: queue-media-upload and media-rights-set commands.
+wp_set_current_user($adminId);
+$cmdAtt=(int)wp_insert_attachment(['post_title'=>'cmd media '.$stamp,'post_mime_type'=>'image/png','post_status'=>'inherit'],'',0);
+$jobsTable=$wpdb->prefix.'bd_jobs';
+$beforeMediaJobs=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTable WHERE kind=%s AND target=%s",'media_upload',(string)$cmdAtt));
+$mediaDry=bd_automation_run_ai_command('queue-media-upload',$adminId,['media_id'=>$cmdAtt,'language'=>'en','dry_run'=>true]);
+$afterMediaDry=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $jobsTable WHERE kind=%s AND target=%s",'media_upload',(string)$cmdAtt));
+mcheck('media-queue-command-dry-run', !is_wp_error($mediaDry) && ($mediaDry['dry_run']??false)===true && $afterMediaDry===$beforeMediaJobs, is_wp_error($mediaDry)?$mediaDry->get_error_code():'jobs '.$afterMediaDry);
+$mediaQ=bd_automation_run_ai_command('queue-media-upload',$adminId,['media_id'=>$cmdAtt,'language'=>'en']);
+$mediaJobId=(int)($mediaQ['job_id']??0);
+$mediaJob=$mediaJobId>0?$wpdb->get_row($wpdb->prepare("SELECT * FROM $jobsTable WHERE id=%d",$mediaJobId),ARRAY_A):null;
+mcheck('media-queue-command-queues', !is_wp_error($mediaQ) && $mediaJob!==null && ($mediaJob['kind']??'')==='media_upload' && ($mediaJob['status']??'')==='queued', is_wp_error($mediaQ)?$mediaQ->get_error_code():json_encode($mediaJob));
+$rightsDry=bd_automation_run_ai_command('media-rights-set',$adminId,['attachment_id'=>$cmdAtt,'rights'=>'owned','dry_run'=>true]);
+mcheck('media-rights-command-dry-run', !is_wp_error($rightsDry) && ($rightsDry['dry_run']??false)===true && bd_media_rights($cmdAtt)==='unknown', is_wp_error($rightsDry)?$rightsDry->get_error_code():bd_media_rights($cmdAtt));
+$rightsSet=bd_automation_run_ai_command('media-rights-set',$adminId,['attachment_id'=>$cmdAtt,'rights'=>'licensed','licence'=>'CC-BY 4.0']);
+mcheck('media-rights-command-sets', !is_wp_error($rightsSet) && ($rightsSet['rights']??'')==='licensed' && bd_media_rights($cmdAtt)==='licensed', is_wp_error($rightsSet)?$rightsSet->get_error_code():bd_media_rights($cmdAtt));
+$mediaAudit1=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:queue-media-upload'));
+$mediaAudit2=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:media-rights-set'));
+mcheck('media-commands-audited', $mediaAudit1>0 && $mediaAudit2>0, 'queue '.$mediaAudit1.' rights '.$mediaAudit2);
+if($mediaJobId>0) $wpdb->delete($jobsTable,['id'=>$mediaJobId]);
+$wpdb->query($wpdb->prepare("DELETE FROM $jobsTable WHERE kind=%s AND target=%s",'media_upload',(string)$cmdAtt));
+if($cmdAtt>0) wp_delete_post($cmdAtt,true);
+
 echo "\n".$GLOBALS['m_ok']." passed, ".$GLOBALS['m_fail']." failed\n";

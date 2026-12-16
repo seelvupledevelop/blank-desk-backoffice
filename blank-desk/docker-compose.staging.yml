@@ -80,6 +80,7 @@ services:
       - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
       - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
       - ./plugins/blank-desk-mcp:/var/www/html/wp-content/plugins/blank-desk-mcp
+      - ./plugins/blank-desk-grid:/var/www/html/wp-content/plugins/blank-desk-grid
 
   cli:
     image: wordpress:cli-php8.3
@@ -139,6 +140,7 @@ services:
       - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
       - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
       - ./plugins/blank-desk-mcp:/var/www/html/wp-content/plugins/blank-desk-mcp
+      - ./plugins/blank-desk-grid:/var/www/html/wp-content/plugins/blank-desk-grid
       - ./scripts:/bd-scripts:ro
       - ./tests:/bd-tests:ro
     working_dir: /var/www/html
@@ -200,6 +202,7 @@ services:
       - ./plugins/blank-desk-backup:/var/www/html/wp-content/plugins/blank-desk-backup
       - ./plugins/blank-desk-newsdesk:/var/www/html/wp-content/plugins/blank-desk-newsdesk
       - ./plugins/blank-desk-mcp:/var/www/html/wp-content/plugins/blank-desk-mcp
+      - ./plugins/blank-desk-grid:/var/www/html/wp-content/plugins/blank-desk-grid
     working_dir: /var/www/html
 
 volumes:

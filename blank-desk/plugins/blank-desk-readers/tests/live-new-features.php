@@ -45,10 +45,13 @@ nfcheck('sendtime-min',bd_sendtime_min_opens()===3);
 bd_sendtime_set(7,14);
 nfcheck('sendtime-set',bd_sendtime_best_hour(7)===14);
 
-// first-click-free already covered elsewhere; quick check
+// first-click-free already covered elsewhere; quick check, then restore the prior values
+$oldFcf=get_option('bd_fcf_enabled',null); $oldFcfCount=get_option('bd_fcf_count',null);
 update_option('bd_fcf_enabled',true); update_option('bd_fcf_count',4);
 nfcheck('fcf-enabled',bd_fcf_enabled());
 nfcheck('fcf-count',bd_fcf_count()===4);
+if($oldFcf===null) delete_option('bd_fcf_enabled'); else update_option('bd_fcf_enabled',$oldFcf);
+if($oldFcfCount===null) delete_option('bd_fcf_count'); else update_option('bd_fcf_count',$oldFcfCount);
 
 echo "\n".$GLOBALS['nf_ok']." passed, ".$GLOBALS['nf_fail']." failed\n";
 exit($GLOBALS['nf_fail']?1:0);

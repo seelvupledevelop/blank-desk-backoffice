@@ -6,7 +6,9 @@ function mtcheck(string $name,bool $cond,string $detail=''): void { $GLOBALS[$co
 
 $stamp=(string)time();
 $oldAllowance=(int)get_option('bd_metered_allowance',8);
+$oldFcf=get_option('bd_fcf_enabled',null);
 update_option('bd_metered_allowance',6);
+update_option('bd_fcf_enabled',0);
 
 // Story with metered paywall status.
 $story=(int)wp_insert_post(['post_type'=>'bd_story','post_title'=>'Metered Story '.$stamp,'post_name'=>'metered-'.$stamp,'post_status'=>'publish','post_content'=>'']);
@@ -87,6 +89,7 @@ require_once ABSPATH.'wp-admin/includes/user.php';
 wp_delete_user($reader); wp_delete_user($paid);
 foreach(array_merge([$story,$extra],$stories) as $id) if($id>0) wp_delete_post($id,true);
 update_option('bd_metered_allowance',$oldAllowance);
+if($oldFcf===null) delete_option('bd_fcf_enabled'); else update_option('bd_fcf_enabled',$oldFcf);
 
 echo "\n".$GLOBALS['mt_ok'].' passed, '.$GLOBALS['mt_fail']." failed\n";
 exit($GLOBALS['mt_fail']?1:0);

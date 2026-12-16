@@ -80,3 +80,61 @@ add_action('template_redirect',function(){
     }
     echo '</urlset>'; exit;
 });
+
+/** SEO settings with defaults. */
+function bd_seo_settings(): array {
+    $defaults=['canonical_base'=>'','hreflang_enabled'=>true,'sitemap_enabled'=>true,'noindex_drafts'=>true];
+    $saved=get_option('bd_seo_settings',[]);
+    if(!is_array($saved)) $saved=[];
+    $out=$defaults;
+    foreach($defaults as $k=>$v){
+        if(!array_key_exists($k,$saved)) continue;
+        $out[$k]=is_bool($v)?(bool)$saved[$k]:esc_url_raw((string)$saved[$k]);
+    }
+    return $out;
+}
+/** Save SEO settings from the given subset. */
+function bd_seo_save_settings(array $in): array {
+    $cur=bd_seo_settings();
+    foreach(['canonical_base'=>false,'hreflang_enabled'=>true,'sitemap_enabled'=>true,'noindex_drafts'=>true] as $k=>$isBool){
+        if(!array_key_exists($k,$in)) continue;
+        $cur[$k]=$isBool?filter_var($in[$k],FILTER_VALIDATE_BOOLEAN):esc_url_raw((string)$in[$k]);
+    }
+    update_option('bd_seo_settings',$cur,false);
+    return $cur;
+}
+
+// Hermes / MCP commands for SEO settings and redirects.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('seo-settings-save', [
+        'description' => 'Save SEO settings: canonical base URL, hreflang, sitemap and draft noindex flags.',
+        'ability' => 'seo:write', 'kind' => 'write', 'maps_to' => 'seo',
+        'schema' => ['type' => 'object', 'properties' => [
+            'canonical_base' => ['type' => 'string'],
+            'hreflang_enabled' => ['type' => 'boolean'],
+            'sitemap_enabled' => ['type' => 'boolean'],
+            'noindex_drafts' => ['type' => 'boolean'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array {
+            $saved = bd_seo_save_settings($args);
+            return ['ok' => true, 'settings' => $saved];
+        },
+    ]);
+    bd_hermes_register_command('create-redirect', [
+        'description' => 'Create or replace one old-path to new-path redirect and refresh the redirect map.',
+        'ability' => 'redirects:write', 'kind' => 'write', 'maps_to' => 'redirects',
+        'schema' => ['type' => 'object', 'required' => ['from_path', 'to_path'], 'properties' => [
+            'from_path' => ['type' => 'string', 'description' => 'Old path without a leading slash.'],
+            'to_path' => ['type' => 'string', 'description' => 'New path without a leading slash.'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            if (!function_exists('bd_redirect_add')) return new WP_Error('bd_core_missing', 'Core redirect service is not active', ['status' => 501]);
+            $out = bd_redirect_add((string)($args['from_path'] ?? ''), (string)($args['to_path'] ?? ''), $uid);
+            if (isset($out['error'])) return new WP_Error('bd_redirect_' . $out['error'], (string)$out['error'], ['status' => 400]);
+            return $out;
+        },
+    ]);
+}, 20);

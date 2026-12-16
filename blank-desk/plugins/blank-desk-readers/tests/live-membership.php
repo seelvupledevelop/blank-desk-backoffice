@@ -11,6 +11,8 @@ $GLOBALS['m_ok']=0; $GLOBALS['m_fail']=0;
 function mcheck(string $name,bool $cond,string $detail=''): void { $GLOBALS[$cond?'m_ok':'m_fail']++; echo ($cond?'PASS':'FAIL').' '.$name.($detail!==''?' - '.$detail:'')."\n"; }
 global $wpdb;
 $stamp=(string)time();
+$fcfOld=get_option('bd_fcf_enabled',null);
+update_option('bd_fcf_enabled',0);
 
 $story=(int)$wpdb->get_var("SELECT ID FROM {$wpdb->posts} WHERE post_type='bd_story' AND post_status='publish' ORDER BY ID DESC LIMIT 1");
 mcheck('story-found',$story>0,'id='.$story);
@@ -108,6 +110,7 @@ mcheck('canceled-loses-access',(bd_reader_access($paidUser)['access']??'')!=='pa
 require_once ABSPATH.'wp-admin/includes/user.php';
 foreach([$paidUser,$expUser,$unvUser] as $u) if($u>0) wp_delete_user($u);
 foreach((array)$wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->users} WHERE user_login LIKE %s",'m705%'.$stamp)) as $u) wp_delete_user((int)$u);
+if($fcfOld===null) delete_option('bd_fcf_enabled'); else update_option('bd_fcf_enabled',$fcfOld);
 
 echo "\n".$GLOBALS['m_ok'].' passed, '.$GLOBALS['m_fail']." failed\n";
 if($GLOBALS['m_fail']>0) exit(1);

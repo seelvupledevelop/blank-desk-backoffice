@@ -311,6 +311,20 @@ function bd_redirect_invalidate(): void {
     unset($GLOBALS['bd_redirect_map_memo']);
     delete_option(BD_REDIRECT_MAP_OPTION);
 }
+/** Add or replace one old-path to new-path redirect. Returns the saved pair or an error code. */
+function bd_redirect_add(string $from,string $to,int $uid=0): array {
+    $from=trim(sanitize_text_field($from),'/');
+    $to=trim(sanitize_text_field($to),'/');
+    if($from===''||$to===''||strlen($from)>191||strlen($to)>191) return ['error'=>'bad_redirect'];
+    if($from===$to) return ['error'=>'same_path'];
+    global $wpdb;
+    $table=$wpdb->prefix.'bd_redirects';
+    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))!==$table) return ['error'=>'no_table'];
+    $ok=$wpdb->replace($table,['from_path'=>$from,'to_path'=>$to]);
+    if($ok===false) return ['error'=>'write_failed'];
+    bd_redirect_invalidate();
+    return ['ok'=>true,'from'=>$from,'to'=>$to];
+}
 /** Look up one old path in the cached map (zero SQL when the map is warm). */
 function bd_redirect_map_target(string $req): ?string {
     $req=trim($req,'/');

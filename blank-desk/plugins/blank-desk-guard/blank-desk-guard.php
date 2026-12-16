@@ -54,7 +54,7 @@ function bd_audit_rest_denial($response,$request): bool {
 }
 add_filter('rest_post_dispatch',function($response,$server,$request){ bd_audit_rest_denial($response,$request); return $response; },10,3);
 /** Service-account scopes. A service account is a user with bd_service_account=1 or a hermes/cowboy desk membership. */
-const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','stories:approve','stories:publish','stories:execute','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive','newsletter:draft','editions:read','editions:save','site:read','desks:read','plugins:read','plugins:manage','newspaper:read','newspaper:write','front:read','front:write'];
+const BD_GUARD_SCOPES=['stories:read','stories:create','stories:revise','stories:plan','stories:approve','stories:publish','stories:execute','front:plan','ads:propose','readers:propose','media:upload','distribution:queue','webhooks:receive','newsletter:draft','editions:read','editions:save','site:read','desks:read','plugins:read','plugins:manage','newspaper:read','newspaper:write','grid:read','grid:plan','grid:write','front:read','front:write','stats:read','jobs:read','backups:read','ads:read','newsletter:read','audit:read','webhooks:read','webhooks:manage','distribution:read','media:read','readers:read','compat:read','activity:read','users:read','mail:read','consent:read','presentations:read','newsdesk:read','market:read','wire:read','series:read','blocks:read','seo:write','readers:write','media:write','consent:write','mail:write','newsdesk:write','market:write','wire:write','series:write','blocks:write','presentations:write','redirects:write','compat:write','backup:write','jobs:write','stats:write','ads:approve','ads:reject'];
 /** Default allowlist for a service identity: read and create a draft only. Every other ability fails closed. */
 const BD_GUARD_DEFAULT_SCOPES=['stories:read','stories:create'];
 function bd_guard_default_scopes(): array { return BD_GUARD_DEFAULT_SCOPES; }
@@ -84,7 +84,11 @@ function bd_guard_set_service_scopes(int $uid,array $scopes,int $actor=0): array
 }
 function bd_guard_service_allowed(int $uid,string $ability): bool {
     if(!bd_guard_is_service($uid)) return false;
-    return in_array($ability,bd_guard_service_scopes($uid),true);
+    $scopes=bd_guard_service_scopes($uid);
+    if(in_array($ability,$scopes,true)) return true;
+    // Grid scopes fall back to the older scopes so existing Hermes identities keep working.
+    $fallback=['grid:read'=>'stories:read','grid:plan'=>'stories:plan','grid:write'=>'front:write'];
+    return isset($fallback[$ability]) && in_array($fallback[$ability],$scopes,true);
 }
 /** Command audit for every automation surface. Arguments are counted, never stored. */
 function bd_guard_audit_command(string $surface,string $command,array $args,int $uid,bool $allowed): bool {

@@ -115,6 +115,21 @@ sdcheck('retention-keeps-recent',(int)$wpdb->get_var($wpdb->prepare("SELECT COUN
 sdcheck('gate-passes-script-with-consent',bd_consent_gate('statistics','<script></script>')==='<script></script>');
 sdcheck('uninstall-guarded',is_file(dirname(__DIR__).'/uninstall.php')&&str_contains((string)file_get_contents(dirname(__DIR__).'/uninstall.php'),"defined('WP_UNINSTALL_PLUGIN')"));
 
+
+// HG-215: statdesk-refresh command.
+$statAdmin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($statAdmin);
+$oldStatCache=get_option('bd_statdesk_cache',null);
+update_option('bd_statdesk_cache',['sentinel'=>1],false);
+$statDry=bd_automation_run_ai_command('statdesk-refresh',$statAdmin,['days'=>7,'dry_run'=>true]);
+sdcheck('statdesk-command-dry-run', !is_wp_error($statDry) && ($statDry['dry_run']??false)===true && (get_option('bd_statdesk_cache')['sentinel']??0)===1, is_wp_error($statDry)?$statDry->get_error_code():json_encode(get_option('bd_statdesk_cache')));
+$statCmd=bd_automation_run_ai_command('statdesk-refresh',$statAdmin,['days'=>7]);
+$statCache=get_option('bd_statdesk_cache',[]);
+sdcheck('statdesk-command-refresh', !is_wp_error($statCmd) && ($statCmd['ok']??false)===true && isset($statCache['total'],$statCache['generated_at']) && !isset($statCache['sentinel']), is_wp_error($statCmd)?$statCmd->get_error_code():json_encode($statCache));
+$statAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:statdesk-refresh'));
+sdcheck('statdesk-command-audited', $statAudit>0, 'rows='.$statAudit);
+if($oldStatCache===null) delete_option('bd_statdesk_cache'); else update_option('bd_statdesk_cache',$oldStatCache,false);
+
 // Cleanup: restore or delete only the rows this test touched.
 if($baseGeo===0) $wpdb->query($wpdb->prepare("DELETE FROM $geo WHERE country=%s AND desk=%s AND language=%s AND day=%s",'IT','','',$day));
 else $wpdb->query($wpdb->prepare("UPDATE $geo SET views=%d WHERE country=%s AND desk=%s AND language=%s AND day=%s",$baseGeo,'IT','','',$day));

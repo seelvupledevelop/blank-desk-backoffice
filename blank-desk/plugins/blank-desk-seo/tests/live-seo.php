@@ -138,6 +138,31 @@ $sch3=isset($m3[1][0])?json_decode($m3[1][0],true):null;
 scheck('head-paywall-open', str_contains($html,'name="bd-paywall" content="open"')
     && ($sch3['isAccessibleForFree']??null)===true && !isset($sch3['hasPart']), json_encode($sch3));
 
+
+// HG-200/211: SEO settings and redirect commands.
+$seoAdmin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($seoAdmin);
+$oldSeoSettings=get_option('bd_seo_settings',null);
+$seoSave=bd_automation_run_ai_command('seo-settings-save',$seoAdmin,['canonical_base'=>'https://example.invalid','hreflang_enabled'=>false,'sitemap_enabled'=>true,'noindex_drafts'=>false]);
+scheck('seo-settings-command-save', !is_wp_error($seoSave) && ($seoSave['settings']['canonical_base']??'')==='https://example.invalid' && ($seoSave['settings']['hreflang_enabled']??true)===false, is_wp_error($seoSave)?$seoSave->get_error_code():json_encode($seoSave));
+$seoDry=bd_automation_run_ai_command('seo-settings-save',$seoAdmin,['canonical_base'=>'https://dry.invalid','dry_run'=>true]);
+scheck('seo-settings-command-dry-run', !is_wp_error($seoDry) && ($seoDry['dry_run']??false)===true && (bd_seo_settings()['canonical_base']??'')==='https://example.invalid', is_wp_error($seoDry)?$seoDry->get_error_code():json_encode(bd_seo_settings()));
+$seoAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:seo-settings-save'));
+scheck('seo-settings-command-audited', $seoAudit>0, 'rows='.$seoAudit);
+$seoStamp=(string)time();
+$seoFrom='old/seo-cmd-'.$seoStamp; $seoTo='stories/seo-target-'.$seoStamp;
+$redDry=bd_automation_run_ai_command('create-redirect',$seoAdmin,['from_path'=>$seoFrom,'to_path'=>$seoTo,'dry_run'=>true]);
+$redBefore=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_redirects WHERE from_path=%s",$seoFrom));
+scheck('redirect-command-dry-run', !is_wp_error($redDry) && ($redDry['dry_run']??false)===true && $redBefore===0, is_wp_error($redDry)?$redDry->get_error_code():'rows '.$redBefore);
+$red=bd_automation_run_ai_command('create-redirect',$seoAdmin,['from_path'=>$seoFrom,'to_path'=>$seoTo]);
+$redRow=(string)$wpdb->get_var($wpdb->prepare("SELECT to_path FROM {$wpdb->prefix}bd_redirects WHERE from_path=%s",$seoFrom));
+scheck('redirect-command-created', !is_wp_error($red) && $redRow===$seoTo, is_wp_error($red)?$red->get_error_code():$redRow);
+$redAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:create-redirect'));
+scheck('redirect-command-audited', $redAudit>0, 'rows='.$redAudit);
+$wpdb->delete($wpdb->prefix.'bd_redirects',['from_path'=>$seoFrom]);
+if(function_exists('bd_redirect_invalidate')) bd_redirect_invalidate();
+if($oldSeoSettings===null) delete_option('bd_seo_settings'); else update_option('bd_seo_settings',$oldSeoSettings,false);
+
 // Clean up what this test made.
 foreach($made as $id) if($id>0) wp_delete_post($id,true);
 

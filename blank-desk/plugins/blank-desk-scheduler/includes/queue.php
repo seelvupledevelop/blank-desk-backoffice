@@ -322,3 +322,37 @@ function bd_sched_purge_old(?string $today=null): int {
     bd_sched_health_invalidate();
     return $n;
 }
+
+/** Cancel one queued or failed item. Returns ['ok'=>true,'id'=>..,'status'=>'cancelled'] or ['error'=>code]. */
+function bd_sched_cancel(int $id): array {
+    global $wpdb;
+    bd_sched_install();
+    $table=bd_sched_table();
+    $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id=%d",$id),ARRAY_A);
+    if(!$row) return ['error'=>'not_found'];
+    if(!in_array((string)$row['status'],['queued','failed','running'],true)) return ['error'=>'not_cancellable'];
+    $ok=$wpdb->update($table,['status'=>'cancelled','outcome'=>'cancelled','updated_at'=>bd_sched_utc()],['id'=>$id],['%s','%s','%s'],['%d']);
+    if($ok===false) return ['error'=>'write_failed'];
+    bd_sched_health_invalidate();
+    return ['ok'=>true,'id'=>$id,'status'=>'cancelled'];
+}
+
+/** Put one failed, refused or cancelled item back in the queue. Returns the new status. */
+function bd_sched_retry(int $id): array {
+    global $wpdb;
+    bd_sched_install();
+    $table=bd_sched_table();
+    $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id=%d",$id),ARRAY_A);
+    if(!$row) return ['error'=>'not_found'];
+    if(!in_array((string)$row['status'],['failed','refused','cancelled'],true)) return ['error'=>'not_retryable'];
+    $now=bd_sched_utc();
+    $ok=$wpdb->update($table,['status'=>'queued','attempts'=>0,'outcome'=>'retry_queued','last_error'=>'','next_run_at'=>$now,'updated_at'=>$now],['id'=>$id],['%s','%d','%s','%s','%s','%s'],['%d']);
+    if($ok===false) return ['error'=>'write_failed'];
+    $asId=0;
+    if(bd_sched_action_scheduler_available()){
+        $asId=(int)as_schedule_single_action(time(),'bd_sched_process_item',[$id],'bd-desk',false,0);
+        if($asId>0) $wpdb->update($table,['as_action_id'=>$asId,'updated_at'=>bd_sched_utc()],['id'=>$id]);
+    }
+    bd_sched_health_invalidate();
+    return ['ok'=>true,'id'=>$id,'status'=>'queued','as_action_id'=>$asId];
+}

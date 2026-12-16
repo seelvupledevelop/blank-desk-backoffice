@@ -280,3 +280,34 @@ add_action('template_redirect',function(){
 });
 
 require_once __DIR__.'/includes/admin.php';
+
+// Hermes / MCP commands for operator placement approval and rejection.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('approve-placement', [
+        'description' => 'Approve one pending ad placement creative. Operator action.',
+        'ability' => 'ads:approve', 'kind' => 'write', 'maps_to' => 'ads',
+        'schema' => ['type' => 'object', 'required' => ['id'], 'properties' => [
+            'id' => ['type' => 'integer', 'minimum' => 1],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $out = bd_ad_placement_approve((int)($args['id'] ?? 0), $uid);
+            if (isset($out['error'])) return new WP_Error('bd_' . $out['error'], (string)$out['error'], ['status' => $out['error'] === 'not_found' ? 404 : 400]);
+            return $out;
+        },
+    ]);
+    bd_hermes_register_command('reject-placement', [
+        'description' => 'Reject one ad placement creative. Operator action.',
+        'ability' => 'ads:reject', 'kind' => 'write', 'maps_to' => 'ads',
+        'schema' => ['type' => 'object', 'required' => ['id'], 'properties' => [
+            'id' => ['type' => 'integer', 'minimum' => 1],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $out = bd_ad_placement_reject((int)($args['id'] ?? 0), $uid);
+            if (isset($out['error'])) return new WP_Error('bd_' . $out['error'], (string)$out['error'], ['status' => $out['error'] === 'not_found' ? 404 : 400]);
+            return $out;
+        },
+    ]);
+}, 20);

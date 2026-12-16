@@ -23,3 +23,24 @@ add_action('plugins_loaded','bd_backup_install',6);
 register_activation_hook(__FILE__,'bd_backup_install');
 register_activation_hook(__FILE__,'bd_backup_schedule_register');
 register_deactivation_hook(__FILE__,'bd_backup_schedule_unregister');
+
+// Hermes / MCP command to trigger a backup. Safe mode: pass confirm=true.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('trigger-backup', [
+        'description' => 'Create one site backup now. Safe mode: pass confirm=true. Supports dry_run=true.',
+        'ability' => 'backup:write', 'kind' => 'destructive', 'maps_to' => 'backups',
+        'schema' => ['type' => 'object', 'properties' => [
+            'kind' => ['type' => 'string', 'enum' => ['manual', 'daily', 'weekly']],
+            'confirm' => ['type' => 'boolean'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $kind = (string)($args['kind'] ?? 'manual');
+            if (!in_array($kind, ['manual', 'daily', 'weekly'], true)) $kind = 'manual';
+            $out = bd_backup_create($kind);
+            if (isset($out['error'])) return new WP_Error('bd_backup_' . $out['error'], (string)$out['error'], ['status' => $out['error'] === 'denied' ? 403 : 500]);
+            return $out;
+        },
+    ]);
+}, 20);

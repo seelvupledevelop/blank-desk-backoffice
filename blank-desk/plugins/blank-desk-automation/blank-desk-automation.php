@@ -70,6 +70,67 @@ function bd_automation_authorize(int $uid,string $ability,array $ctx=[]): bool {
     return user_can($uid,'edit_posts');
 }
 /**
+ * Register one write/read command from any plugin in one place.
+ * The handler receives (array $params, int $uid) and returns an array|WP_Error.
+ * The wrapper checks bd_automation_authorize(), validates the schema, previews on
+ * dry_run=true without calling the handler, needs confirm=true for destructive
+ * commands, and writes one audit row. Returns false when the definition is bad.
+ */
+function bd_hermes_register_command(string $name, array $def): bool {
+    $name = trim($name);
+    if (!preg_match('/^[a-z][a-z0-9_-]*$/', $name)) return false;
+    $handler = $def['handler'] ?? null;
+    if (!is_callable($handler)) return false;
+    $ability = strtolower(preg_replace('/[^a-z0-9:_-]/', '', (string)($def['ability'] ?? '')) ?? '');
+    if ($ability === '') return false;
+    $kind = strtolower((string)($def['kind'] ?? 'write'));
+    if (!in_array($kind, ['read', 'write', 'plan', 'destructive'], true)) $kind = 'write';
+    $schema = is_array($def['schema'] ?? null) ? $def['schema'] : ['type' => 'object'];
+    $description = (string)($def['description'] ?? '');
+    $mapsTo = trim((string)($def['maps_to'] ?? 'custom'));
+    if ($mapsTo === '') $mapsTo = 'custom';
+    $wrapped = function (WP_REST_Request $r) use ($name, $handler, $ability, $kind, $schema): array|WP_Error {
+        $params = $r->get_json_params();
+        if (!is_array($params)) $params = $r->get_params();
+        if (!is_array($params)) $params = [];
+        $uid = function_exists('bd_rest_actor') ? bd_rest_actor() : get_current_user_id();
+        if (!bd_automation_authorize($uid, $ability)) return new WP_Error('bd_denied', 'Denied', ['status' => 403]);
+        $bad = bd_hermes_validate_params($schema, $params);
+        if ($bad !== null) return new WP_Error('bd_bad_request', $bad, ['status' => 400]);
+        if (!empty($params['dry_run']) && filter_var($params['dry_run'], FILTER_VALIDATE_BOOLEAN)) {
+            return ['ok' => true, 'dry_run' => true, 'command' => $name, 'preview' => true, 'params' => $params];
+        }
+        if ($kind === 'destructive') {
+            $confirm = !empty($params['confirm']) && filter_var($params['confirm'], FILTER_VALIDATE_BOOLEAN);
+            if (!$confirm) return new WP_Error('bd_confirm_required', 'Safe mode: pass confirm=true to run ' . $name, ['status' => 412]);
+        }
+        $out = $handler($params, $uid);
+        $ok = !is_wp_error($out) && !(is_array($out) && !empty($out['error']) && empty($out['ok']));
+        if (function_exists('bd_audit')) bd_audit($uid, 'command:' . $name, $kind, $ok ? 'ok' : 'error');
+        return $out;
+    };
+    if (!isset($GLOBALS['bd_hermes_registered_commands']) || !is_array($GLOBALS['bd_hermes_registered_commands'])) {
+        $GLOBALS['bd_hermes_registered_commands'] = [];
+    }
+    if (empty($GLOBALS['bd_hermes_helper_hooked'])) {
+        add_filter('bd_hermes_commands', function ($map) {
+            if (!is_array($map)) $map = [];
+            foreach ((array)($GLOBALS['bd_hermes_registered_commands'] ?? []) as $n => $c) $map[$n] = $c;
+            return $map;
+        }, 20, 1);
+        $GLOBALS['bd_hermes_helper_hooked'] = true;
+    }
+    $GLOBALS['bd_hermes_registered_commands'][$name] = [
+        'description' => $description,
+        'ability' => $ability,
+        'kind' => $kind,
+        'maps_to' => $mapsTo,
+        'handler' => $wrapped,
+        'schema' => $schema,
+    ];
+    return true;
+}
+/**
  * The one Hermes command registry. Each command declares: description, ability,
  * kind (read, write, plan, destructive), handler (the service or REST callback),
  * maps_to (typed route family) and schema (JSON Schema for the body).
@@ -205,6 +266,7 @@ function bd_hermes_command_registry(): array {
                     'properties'=>[
                         'code'=>['type'=>'string'],'segment'=>['type'=>'string'],
                         'labels'=>['type'=>'object'],'languages'=>['type'=>'object'],
+                        'country'=>['type'=>'string'],'city'=>['type'=>'string'],'roster'=>['type'=>'string'],
                     ],
                 ]],
             ]],
@@ -698,6 +760,9 @@ function bd_automation_run_ai_command(string $cmd,int $uid,array $params=[],stri
     $params=is_array($params)?$params:[];
     $bad=bd_hermes_validate_params((array)$entry['schema'],$params);
     if($bad!==null) return new WP_Error('bd_bad_request',$bad,['status'=>400]);
+    if(!empty($params['dry_run']) && filter_var($params['dry_run'],FILTER_VALIDATE_BOOLEAN)){
+        return ['ok'=>true,'dry_run'=>true,'command'=>$cmd,'preview'=>true,'params'=>$params];
+    }
     do_action('bd_ai_command',$cmd,$uid,$surface);
     $req=new WP_REST_Request('POST','/blank-desk/v1/ai/'.$cmd);
     $req->set_header('content-type','application/json');

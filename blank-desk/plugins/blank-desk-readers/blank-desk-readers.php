@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Blank Desk Readers
  * Description: Reader accounts, login, dashboard, cookie preferences, newsletter, paid/free status, paywall, privacy and automatic retention.
- * Version: 0.14.0
+ * Version: 0.14.1
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Author: Eclectic Edition
@@ -221,3 +221,46 @@ add_filter('rest_user_query',function(array $args,$request): array {
     $args['meta_query']=$mq;
     return $args;
 },10,2);
+
+// Hermes / MCP command for reader paid status changes.
+add_action('plugins_loaded', function (): void {
+    if (!function_exists('bd_hermes_register_command')) return;
+    bd_hermes_register_command('reader-set-status', [
+        'description' => 'Set one reader subscription status (paid, free or expired) through the entitlement path.',
+        'ability' => 'readers:write', 'kind' => 'write', 'maps_to' => 'readers',
+        'schema' => ['type' => 'object', 'required' => ['user_id', 'status'], 'properties' => [
+            'user_id' => ['type' => 'integer', 'minimum' => 1],
+            'status' => ['type' => 'string', 'enum' => ['paid', 'free', 'expired']],
+            'plan' => ['type' => 'string'],
+            'days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 3650],
+            'reason' => ['type' => 'string'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $target = (int)($args['user_id'] ?? 0);
+            if ($target < 1 || !get_userdata($target)) return new WP_Error('bd_reader_not_found', 'Reader not found', ['status' => 404]);
+            $status = (string)($args['status'] ?? '');
+            $reason = sanitize_key((string)($args['reason'] ?? 'hermes_status'));
+            if ($reason === '') $reason = 'hermes_status';
+            if ($status === 'paid') {
+                $plan = sanitize_key((string)($args['plan'] ?? 'digital')) ?: 'digital';
+                $days = max(1, min(3650, (int)($args['days'] ?? 30)));
+                bd_apply_entitlement($target, $plan, 'active', '', $reason);
+                update_user_meta($target, 'bd_access_until', gmdate('Y-m-d H:i:s', time() + $days * 86400));
+            } elseif ($status === 'expired') {
+                $plan = sanitize_key((string)($args['plan'] ?? '')) ?: ((string)get_user_meta($target, 'bd_plan', true) ?: 'digital');
+                bd_apply_entitlement($target, $plan, 'expired', '', $reason);
+                delete_user_meta($target, 'bd_access_until');
+            } else {
+                bd_apply_entitlement($target, 'free', 'none', '', '');
+                delete_user_meta($target, 'bd_access_until');
+            }
+            return [
+                'ok' => true, 'user_id' => $target, 'status' => $status,
+                'plan' => (string)get_user_meta($target, 'bd_plan', true),
+                'subscription_status' => (string)get_user_meta($target, 'bd_subscription_status', true),
+                'access_until' => (string)get_user_meta($target, 'bd_access_until', true),
+            ];
+        },
+    ]);
+}, 20);

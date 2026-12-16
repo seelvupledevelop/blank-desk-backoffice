@@ -86,14 +86,47 @@ function bd_mcp_handle_message($msg,array $key): ?array {
             $support=['2025-06-18','2025-03-26','2024-11-05'];
             return ['jsonrpc'=>'2.0','id'=>$id,'result'=>[
                 'protocolVersion'=>in_array($pv,$support,true)?$pv:'2025-06-18',
-                'capabilities'=>['tools'=>['listChanged'=>false]],
+                'capabilities'=>[
+                    'tools'=>['listChanged'=>false],
+                    'resources'=>['listChanged'=>false,'subscribe'=>false],
+                    'prompts'=>['listChanged'=>false],
+                ],
                 'serverInfo'=>['name'=>'blank-desk-mcp','version'=>BD_MCP_VERSION],
-                'instructions'=>'Blank Desk MCP server. Call tools/list to see the tools. Read first, then plan, then write. Destructive tools need confirm=true. Add dry_run=true to preview any tool without a change.',
+                'instructions'=>'Blank Desk MCP server. Call tools/list to see the tools, resources/list for the front page, newspaper layout and story text, and prompts/list for ready newsroom jobs. Read first, then plan, then write. Destructive tools need confirm=true. Add dry_run=true to preview any tool without a change.',
             ]];
         case 'ping':
             return ['jsonrpc'=>'2.0','id'=>$id,'result'=>(object)[]];
         case 'tools/list':
             return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['tools'=>bd_mcp_tools_public()]];
+        case 'resources/list':
+            if(!function_exists('bd_mcp_resources_list')) return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>[]]];
+            return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['resources'=>bd_mcp_resources_list((int)$key['user_id'])]];
+        case 'resources/templates/list':
+            if(!function_exists('bd_mcp_resource_templates')) return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['resourceTemplates'=>[]]];
+            return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['resourceTemplates'=>bd_mcp_resource_templates()]];
+        case 'resources/read':
+            $params=is_array($msg['params']??null)?$msg['params']:[];
+            $uri=trim((string)($params['uri']??''));
+            if($uri==='') return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Resource uri is required']];
+            if(!function_exists('bd_mcp_resource_read')) return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32601,'message'=>'Resources are not available']];
+            $out=bd_mcp_resource_read($uri,(int)$key['user_id']);
+            if(is_wp_error($out)){
+                $code=$out->get_error_code()==='bd_mcp_not_found'?-32002:-32602;
+                return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>$code,'message'=>$out->get_error_message()]];
+            }
+            return ['jsonrpc'=>'2.0','id'=>$id,'result'=>$out];
+        case 'prompts/list':
+            if(!function_exists('bd_mcp_prompts_list')) return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['prompts'=>[]]];
+            return ['jsonrpc'=>'2.0','id'=>$id,'result'=>['prompts'=>bd_mcp_prompts_list()]];
+        case 'prompts/get':
+            $params=is_array($msg['params']??null)?$msg['params']:[];
+            $name=(string)($params['name']??'');
+            if($name==='') return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>'Prompt name is required']];
+            if(!function_exists('bd_mcp_prompt_get')) return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32601,'message'=>'Prompts are not available']];
+            $args=is_array($params['arguments']??null)?$params['arguments']:[];
+            $out=bd_mcp_prompt_get($name,$args);
+            if(is_wp_error($out)) return ['jsonrpc'=>'2.0','id'=>$id,'error'=>['code'=>-32602,'message'=>$out->get_error_message()]];
+            return ['jsonrpc'=>'2.0','id'=>$id,'result'=>$out];
         case 'tools/call':
             $params=is_array($msg['params']??null)?$msg['params']:[];
             $name=(string)($params['name']??'');

@@ -165,6 +165,35 @@ h1check('catalog-admin-screen',str_contains($html,'Command catalog')&&str_contai
 $rows=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $audit WHERE target=%s AND action=%s AND outcome='ok'",'ai:search-stories','ai:search'));
 h1check('catalog-command-audit-kept',$rows>0,'rows='.$rows);
 
+
+// 10. HG-000 helper: one-place registration, dry_run preview, schema check, permission and audit.
+$reg=bd_hermes_command_registry();
+$newCmds=['list-layout-versions','restore-layout-version','approve-placement','reject-placement','seo-settings-save','create-redirect','reader-set-status','queue-media-upload','media-rights-set','consent-settings-save','consent-purge','queue-transactional-mail','run-newsdesk','market-refresh','wire-refresh','save-series','save-blocks-settings','save-presentation','run-migration','trigger-backup','cancel-job','retry-job','statdesk-refresh'];
+$missingNew=array_values(array_filter($newCmds,fn($n)=>!isset($reg[$n])));
+h1check('catalog-new-commands-present', $missingNew===[], implode(',',$missingNew));
+h1check('catalog-command-count-85-plus', count($reg)>=85, (string)count($reg));
+$kindsOk=($reg['list-layout-versions']['kind']??'')==='read' && ($reg['restore-layout-version']['kind']??'')==='destructive' && ($reg['consent-purge']['kind']??'')==='destructive' && ($reg['run-migration']['kind']??'')==='destructive' && ($reg['trigger-backup']['kind']??'')==='destructive';
+h1check('catalog-new-command-kinds', $kindsOk);
+$GLOBALS['bd_helper_probe_hits']=0;
+$helperOk=bd_hermes_register_command('helper-probe',[
+    'description'=>'Helper probe command.',
+    'ability'=>'seo:write','kind'=>'write','maps_to'=>'probe',
+    'handler'=>function(array $params,int $uid): array { $GLOBALS['bd_helper_probe_hits']++; return ['ok'=>true,'echo'=>(string)($params['value']??'')]; },
+    'schema'=>['type'=>'object','required'=>['value'],'properties'=>['value'=>['type'=>'string'],'dry_run'=>['type'=>'boolean']]],
+]);
+h1check('helper-registers-command', $helperOk && isset(bd_hermes_command_registry()['helper-probe']));
+h1check('helper-rejects-bad-handler', bd_hermes_register_command('helper-bad',['description'=>'x','ability'=>'seo:write','handler'=>'no_such_callable_xyz'])===false);
+$dry=bd_automation_run_ai_command('helper-probe',$admin,['value'=>'preview','dry_run'=>true]);
+h1check('helper-dry-run-preview', !is_wp_error($dry) && ($dry['dry_run']??false)===true && (int)$GLOBALS['bd_helper_probe_hits']===0, is_wp_error($dry)?$dry->get_error_code():json_encode($dry));
+$badBody=bd_automation_run_ai_command('helper-probe',$admin,['value'=>123]);
+h1check('helper-schema-validated', is_wp_error($badBody) && $badBody->get_error_code()==='bd_bad_request');
+$svcDeny=bd_automation_run_ai_command('helper-probe',$svc,['value'=>'nope']);
+h1check('helper-permission-denied', is_wp_error($svcDeny) && $svcDeny->get_error_code()==='bd_denied');
+$run=bd_automation_run_ai_command('helper-probe',$admin,['value'=>'hello']);
+$auditRows=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $audit WHERE target=%s AND outcome='ok'",'command:helper-probe'));
+h1check('helper-runs-and-audits', !is_wp_error($run) && ($run['echo']??'')==='hello' && (int)$GLOBALS['bd_helper_probe_hits']===1 && $auditRows>0, 'rows='.$auditRows);
+unset($GLOBALS['bd_hermes_registered_commands']['helper-probe']);
+
 // --- cleanup ---
 $wpdb->delete($wpdb->prefix.'bd_memberships',['user_id'=>$svc]);
 wp_delete_user($svc);

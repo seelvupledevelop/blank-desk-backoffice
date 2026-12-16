@@ -3,7 +3,7 @@
  * Full-suite smoke check for a Blank Desk install (BD-620).
  * Run: wp eval-file wp-content/plugins/blank-desk-core/install/../../../../smoke? No:
  * copy or mount this file and run `wp eval-file suite-smoke.php`.
- * Checks: all 25 plugins active, all 33 tables exist, admin menus registered without
+ * Checks: all 26 plugins active, all required tables exist, admin menus registered without
  * slug collisions, every blank-desk REST route answers OPTIONS/GET under 500,
  * and no PHP warnings/notices surface during the run.
  */
@@ -31,7 +31,7 @@ set_error_handler(function (int $no, string $msg, string $file, int $line) use (
 
 // 1. Plugins
 $dirs = function_exists('bd_plugin_dirs') ? bd_plugin_dirs() : [];
-$ok('plugin list declared 25', count($dirs) === 25, (string) count($dirs));
+$ok('plugin list declared 26', count($dirs) === 26, (string) count($dirs));
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 $active = (array) get_option('active_plugins', []);
 foreach ($dirs as $dir) {
@@ -42,7 +42,7 @@ foreach ($dirs as $dir) {
 
 // 2. Tables
 global $wpdb;
-$want = ['bd_story_meta','bd_redirects','bd_audit','bd_activity','bd_login_log','bd_nl_campaign','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_jobs','bd_idempotency','bd_newsletter','bd_consent','bd_stats','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_mail_log','bd_sched_items','bd_newspaper_layout','bd_presentations','bd_backups','bd_news_jobs','bd_news_items','bd_news_drafts','bd_news_reviews','bd_news_locks','bd_news_days','bd_news_intake','bd_webhook_endpoints','bd_webhook_outbox','bd_mcp_keys'];
+$want = ['bd_story_meta','bd_redirects','bd_audit','bd_activity','bd_login_log','bd_nl_campaign','bd_memberships','bd_placements','bd_ad_placements','bd_issues','bd_jobs','bd_idempotency','bd_newsletter','bd_consent','bd_stats','bd_cookie_consent','bd_geo_stats','bd_heat_stats','bd_mail_log','bd_sched_items','bd_newspaper_layout','bd_newspaper_layout_versions','bd_presentations','bd_backups','bd_news_jobs','bd_news_items','bd_news_drafts','bd_news_reviews','bd_news_locks','bd_news_days','bd_news_intake','bd_webhook_endpoints','bd_webhook_outbox','bd_mcp_keys','bdg_grids','bdg_revisions'];
 foreach ($want as $t) {
     $ok("table $t", (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->prefix . $t)));
 }

@@ -83,6 +83,17 @@ function bd_cron_run_job(array $job): array {
             return $uid>0
                 ?['status'=>'done','error'=>'','external_id'=>$customer]
                 :['status'=>'failed','error'=>'unlinked customer: '.$customer,'external_id'=>''];
+        case 'media_upload':
+            // Media upload queue record: the upload client is not built, so the job is
+            // REFUSED (not failed) until the media adapter exists.
+            return ['status'=>'refused','error'=>'Media upload client is not built','external_id'=>''];
+        case 'transactional_mail':
+            if(function_exists('bd_mail_send_transactional')){
+                $kind=(string)($payload['kind']??'manual');
+                $res=bd_mail_send_transactional($kind,(string)($payload['to']??$job['target']),(string)($payload['subject']??''),(string)($payload['text']??''),(string)($payload['html']??''));
+                return ['status'=>!empty($res['ok'])?'sent':'failed','error'=>(string)($res['error']??''),'external_id'=>''];
+            }
+            return ['status'=>'refused','error'=>'Mail plugin is not active','external_id'=>''];
         case 'youtube_upload':
             // The media plugin owns the processor. Mock mode marks the job done. With no client the job is
             // REFUSED, not failed: the upload client is not built yet, so nothing is broken and nothing is

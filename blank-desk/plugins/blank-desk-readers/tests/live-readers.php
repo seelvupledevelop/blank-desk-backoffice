@@ -283,5 +283,21 @@ rcheck('mail-test-gate', bd_mail_test_allowed()===true);
 $t=bd_mail_test_send();
 rcheck('mail-test-sends-to-catcher', ($t['ok']??false)===true);
 
+
+// HG-201: reader-set-status command through the entitlement path.
+$cmdAdmin=(int)(get_users(['role'=>'administrator','number'=>1,'fields'=>'ID'])[0]??0);
+wp_set_current_user($cmdAdmin);
+$cmdReaderEmail='cmd.reader.'.$stamp.'@example.invalid';
+$cmdUid=(int)wp_insert_user(['user_login'=>'cmd.reader.'.$stamp,'user_email'=>$cmdReaderEmail,'user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+$paidCmd=bd_automation_run_ai_command('reader-set-status',$cmdAdmin,['user_id'=>$cmdUid,'status'=>'paid','plan'=>'digital','days'=>7,'reason'=>'live_test']);
+rcheck('reader-cmd-paid', !is_wp_error($paidCmd) && ($paidCmd['subscription_status']??'')==='active' && get_user_meta($cmdUid,'bd_plan',true)==='digital' && get_user_meta($cmdUid,'bd_access_until',true)!=='', is_wp_error($paidCmd)?$paidCmd->get_error_code():json_encode($paidCmd));
+$dryCmd=bd_automation_run_ai_command('reader-set-status',$cmdAdmin,['user_id'=>$cmdUid,'status'=>'free','dry_run'=>true]);
+rcheck('reader-cmd-dry-run', !is_wp_error($dryCmd) && ($dryCmd['dry_run']??false)===true && get_user_meta($cmdUid,'bd_subscription_status',true)==='active', is_wp_error($dryCmd)?$dryCmd->get_error_code():json_encode($dryCmd));
+$freeCmd=bd_automation_run_ai_command('reader-set-status',$cmdAdmin,['user_id'=>$cmdUid,'status'=>'free']);
+rcheck('reader-cmd-free', !is_wp_error($freeCmd) && ($freeCmd['subscription_status']??'')==='none' && get_user_meta($cmdUid,'bd_plan',true)==='free', is_wp_error($freeCmd)?$freeCmd->get_error_code():json_encode($freeCmd));
+$readerAudit=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target=%s AND outcome='ok'",'command:reader-set-status'));
+rcheck('reader-cmd-audited', $readerAudit>0, 'rows='.$readerAudit);
+require_once ABSPATH.'wp-admin/includes/user.php'; wp_delete_user($cmdUid);
+
 echo "\n".$GLOBALS['r_ok']." passed, ".$GLOBALS['r_fail']." failed\n";
 if($GLOBALS['r_fail']>0) exit(1);

@@ -39,12 +39,13 @@ The banner's inline script was taken from the served page and run in Node 26 wit
 - Click **Customize**, check only Statistics, click **Save**: cookie has `statistics:true,ads:false,media:false`.
 - Click **Reject all**: all three false.
 - The exact `Cookie:` header from Accept all was used unchanged in a fresh unauthenticated request on both stacks: exactly one `bd-statdesk-hit` script tag pointing at `/wp-json/blank-desk/v1/statdesk/hit`, beacon 200, country and heat rows written, no IP/cookie/user agent. The Ads-only cookie gave zero markers and beacon 403. See `docs/statdesk-plugin.md`.
-- Fix made: the banner div now carries `data-version="1"` (`BD_CONSENT_POLICY_VERSION`), so the script writes the current policy version instead of relying on the fallback literal.
+- Fix made: the banner div carries `data-version` from `BD_CONSENT_POLICY_VERSION` (now `1.1.1`), so the script writes the current policy version instead of relying on the fallback literal.
 
 ## Storage
 
-- Cookie: `bd_consent`, one JSON value, versioned, 365 days. An old version is ignored, so the banner asks again.
-- Table: `bd_cookie_consent` (version, categories, time). No IP, no user agent, no email. Retention 365 days (`bd_consent_purge_old()`).
+- Cookie: `bd_consent`, one JSON value, version string `1.1.1` (matches `docs/privacy-policy.md`), 365 days. An old version is ignored, so the banner asks again.
+- Table: `bd_cookie_consent` (version `VARCHAR(16)`, categories, time). No IP, no user agent, no email. Retention 365 days (`bd_consent_purge_old()`).
+- A policy version bump purges collected statistics once when the core purge functions are available. Sessions purge when that plugin is active.
 - Newsletter and account consent stay in `bd_consent` (readers). Different feature, unchanged.
 
 ## Withdrawal and re-check

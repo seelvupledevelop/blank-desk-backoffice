@@ -79,12 +79,13 @@ function bd_events_catalog(): array {
         'newsletter.morning_queued'=>'The morning mail was queued.',
         'youtube.queued'=>'A private YouTube upload was queued.',
         'ad.placement_proposed'=>'An ad placement was proposed.',
+        'grid.updated'=>'A page grid was saved (key, version, element count).',
     ];
 }
 
 /** Machine-readable webhook guide for AI clients: inbound route and outbound signed events. No secrets. */
 function bd_events_manifest(): array {
-    return [
+    $manifest = [
         'outbound'=>[
             'what'=>'The desk posts signed JSON events to active endpoints in the bd_webhook_endpoints table.',
             'subscribe'=>'Operator adds an endpoint in Automation -> Webhook endpoints (name, URL, secret, events). Patterns: exact (story.published), prefix (story.*) or *.',
@@ -107,6 +108,7 @@ function bd_events_manifest(): array {
             'stripe'=>'POST /webhooks/stripe is handed to bd_stripe_handle() in blank-desk-readers.',
         ],
     ];
+    return apply_filters('bd_events_manifest', $manifest);
 }
 
 function bd_events_now(): string { return current_time('mysql',true); }
