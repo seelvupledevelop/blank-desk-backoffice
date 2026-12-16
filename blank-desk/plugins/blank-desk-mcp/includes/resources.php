@@ -13,7 +13,7 @@ defined('ABSPATH')||exit;
 
 /** Can this user read one story resource? */
 function bd_mcp_resource_story_allowed(int $uid,int $id): bool {
-    if(function_exists('bd_mcp_admin_or_service')&&bd_mcp_admin_or_service($uid,'stories:read')) return true;
+    if(bd_mcp_admin_or_service($uid,'stories:read')) return true;
     if(!user_can($uid,'edit_posts')) return false;
     if(get_post_status($id)==='publish') return true;
     if(!function_exists('bd_can')) return false;
@@ -23,38 +23,28 @@ function bd_mcp_resource_story_allowed(int $uid,int $id): bool {
 /** Static resources plus the newest stories the caller may read. */
 function bd_mcp_resources_list(int $uid): array {
     $out=[];
-    if(function_exists('bd_mcp_admin_or_service')&&bd_mcp_admin_or_service($uid,'front:read')){
-        $out[]=[
-            'uri'=>'blankdesk://front-page/global',
-            'name'=>'Global desk front page',
-            'description'=>'Global desk front-page list: story IDs and rows in display order.',
-            'mimeType'=>'application/json',
-        ];
+    $static=[
+        ['ability'=>'front:read','uri'=>'blankdesk://front-page/global','name'=>'Global desk front page','description'=>'Global desk front-page list: story IDs and rows in display order.','mimeType'=>'application/json'],
+        ['ability'=>'newspaper:read','uri'=>'blankdesk://newspaper/latest','name'=>'Latest newspaper layout','description'=>'The newest saved edition layout: pages, articles and ads.','mimeType'=>'application/json'],
+    ];
+    foreach($static as $r){
+        $ability=$r['ability']; unset($r['ability']);
+        if(bd_mcp_admin_or_service($uid,$ability)) $out[]=$r;
     }
-    if(function_exists('bd_mcp_admin_or_service')&&bd_mcp_admin_or_service($uid,'newspaper:read')){
+    $ids=get_posts([
+        'post_type'=>'bd_story','post_status'=>['publish','draft','pending_review','changes_requested','pending'],
+        'posts_per_page'=>20,'orderby'=>'modified','order'=>'DESC','no_found_rows'=>true,'fields'=>'ids',
+    ]);
+    foreach((array)$ids as $id){
+        $id=(int)$id;
+        if($id<1||!bd_mcp_resource_story_allowed($uid,$id)) continue;
+        $title=(string)get_the_title($id);
         $out[]=[
-            'uri'=>'blankdesk://newspaper/latest',
-            'name'=>'Latest newspaper layout',
-            'description'=>'The newest saved edition layout: pages, articles and ads.',
-            'mimeType'=>'application/json',
+            'uri'=>'blankdesk://story/'.$id,
+            'name'=>$title!==''?$title:('Story '.$id),
+            'description'=>'Story '.$id.' · '.get_post_status($id).' · '.get_post_meta($id,'bd_edition',true).'/'.get_post_meta($id,'bd_language',true),
+            'mimeType'=>'text/plain',
         ];
-    }
-    if(function_exists('bd_mcp_resource_story_allowed')){
-        $ids=get_posts([
-            'post_type'=>'bd_story','post_status'=>['publish','draft','pending_review','changes_requested','pending'],
-            'posts_per_page'=>20,'orderby'=>'modified','order'=>'DESC','no_found_rows'=>true,'fields'=>'ids',
-        ]);
-        foreach((array)$ids as $id){
-            $id=(int)$id;
-            if($id<1||!bd_mcp_resource_story_allowed($uid,$id)) continue;
-            $title=(string)get_the_title($id);
-            $out[]=[
-                'uri'=>'blankdesk://story/'.$id,
-                'name'=>$title!==''?$title:('Story '.$id),
-                'description'=>'Story '.$id.' · '.get_post_status($id).' · '.get_post_meta($id,'bd_edition',true).'/'.get_post_meta($id,'bd_language',true),
-                'mimeType'=>'text/plain',
-            ];
-        }
     }
     return $out;
 }
@@ -131,23 +121,24 @@ function bd_mcp_story_resource(int $id,int $uid): array|WP_Error {
     return ['contents'=>[['uri'=>'blankdesk://story/'.$id,'mimeType'=>'text/plain','text'=>implode("\n",$lines)]]];
 }
 
+/** One JSON resource response. */
+function bd_mcp_resource_json(string $uri,array $data): array {
+    return ['contents'=>[['uri'=>$uri,'mimeType'=>'application/json','text'=>(string)wp_json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]]];
+}
+
 /** Read one resource URI. */
 function bd_mcp_resource_read(string $uri,int $uid): array|WP_Error {
     $uri=trim($uri);
     if($uri==='blankdesk://front-page/global'){
-        if(!function_exists('bd_mcp_admin_or_service')||!bd_mcp_admin_or_service($uid,'front:read')) return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
-        if(!function_exists('bd_mcp_global_front_page')) return new WP_Error('bd_mcp_unavailable','Front page service is not active',['status'=>501]);
+        if(!bd_mcp_admin_or_service($uid,'front:read')) return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
         $data=bd_mcp_global_front_page([],$uid,'get');
-        if(is_wp_error($data)) return $data;
-        return ['contents'=>[['uri'=>$uri,'mimeType'=>'application/json','text'=>(string)wp_json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]]];
+        return is_wp_error($data)?$data:bd_mcp_resource_json($uri,$data);
     }
     if($uri==='blankdesk://newspaper/latest'||preg_match('#^blankdesk://newspaper/(\d{4}-\d{2}-\d{2})$#',$uri,$m)===1){
-        if(!function_exists('bd_mcp_admin_or_service')||!bd_mcp_admin_or_service($uid,'newspaper:read')) return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
-        if(!function_exists('bd_mcp_newspaper_layout')) return new WP_Error('bd_mcp_unavailable','Newspaper layout service is not active',['status'=>501]);
+        if(!bd_mcp_admin_or_service($uid,'newspaper:read')) return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
         $edition=isset($m[1])?(string)$m[1]:'';
         $data=bd_mcp_newspaper_layout($edition!==''?['edition'=>$edition]:[],$uid,'get');
-        if(is_wp_error($data)) return $data;
-        return ['contents'=>[['uri'=>$uri,'mimeType'=>'application/json','text'=>(string)wp_json_encode($data,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)]]];
+        return is_wp_error($data)?$data:bd_mcp_resource_json($uri,$data);
     }
     if(preg_match('#^blankdesk://story/(\d+)$#',$uri,$m)===1){
         return bd_mcp_story_resource((int)$m[1],$uid);
@@ -161,7 +152,7 @@ function bd_mcp_prompts(): array {
     $language=['name'=>'language','description'=>'Language code, for example en.','required'=>false];
     return [
         'morning-edition-review'=>[
-            'description'=>'Review the morning edition: front page, queue, layout, newsletter and open jobs. Read only.',
+            'description'=>'Review the morning edition: front page, placements, queue, layout, newsletter and open jobs. Read only.',
             'arguments'=>[$edition,$language],
         ],
         'publish-approved-economy-stories'=>[
@@ -173,7 +164,7 @@ function bd_mcp_prompts(): array {
             'arguments'=>[],
         ],
         'editorial-queue-review'=>[
-            'description'=>'Review the editorial queue, issues, corrections, deadlines, templates and duplicates. Read only.',
+            'description'=>'Review the editorial queue, comments, headline tests, placements, issues, corrections, deadlines, templates and duplicates. Read only.',
             'arguments'=>[$edition],
         ],
         'newsletter-campaign-review'=>[
@@ -193,7 +184,7 @@ function bd_mcp_prompts(): array {
             'arguments'=>[],
         ],
         'reader-billing-review'=>[
-            'description'=>'Review reader billing, subscriptions, support payments, coupons and paywall settings. Read only.',
+            'description'=>'Review reader billing, subscriptions, referrals, dunning, privacy requests, support payments, coupons and paywall settings. Read only.',
             'arguments'=>[],
         ],
         'media-podcast-review'=>[
@@ -209,11 +200,11 @@ function bd_mcp_prompts(): array {
             'arguments'=>[],
         ],
         'newspaper-layout-review'=>[
-            'description'=>'Review editions, the newspaper layout and the Global front page. Read only.',
+            'description'=>'Review editions, the newspaper layout, placements and the Global front page. Read only.',
             'arguments'=>[$edition],
         ],
         'suite-feature-review'=>[
-            'description'=>'Review the remaining plugin features: SEO, presentations, newsdesk, market, wire, series, blocks, consent and compat. Read only.',
+            'description'=>'Review the remaining plugin features: SEO, presentations, newsdesk, memberships, market, wire, series, blocks, consent and compat. Read only.',
             'arguments'=>[],
         ],
     ];
@@ -244,7 +235,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
     $text=match($name){
         'morning-edition-review'=>
             "Review the morning edition for desk {$edition} and language {$language}.\n"
-            ."1. Call site-status and get-global-front-page.\n"
+            ."1. Call site-status, get-global-front-page and front-page-placements.\n"
             ."2. Call editorial-queue with status pending_review, then list-issues and editorial-calendar.\n"
             ."3. Call get-newspaper-layout for the latest edition and newsletter-status.\n"
             ."4. Call list-jobs and list-job-queue to see open work.\n"
@@ -264,7 +255,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
             ."4. Report every failed or refused job, every failed config check and every missing backup. Do not change anything.\n".$common,
         'editorial-queue-review'=>
             "Review the editorial desk {$edition}.\n"
-            ."1. Call editorial-queue for pending_review and changes_requested.\n"
+            ."1. Call editorial-queue for pending_review and changes_requested, comment-queue, headline-ab and front-page-placements.\n"
             ."2. Call list-issues, list-corrections, editorial-calendar and list-editorial-templates.\n"
             ."3. Call list-flags and list-crowdfund.\n"
             ."4. For a title the operator names, call find-duplicate-stories.\n"
@@ -293,7 +284,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
             ."3. Do not approve, reject or delete a placement.\n".$common,
         'reader-billing-review'=>
             "Review reader billing.\n"
-            ."1. Call readers-summary and site-stats.\n"
+            ."1. Call readers-summary, site-stats, list-referrals, dunning-status and list-privacy-requests.\n"
             ."2. Report Stripe mode, configuration health, the last reconciliation, support and donation totals, coupons and paywall settings.\n"
             ."3. Do not refund, charge, change a plan or change a price.\n".$common,
         'media-podcast-review'=>
@@ -305,7 +296,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
         'social-queue-review'=>
             "Review the social queue.\n"
             ."1. Call list-social-jobs with status pending_approval, then with status queued and failed.\n"
-            ."2. Report each post, its target URL and its state.\n"
+            ."2. Report each post row id and its state. Do not repeat target URLs.\n"
             ."3. Do not approve or send a post.\n".$common,
         'security-audit-review'=>
             "Review security and the audit trail.\n"
@@ -316,7 +307,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
         'newspaper-layout-review'=>
             "Review the newspaper for desk {$edition}.\n"
             ."1. Call get-editions and get-newspaper-layout for the latest edition.\n"
-            ."2. Call get-global-front-page.\n"
+            ."2. Call get-global-front-page and front-page-placements.\n"
             ."3. Call editorial-queue and list-issues.\n"
             ."4. Report the lead story, empty slots, unpublished stories on the page and the next deadline.\n"
             ."5. Do not save a layout or a front page.\n".$common,
@@ -324,7 +315,7 @@ function bd_mcp_prompt_get(string $name,array $args): array|WP_Error {
             "Review the remaining suite features.\n"
             ."1. Call seo-status, get-presentations, newsdesk-status and consent-status.\n"
             ."2. Call market-status, wire-status, list-series and blocks-status.\n"
-            ."3. Call list-compat-runs and list-flags.\n"
+            ."3. Call list-compat-runs, list-flags and list-memberships.\n"
             ."4. Report one short line per feature: active, configured, and any warning. Do not change a setting.\n".$common,
         default=>'',
     };

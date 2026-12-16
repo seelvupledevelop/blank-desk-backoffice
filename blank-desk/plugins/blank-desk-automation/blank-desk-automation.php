@@ -93,7 +93,8 @@ function bd_hermes_register_command(string $name, array $def): bool {
         $params = $r->get_json_params();
         if (!is_array($params)) $params = $r->get_params();
         if (!is_array($params)) $params = [];
-        $uid = function_exists('bd_rest_actor') ? bd_rest_actor() : get_current_user_id();
+        $attrs = $r->get_attributes();
+        $uid = array_key_exists('bd_actor', $attrs) ? (int)$attrs['bd_actor'] : (function_exists('bd_rest_actor') ? bd_rest_actor() : get_current_user_id());
         if (!bd_automation_authorize($uid, $ability)) return new WP_Error('bd_denied', 'Denied', ['status' => 403]);
         $bad = bd_hermes_validate_params($schema, $params);
         if ($bad !== null) return new WP_Error('bd_bad_request', $bad, ['status' => 400]);
@@ -763,9 +764,17 @@ function bd_automation_run_ai_command(string $cmd,int $uid,array $params=[],stri
     if(!empty($params['dry_run']) && filter_var($params['dry_run'],FILTER_VALIDATE_BOOLEAN)){
         return ['ok'=>true,'dry_run'=>true,'command'=>$cmd,'preview'=>true,'params'=>$params];
     }
+    if(strtolower((string)($entry['kind']??''))==='destructive'){
+        $confirm=!empty($params['confirm']) && filter_var($params['confirm'],FILTER_VALIDATE_BOOLEAN);
+        if(!$confirm){
+            $code=('mcp'===(string)($entry['maps_to']??''))?'bd_mcp_confirm_required':'bd_confirm_required';
+            return new WP_Error($code,'Safe mode: pass confirm=true to run '.$cmd,['status'=>412]);
+        }
+    }
     do_action('bd_ai_command',$cmd,$uid,$surface);
     $req=new WP_REST_Request('POST','/blank-desk/v1/ai/'.$cmd);
     $req->set_header('content-type','application/json');
+    $req->set_attributes(['bd_actor'=>(int)$uid]);
     $req->set_body(wp_json_encode($params));
     $req->set_param('command',$cmd);
     if($cmd==='bulk-publish') $req->set_param('action','publish');

@@ -14,12 +14,14 @@ defined('ABSPATH')||exit;
 
 /** Tool definitions added by this file. */
 function bd_mcp_ext_defs(): array {
+    static $cache=null;
+    if($cache!==null) return $cache;
     $empty=['type'=>'object','properties'=>(object)[]];
     $limit=['type'=>'integer','minimum'=>1,'maximum'=>200,'description'=>'Rows to return. Default 20.'];
-    return [
+    $defs=[
         'site-stats'=>[
             'description'=>'Read site statistics: views per story, desk and language, StatDesk geo and heat totals, most read stories and conversion counts. No personal data.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stats:read',
+            'ability'=>'stats:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'from'=>['type'=>'string','description'=>'Start day YYYY-MM-DD. Default: 7 days back.'],
                 'to'=>['type'=>'string','description'=>'End day YYYY-MM-DD. Default: today.'],
@@ -29,8 +31,8 @@ function bd_mcp_ext_defs(): array {
             ]],
         ],
         'list-jobs'=>[
-            'description'=>'Read the automation job queue: recent jobs, one kind or one status, plus queued, failed and refused counts per kind.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'jobs:read',
+            'description'=>'Read the automation job queue: recent jobs, one kind or one status, plus queued, failed and refused counts per kind. No job payloads, targets or message data.',
+            'ability'=>'jobs:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'kind'=>['type'=>'string','description'=>'Job kind, for example newsletter or youtube_upload.'],
                 'status'=>['type'=>'string','description'=>'Job status, for example queued, planned, done or failed.'],
@@ -38,8 +40,8 @@ function bd_mcp_ext_defs(): array {
             ]],
         ],
         'list-job-queue'=>[
-            'description'=>'Read the JobDesk background queue: counts by status and kind, the runner in use, and recent queue items.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'jobs:read',
+            'description'=>'Read the JobDesk background queue: counts by status and kind, the runner in use, and recent queue items. No job payloads, targets or message data.',
+            'ability'=>'jobs:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'status'=>['type'=>'string','description'=>'Queue status, for example queued, running, done or failed.'],
                 'limit'=>$limit,
@@ -47,19 +49,19 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-backups'=>[
             'description'=>'List SafeDesk backups with kind, status, size, checksum and time, plus the backup settings. No file paths.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'backups:read',
+            'ability'=>'backups:read',
             'inputSchema'=>['type'=>'object','properties'=>['limit'=>$limit]],
         ],
         'list-ad-placements'=>[
             'description'=>'List EmberDesk ad placements, the slot registry and the ads.txt body.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'ads:read',
+            'ability'=>'ads:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>500,'description'=>'Placements to return. Default 100.'],
             ]],
         ],
         'newsletter-status'=>[
             'description'=>'Read newsletter status: lists, subscriber counts, campaigns, Morning mail lists and recent campaign failures. One campaign by id when asked.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'newsletter:read',
+            'ability'=>'newsletter:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'id'=>['type'=>'integer','description'=>'Read one campaign by id.'],
                 'list_key'=>['type'=>'string','description'=>'List key, for example rome-it, rome-en or global.'],
@@ -68,7 +70,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'audit-tail'=>[
             'description'=>'Read the newest audit rows. Filter by target, action or outcome. No arguments are stored in the audit table.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'audit:read',
+            'ability'=>'audit:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'limit'=>$limit,
                 'target'=>['type'=>'string','description'=>'Exact target, for example mcp:site-status.'],
@@ -78,12 +80,12 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-webhooks'=>[
             'description'=>'List outbound webhook endpoints: name, URL, events, active state and last delivery. Secrets are never returned.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'webhooks:read',
+            'ability'=>'webhooks:read',
             'inputSchema'=>$empty,
         ],
         'list-failed-deliveries'=>[
             'description'=>'List webhook delivery rows by status (failed by default) with endpoint, attempts and last error. Payloads are not returned.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'webhooks:read',
+            'ability'=>'webhooks:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'status'=>['type'=>'string','description'=>'failed (default), queued, delivered or all.'],
                 'endpoint_id'=>['type'=>'integer','description'=>'Only rows for one endpoint.'],
@@ -101,7 +103,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'editorial-queue'=>[
             'description'=>'Read the QuillDesk newsroom queue for one post status, with the count the caller may review.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'status'=>['type'=>'string','description'=>'Post status. Default pending_review.'],
                 'limit'=>$limit,
@@ -109,7 +111,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-issues'=>[
             'description'=>'List QuillDesk issues for one desk, or the published issue archive.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'edition'=>['type'=>'string','description'=>'Desk code. Empty means every desk.'],
                 'archive'=>['type'=>'boolean','description'=>'Only published issues.'],
@@ -117,19 +119,19 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-corrections'=>[
             'description'=>'Read the public corrections log, newest first.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','properties'=>['limit'=>$limit]],
         ],
         'list-editorial-templates'=>[
             'description'=>'List story templates with their block counts. Pass a name to read one template.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'name'=>['type'=>'string','description'=>'Template name. Empty lists every template.'],
             ]],
         ],
         'editorial-calendar'=>[
             'description'=>'Read editorial deadlines in a date window.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'from'=>['type'=>'string','description'=>'Start day YYYY-MM-DD.'],
                 'to'=>['type'=>'string','description'=>'End day YYYY-MM-DD.'],
@@ -137,14 +139,14 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-revisions'=>[
             'description'=>'List the saved revisions of one story.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','required'=>['id'],'properties'=>[
                 'id'=>['type'=>'integer','description'=>'Story id.'],
             ]],
         ],
         'find-duplicate-stories'=>[
             'description'=>'Find stories that look like a duplicate of a title.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','required'=>['title'],'properties'=>[
                 'title'=>['type'=>'string','description'=>'Title to check.'],
                 'exclude_id'=>['type'=>'integer','description'=>'Story id to leave out.'],
@@ -152,27 +154,27 @@ function bd_mcp_ext_defs(): array {
         ],
         'list-flags'=>[
             'description'=>'Read the feature flags of the suite (referral, first-click-free, engagement, coupons and any other flag).',
-            'kind'=>'read','required_scope'=>'read','ability'=>'site:read',
+            'ability'=>'site:read',
             'inputSchema'=>$empty,
         ],
         'list-crowdfund'=>[
             'description'=>'List QuillDesk crowdfunding campaigns.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'stories:read',
+            'ability'=>'stories:read',
             'inputSchema'=>$empty,
         ],
         'seo-status'=>[
             'description'=>'Read LumenDesk search status: full-text search, sitemap URLs and published story count.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'site:read',
+            'ability'=>'site:read',
             'inputSchema'=>$empty,
         ],
         'readers-summary'=>[
             'description'=>'Read HarborDesk reader status: newsletter totals, Stripe mode and health, support and donation totals, coupons, micropay and paywall settings. No reader addresses or keys.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'readers:read',
+            'ability'=>'readers:read',
             'inputSchema'=>$empty,
         ],
         'list-social-jobs'=>[
-            'description'=>'List RelayDesk social post jobs by status, newest first.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'distribution:read',
+            'description'=>'List RelayDesk social post jobs by status, newest first. No job payloads, targets or message data.',
+            'ability'=>'distribution:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'status'=>['type'=>'string','description'=>'pending_approval (default), queued, done, failed or all.'],
                 'limit'=>$limit,
@@ -180,7 +182,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'media-status'=>[
             'description'=>'Read EchoDesk media status: podcast shows, recent episodes, YouTube configuration and the upload queue.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'media:read',
+            'ability'=>'media:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'show'=>['type'=>'string','description'=>'Podcast show slug. Empty means every show.'],
                 'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>50,'description'=>'Episodes to return. Default 20.'],
@@ -188,17 +190,17 @@ function bd_mcp_ext_defs(): array {
         ],
         'security-status'=>[
             'description'=>'Read AegisDesk security status: configuration checks, MFA provider, Core Web Vitals, security headers, cron, audit errors and service scopes.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'site:read',
+            'ability'=>'site:read',
             'inputSchema'=>$empty,
         ],
         'list-compat-runs'=>[
             'description'=>'Read BridgeDesk migration runs and the legacy compatibility map.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'compat:read',
+            'ability'=>'compat:read',
             'inputSchema'=>$empty,
         ],
         'activity-tail'=>[
             'description'=>'Read the newest activity rows and the per-event totals for a day window.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'activity:read',
+            'ability'=>'activity:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'limit'=>$limit,
                 'days'=>['type'=>'integer','minimum'=>1,'maximum'=>365,'description'=>'Totals window in days. Default 7.'],
@@ -206,7 +208,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'login-log'=>[
             'description'=>'Read the newest login and auth rows with counts per result. No plain login names or passwords.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'users:read',
+            'ability'=>'users:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'limit'=>$limit,
                 'days'=>['type'=>'integer','minimum'=>1,'maximum'=>365,'description'=>'Counts window in days. Default 7.'],
@@ -214,7 +216,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'mail-status'=>[
             'description'=>'Read MailDesk delivery status: counts per stream, recent rows with masked addresses, and safe settings (no password).',
-            'kind'=>'read','required_scope'=>'read','ability'=>'mail:read',
+            'ability'=>'mail:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'stream'=>['type'=>'string','description'=>'transactional (default) or newsletter.'],
                 'limit'=>$limit,
@@ -222,12 +224,12 @@ function bd_mcp_ext_defs(): array {
         ],
         'consent-status'=>[
             'description'=>'Read ConsentDesk settings, the data level, statistics consent and recent consent rows.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'consent:read',
+            'ability'=>'consent:read',
             'inputSchema'=>['type'=>'object','properties'=>['limit'=>$limit]],
         ],
         'get-presentations'=>[
             'description'=>'Read PageDesk front-page presentation settings for one desk and language.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'presentations:read',
+            'ability'=>'presentations:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'edition'=>['type'=>'string','description'=>'Desk code. Default global.'],
                 'language'=>['type'=>'string','description'=>'Language code. Empty means the desk default.'],
@@ -235,7 +237,7 @@ function bd_mcp_ext_defs(): array {
         ],
         'newsdesk-status'=>[
             'description'=>'Read Newsdesk status: job counts, drafts, reviews, locks, breaking banner and pinned story for one desk and day.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'newsdesk:read',
+            'ability'=>'newsdesk:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'desk'=>['type'=>'string','description'=>'Desk code. Empty means every desk.'],
                 'day'=>['type'=>'string','description'=>'Day YYYY-MM-DD. Empty means every day.'],
@@ -243,49 +245,92 @@ function bd_mcp_ext_defs(): array {
         ],
         'market-status'=>[
             'description'=>'Read Market settings (API key redacted), the parts and the designs.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'market:read',
+            'ability'=>'market:read',
             'inputSchema'=>$empty,
         ],
         'wire-status'=>[
             'description'=>'Read Wire editions and the local strip parts (date, name day, issue). No remote weather or rate call.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'wire:read',
+            'ability'=>'wire:read',
             'inputSchema'=>$empty,
         ],
         'list-series'=>[
             'description'=>'List Series terms with part counts and the box settings.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'series:read',
+            'ability'=>'series:read',
             'inputSchema'=>$empty,
         ],
         'blocks-status'=>[
             'description'=>'Read Blocks status: block names, look, tape places, disabled blocks and the recent command log.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'blocks:read',
+            'ability'=>'blocks:read',
             'inputSchema'=>$empty,
         ],
         'migration-status'=>[
             'description'=>'Read the schema version and the pending migration steps.',
-            'kind'=>'read','required_scope'=>'read','ability'=>'site:read',
+            'ability'=>'site:read',
             'inputSchema'=>$empty,
         ],
         'list-redirects'=>[
             'description'=>'List stored redirects (old path to canonical path).',
-            'kind'=>'read','required_scope'=>'read','ability'=>'site:read',
+            'ability'=>'site:read',
             'inputSchema'=>['type'=>'object','properties'=>[
                 'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>500,'description'=>'Redirects to return. Default 100.'],
             ]],
         ],
+        'list-memberships'=>[
+            'description'=>'List newsroom desk memberships: user, desk, role, languages and sections. Filter by desk, role or user. No e-mail addresses.',
+            'ability'=>'desks:read',
+            'inputSchema'=>['type'=>'object','properties'=>[
+                'edition'=>['type'=>'string','description'=>'Desk code. Empty means every desk.'],
+                'role'=>['type'=>'string','description'=>'Role, for example writer, section_editor, chief_editor or network_admin.'],
+                'user_id'=>['type'=>'integer','description'=>'Only memberships for this user id.'],
+                'limit'=>$limit,
+            ]],
+        ],
+        'headline-ab'=>[
+            'description'=>'Read QuillDesk headline A/B tests: variants, clicks and winner for one story, or recent stories with variants.',
+            'ability'=>'stories:read',
+            'inputSchema'=>['type'=>'object','properties'=>[
+                'id'=>['type'=>'integer','description'=>'Story id. Empty lists recent stories with A/B variants.'],
+                'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>50,'description'=>'Stories to return. Default 20.'],
+            ]],
+        ],
+        'comment-queue'=>[
+            'description'=>'Read the QuillDesk comment moderation queue: author name, text, status and counts. No e-mail addresses or IP addresses.',
+            'ability'=>'stories:read',
+            'inputSchema'=>['type'=>'object','properties'=>[
+                'status'=>['type'=>'string','description'=>'hold (default), approve, spam or all.'],
+                'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>50,'description'=>'Comments to return. Default 20.'],
+            ]],
+        ],
+        'front-page-placements'=>[
+            'description'=>'List QuillDesk front-page placement slots: desk, language, slot, story IDs, layout and schedule. Filter by desk or language.',
+            'ability'=>'front:read',
+            'inputSchema'=>['type'=>'object','properties'=>[
+                'edition'=>['type'=>'string','description'=>'Desk code. Empty means every desk.'],
+                'language'=>['type'=>'string','description'=>'Language code. Empty means every language.'],
+                'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>500,'description'=>'Placements to return. Default 100.'],
+            ]],
+        ],
+        'list-referrals'=>[
+            'description'=>'Read reader referral totals and top referrers: user ids, referral counts, credit days and access dates. No e-mail addresses, codes or links.',
+            'ability'=>'readers:read',
+            'inputSchema'=>['type'=>'object','properties'=>['limit'=>$limit]],
+        ],
+        'dunning-status'=>[
+            'description'=>'Read failed-renewal dunning states: schedule, counts, due retries and recent rows. No e-mail addresses.',
+            'ability'=>'readers:read',
+            'inputSchema'=>['type'=>'object','properties'=>[
+                'status'=>['type'=>'string','description'=>'retrying, cancelled or all (default).'],
+                'limit'=>$limit,
+            ]],
+        ],
+        'list-privacy-requests'=>[
+            'description'=>'Read reader privacy request records: masked e-mail, purpose, verified state and expiry. No tokens or token hashes.',
+            'ability'=>'readers:read',
+            'inputSchema'=>['type'=>'object','properties'=>['limit'=>$limit]],
+        ],
     ];
-}
-
-/** Ability for one extended tool, or an empty string. */
-function bd_mcp_ext_ability(string $name): string {
-    $defs=bd_mcp_ext_defs();
-    return isset($defs[$name])?(string)($defs[$name]['ability']??''):'';
-}
-
-/** Admin, or a service identity that Guard grants this ability. */
-function bd_mcp_ext_require(int $uid,string $ability): ?WP_Error {
-    if(function_exists('bd_mcp_admin_or_service')&&bd_mcp_admin_or_service($uid,$ability)) return null;
-    return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
+    foreach($defs as $name=>$def) $defs[$name]=$def+['kind'=>'read','required_scope'=>'read'];
+    return $cache=$defs;
 }
 
 function bd_mcp_ext_limit(array $args,int $default=20,int $max=200): int {
@@ -294,6 +339,12 @@ function bd_mcp_ext_limit(array $args,int $default=20,int $max=200): int {
 
 function bd_mcp_ext_day(string $day): bool {
     return preg_match('/^\d{4}-\d{2}-\d{2}$/',$day)===1&&strtotime($day.' 00:00:00 UTC')!==false;
+}
+
+/** Does this table exist? Escapes the LIKE wildcard in the table name. */
+function bd_mcp_ext_table_exists(string $table): bool {
+    global $wpdb;
+    return (string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table;
 }
 
 /** Mask one e-mail address: first letter, then the domain. */
@@ -319,63 +370,32 @@ function bd_mcp_ext_mask_ip(string $ip): string {
     return '';
 }
 
-/** Decode one JSON payload column when it holds an object or list. */
-function bd_mcp_ext_payload($raw): array {
+/** Safe job row: metadata, status and error only. Never payload, target or external id. */
+function bd_mcp_ext_job_row(array $row): array {
+    return [
+        'id'=>(int)($row['id']??0),'kind'=>(string)($row['kind']??''),'status'=>(string)($row['status']??''),
+        'attempts'=>(int)($row['attempts']??0),'created_at'=>(string)($row['created_at']??''),
+        'started_at'=>(string)($row['started_at']??''),'finished_at'=>(string)($row['finished_at']??''),
+        'last_error'=>(string)($row['last_error']??''),
+    ];
+}
+
+/** Decode one JSON list or object column. */
+function bd_mcp_ext_json_list($raw): array {
     if(is_array($raw)) return $raw;
-    if(!is_string($raw)||$raw==='') return [];
-    $out=json_decode($raw,true);
+    $out=is_string($raw)?json_decode($raw,true):null;
     return is_array($out)?$out:[];
 }
 
-/** Run one extended tool. */
+/** Run one extended tool. Handler names follow the tool name: bd_mcp_ext_<name>. */
 function bd_mcp_run_extended_tool(string $name,array $args,int $uid): array|WP_Error {
     $defs=bd_mcp_ext_defs();
     if(!isset($defs[$name])) return new WP_Error('bd_mcp_unknown_tool','Unknown tool: '.$name,['status'=>404]);
     $ability=(string)($defs[$name]['ability']??'');
-    if($ability!==''){
-        $denied=bd_mcp_ext_require($uid,$ability);
-        if($denied!==null) return $denied;
-    }
-    switch($name){
-        case 'site-stats': return bd_mcp_ext_site_stats($args);
-        case 'list-jobs': return bd_mcp_ext_list_jobs($args);
-        case 'list-job-queue': return bd_mcp_ext_list_job_queue($args);
-        case 'list-backups': return bd_mcp_ext_list_backups($args);
-        case 'list-ad-placements': return bd_mcp_ext_list_ad_placements($args);
-        case 'newsletter-status': return bd_mcp_ext_newsletter_status($args);
-        case 'audit-tail': return bd_mcp_ext_audit_tail($args);
-        case 'list-webhooks': return bd_mcp_ext_list_webhooks();
-        case 'list-failed-deliveries': return bd_mcp_ext_list_failed_deliveries($args);
-        case 'replay-delivery': return bd_mcp_ext_replay_delivery($args,$uid);
-        case 'editorial-queue': return bd_mcp_ext_editorial_queue($args,$uid);
-        case 'list-issues': return bd_mcp_ext_list_issues($args);
-        case 'list-corrections': return bd_mcp_ext_list_corrections($args);
-        case 'list-editorial-templates': return bd_mcp_ext_list_editorial_templates($args);
-        case 'editorial-calendar': return bd_mcp_ext_editorial_calendar($args);
-        case 'list-revisions': return bd_mcp_ext_list_revisions($args);
-        case 'find-duplicate-stories': return bd_mcp_ext_find_duplicates($args);
-        case 'list-flags': return bd_mcp_ext_list_flags();
-        case 'list-crowdfund': return bd_mcp_ext_list_crowdfund();
-        case 'seo-status': return bd_mcp_ext_seo_status();
-        case 'readers-summary': return bd_mcp_ext_readers_summary();
-        case 'list-social-jobs': return bd_mcp_ext_list_social_jobs($args);
-        case 'media-status': return bd_mcp_ext_media_status($args);
-        case 'security-status': return bd_mcp_ext_security_status();
-        case 'list-compat-runs': return bd_mcp_ext_list_compat_runs();
-        case 'activity-tail': return bd_mcp_ext_activity_tail($args);
-        case 'login-log': return bd_mcp_ext_login_log($args);
-        case 'mail-status': return bd_mcp_ext_mail_status($args);
-        case 'consent-status': return bd_mcp_ext_consent_status($args);
-        case 'get-presentations': return bd_mcp_ext_get_presentations($args);
-        case 'newsdesk-status': return bd_mcp_ext_newsdesk_status($args);
-        case 'market-status': return bd_mcp_ext_market_status();
-        case 'wire-status': return bd_mcp_ext_wire_status();
-        case 'list-series': return bd_mcp_ext_list_series();
-        case 'blocks-status': return bd_mcp_ext_blocks_status();
-        case 'migration-status': return bd_mcp_ext_migration_status();
-        case 'list-redirects': return bd_mcp_ext_list_redirects($args);
-    }
-    return new WP_Error('bd_mcp_unknown_tool','Unknown tool: '.$name,['status'=>404]);
+    if($ability!==''&&!bd_mcp_admin_or_service($uid,$ability)) return new WP_Error('bd_mcp_denied','Denied',['status'=>403]);
+    $handler='bd_mcp_ext_'.str_replace('-','_',$name);
+    if(!is_callable($handler)) return new WP_Error('bd_mcp_unknown_tool','Unknown tool: '.$name,['status'=>404]);
+    return $handler($args,$uid);
 }
 
 function bd_mcp_ext_site_stats(array $args): array|WP_Error {
@@ -384,7 +404,7 @@ function bd_mcp_ext_site_stats(array $args): array|WP_Error {
     if(!bd_mcp_ext_day($from)||!bd_mcp_ext_day($to)) return new WP_Error('bd_mcp_bad_request','Use YYYY-MM-DD for from and to',['status'=>400]);
     $desk=sanitize_key((string)($args['desk']??''));
     $lang=sanitize_key((string)($args['language']??''));
-    $limit=max(1,min(50,(int)($args['limit']??10)));
+    $limit=bd_mcp_ext_limit($args,10,50);
     $out=['from'=>$from,'to'=>$to,'desk'=>$desk,'language'=>$lang,'core'=>null,'statdesk'=>null,'top_stories'=>[],'conversions'=>null];
     if(function_exists('bd_stats_totals')){
         $core=bd_stats_totals($from,$to);
@@ -415,26 +435,18 @@ function bd_mcp_ext_site_stats(array $args): array|WP_Error {
 function bd_mcp_ext_list_jobs(array $args): array|WP_Error {
     global $wpdb;
     $table=$wpdb->prefix.'bd_jobs';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))!==$table) return new WP_Error('bd_mcp_unavailable','Job table is not present',['status'=>501]);
+    if(!bd_mcp_ext_table_exists($table)) return new WP_Error('bd_mcp_unavailable','Job table is not present',['status'=>501]);
     $kind=sanitize_key((string)($args['kind']??''));
     $status=sanitize_key((string)($args['status']??''));
     $limit=bd_mcp_ext_limit($args,20,100);
     $where='1=1'; $params=[];
     if($kind!==''){ $where.=' AND kind=%s'; $params[]=$kind; }
     if($status!==''){ $where.=' AND status=%s'; $params[]=$status; }
-    $sql="SELECT * FROM {$table} WHERE {$where} ORDER BY id DESC LIMIT %d";
+    $sql="SELECT id,kind,status,attempts,created_at,started_at,finished_at,last_error FROM {$table} WHERE {$where} ORDER BY id DESC LIMIT %d";
     $params[]=$limit;
     $rows=$wpdb->get_results($wpdb->prepare($sql,...$params),ARRAY_A)?:[];
     $jobs=[];
-    foreach($rows as $row){
-        $jobs[]=[
-            'id'=>(int)($row['id']??0),'kind'=>(string)($row['kind']??''),'target'=>(string)($row['target']??''),
-            'status'=>(string)($row['status']??''),'external_id'=>(string)($row['external_id']??''),
-            'attempts'=>(int)($row['attempts']??0),'payload'=>bd_mcp_ext_payload($row['payload']??''),
-            'created_at'=>(string)($row['created_at']??''),'started_at'=>(string)($row['started_at']??''),
-            'finished_at'=>(string)($row['finished_at']??''),'last_error'=>(string)($row['last_error']??''),
-        ];
-    }
+    foreach($rows as $row) $jobs[]=bd_mcp_ext_job_row($row);
     $out=['kind'=>$kind,'status'=>$status,'count'=>count($jobs),'jobs'=>$jobs,'by_kind'=>[]];
     if(function_exists('bd_job_health')) $out['by_kind']=bd_job_health();
     if(function_exists('bd_cron_mode')) $out['cron']=bd_cron_mode();
@@ -446,9 +458,15 @@ function bd_mcp_ext_list_job_queue(array $args): array|WP_Error {
     if(!function_exists('bd_sched_items')||!function_exists('bd_sched_health')) return new WP_Error('bd_mcp_unavailable','JobDesk is not active',['status'=>501]);
     $status=sanitize_key((string)($args['status']??''));
     $limit=bd_mcp_ext_limit($args,20,100);
-    $items=bd_sched_items($limit,$status);
-    foreach($items as $i=>$row){
-        if(isset($row['payload'])) $items[$i]['payload']=bd_mcp_ext_payload($row['payload']);
+    $raw=bd_sched_items($limit,$status);
+    $items=[];
+    foreach($raw as $row){
+        $items[]=[
+            'id'=>(int)($row['id']??0),'kind'=>(string)($row['kind']??''),'status'=>(string)($row['status']??''),
+            'attempts'=>(int)($row['attempts']??0),'max_attempts'=>(int)($row['max_attempts']??0),
+            'last_error'=>(string)($row['last_error']??''),'next_run_at'=>(string)($row['next_run_at']??''),
+            'created_at'=>(string)($row['created_at']??''),'updated_at'=>(string)($row['updated_at']??''),
+        ];
     }
     return ['status'=>$status,'count'=>count($items),'health'=>bd_sched_health(),'items'=>$items];
 }
@@ -513,7 +531,7 @@ function bd_mcp_ext_newsletter_status(array $args): array|WP_Error {
 function bd_mcp_ext_audit_tail(array $args): array|WP_Error {
     global $wpdb;
     $table=$wpdb->prefix.'bd_audit';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))!==$table) return new WP_Error('bd_mcp_unavailable','Audit table is not present',['status'=>501]);
+    if(!bd_mcp_ext_table_exists($table)) return new WP_Error('bd_mcp_unavailable','Audit table is not present',['status'=>501]);
     $limit=bd_mcp_ext_limit($args,20,100);
     $where='1=1'; $params=[];
     $target=trim((string)($args['target']??''));
@@ -538,7 +556,7 @@ function bd_mcp_ext_list_webhooks(): array|WP_Error {
     foreach($rows as $row){
         $out[]=[
             'id'=>(int)($row['id']??0),'name'=>(string)($row['name']??''),'url'=>(string)($row['url']??''),
-            'events'=>bd_mcp_ext_payload($row['events']??''),'active'=>(int)($row['active']??0)===1,
+            'events'=>bd_mcp_ext_json_list($row['events']??''),'active'=>(int)($row['active']??0)===1,
             'last_delivery_at'=>(string)($row['last_delivery_at']??''),'last_status'=>(string)($row['last_status']??''),
             'created_at'=>(string)($row['created_at']??''),'updated_at'=>(string)($row['updated_at']??''),
         ];
@@ -644,7 +662,7 @@ function bd_mcp_ext_list_revisions(array $args): array|WP_Error {
     return ['story_id'=>$id,'count'=>count($rows),'revisions'=>$rows];
 }
 
-function bd_mcp_ext_find_duplicates(array $args): array|WP_Error {
+function bd_mcp_ext_find_duplicate_stories(array $args): array|WP_Error {
     if(!function_exists('bd_duplicate_candidates')) return new WP_Error('bd_mcp_unavailable','QuillDesk is not active',['status'=>501]);
     $title=trim((string)($args['title']??''));
     if($title==='') return new WP_Error('bd_mcp_bad_request','title is required',['status'=>400]);
@@ -738,23 +756,23 @@ function bd_mcp_ext_list_social_jobs(array $args): array|WP_Error {
     $status=sanitize_key((string)($args['status']??'pending_approval'));
     if($status==='') $status='pending_approval';
     $limit=bd_mcp_ext_limit($args,20,100);
+    global $wpdb;
+    $cols='id,kind,status,attempts,created_at,started_at,finished_at,last_error';
     if($status==='all'){
-        global $wpdb;
-        $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}bd_jobs WHERE kind='social_post' ORDER BY id DESC LIMIT %d",$limit),ARRAY_A)?:[];
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT {$cols} FROM {$wpdb->prefix}bd_jobs WHERE kind='social_post' ORDER BY id DESC LIMIT %d",$limit),ARRAY_A)?:[];
     } else {
         if(!in_array($status,['pending_approval','queued','done','failed','refused','planned'],true)) return new WP_Error('bd_mcp_bad_request','Unknown social job status',['status'=>400]);
-        $rows=bd_social_jobs($status,$limit);
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT {$cols} FROM {$wpdb->prefix}bd_jobs WHERE kind='social_post' AND status=%s ORDER BY id DESC LIMIT %d",$status,$limit),ARRAY_A)?:[];
     }
-    foreach($rows as $i=>$row){
-        if(isset($row['payload'])) $rows[$i]['payload']=bd_mcp_ext_payload($row['payload']);
-    }
-    return ['status'=>$status,'count'=>count($rows),'jobs'=>$rows];
+    $jobs=[];
+    foreach($rows as $row) $jobs[]=bd_mcp_ext_job_row($row);
+    return ['status'=>$status,'count'=>count($jobs),'jobs'=>$jobs];
 }
 
 function bd_mcp_ext_media_status(array $args): array|WP_Error {
     if(!function_exists('bd_podcast_shows')&&!function_exists('bd_episodes')) return new WP_Error('bd_mcp_unavailable','EchoDesk is not active',['status'=>501]);
     $show=sanitize_key((string)($args['show']??''));
-    $limit=max(1,min(50,(int)($args['limit']??20)));
+    $limit=bd_mcp_ext_limit($args,20,50);
     $shows=function_exists('bd_podcast_shows')?bd_podcast_shows():[];
     $all=function_exists('bd_episodes')?bd_episodes():[];
     if($show!=='') $all=array_values(array_filter($all,fn($e)=>(string)($e['show']??'main')===$show));
@@ -769,7 +787,7 @@ function bd_mcp_ext_media_status(array $args): array|WP_Error {
     $yt=['configured'=>function_exists('bd_youtube_configured')?bd_youtube_configured():null,'mock'=>function_exists('bd_youtube_mock')?bd_youtube_mock():null,'queue'=>[]];
     global $wpdb;
     $table=$wpdb->prefix.'bd_jobs';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$table))===$table){
+    if(bd_mcp_ext_table_exists($table)){
         $rows=$wpdb->get_results("SELECT status,COUNT(*) AS n FROM {$table} WHERE kind='youtube_upload' GROUP BY status",ARRAY_A)?:[];
         foreach($rows as $r) $yt['queue'][(string)($r['status']??'')]=(int)($r['n']??0);
     }
@@ -795,7 +813,7 @@ function bd_mcp_ext_security_status(): array|WP_Error {
     global $wpdb;
     $ids=$wpdb->get_col($wpdb->prepare("SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key=%s AND meta_value=%s",'bd_service_account','1'))?:[];
     $mt=$wpdb->prefix.'bd_memberships';
-    if((string)$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$mt))===$mt){
+    if(bd_mcp_ext_table_exists($mt)){
         foreach((array)$wpdb->get_col("SELECT DISTINCT user_id FROM {$mt} WHERE role IN ('hermes','cowboy')") as $id) $ids[]=(int)$id;
     }
     foreach(array_values(array_unique(array_map('intval',$ids))) as $id){
@@ -951,8 +969,230 @@ function bd_mcp_ext_migration_status(): array|WP_Error {
 
 function bd_mcp_ext_list_redirects(array $args): array|WP_Error {
     if(!function_exists('bd_redirect_map')) return new WP_Error('bd_mcp_unavailable','Blank Desk Core is not active',['status'=>501]);
-    $limit=max(1,min(500,(int)($args['limit']??100)));
+    $limit=bd_mcp_ext_limit($args,100,500);
     $map=bd_redirect_map();
     $rows=array_slice($map,0,$limit,true);
     return ['count'=>count($map),'returned'=>count($rows),'redirects'=>$rows];
+}
+
+function bd_mcp_ext_list_memberships(array $args): array|WP_Error {
+    global $wpdb;
+    $table=$wpdb->prefix.'bd_memberships';
+    if(!bd_mcp_ext_table_exists($table)) return new WP_Error('bd_mcp_unavailable','Memberships table is not present',['status'=>501]);
+    $edition=sanitize_key((string)($args['edition']??''));
+    $role=sanitize_key((string)($args['role']??''));
+    $uid=(int)($args['user_id']??0);
+    $limit=bd_mcp_ext_limit($args,50,250);
+    $where='1=1'; $params=[];
+    if($edition!==''){ $where.=' AND edition=%s'; $params[]=$edition; }
+    if($role!==''){ $where.=' AND role=%s'; $params[]=$role; }
+    if($uid>0){ $where.=' AND user_id=%d'; $params[]=$uid; }
+    $sql="SELECT id,user_id,edition,role,languages,sections FROM {$table} WHERE {$where} ORDER BY edition ASC,user_id ASC,id ASC LIMIT %d";
+    $params[]=$limit;
+    $raw=$wpdb->get_results($wpdb->prepare($sql,...$params),ARRAY_A)?:[];
+    $rows=[];
+    foreach($raw as $r){
+        $u=get_userdata((int)($r['user_id']??0));
+        $langs=bd_mcp_ext_json_list($r['languages']??'');
+        $secs=bd_mcp_ext_json_list($r['sections']??'');
+        $rows[]=[
+            'id'=>(int)($r['id']??0),'user_id'=>(int)($r['user_id']??0),
+            'login'=>$u?(string)$u->user_login:'',
+            'edition'=>(string)($r['edition']??''),'role'=>(string)($r['role']??''),
+            'languages'=>array_values(array_map('strval',$langs)),
+            'sections'=>array_values(array_map('strval',$secs)),
+        ];
+    }
+    return ['count'=>count($rows),'memberships'=>$rows,'filters'=>['edition'=>$edition,'role'=>$role,'user_id'=>$uid]];
+}
+
+function bd_mcp_ext_headline_ab(array $args): array|WP_Error {
+    if(!function_exists('bd_headline_ab_variants')) return new WP_Error('bd_mcp_unavailable','QuillDesk is not active',['status'=>501]);
+    $limit=bd_mcp_ext_limit($args,20,50);
+    $id=(int)($args['id']??0);
+    if($id>0){
+        if(get_post_type($id)!=='bd_story') return new WP_Error('bd_mcp_not_found','Story not found: '.$id,['status'=>404]);
+        $ids=[$id];
+    } else {
+        global $wpdb;
+        $ids=$wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT pm.post_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID=pm.post_id WHERE pm.meta_key='bd_headline_variants' AND pm.meta_value NOT IN ('','a:0:{}') AND p.post_type='bd_story' ORDER BY pm.post_id DESC LIMIT %d",
+            $limit
+        ))?:[];
+    }
+    $stories=[];
+    foreach($ids as $sid){
+        $sid=(int)$sid;
+        $variants=array_values(array_map('strval',bd_headline_ab_variants($sid)));
+        $clicks=get_option('bd_headline_clicks_'.$sid,[]);
+        if(!is_array($clicks)) $clicks=[];
+        $rows=[]; $total=0;
+        foreach($variants as $i=>$text){
+            $idx=$i+1;
+            $n=(int)($clicks[(string)$idx]??($clicks[$idx]??0));
+            $total+=$n;
+            $rows[]=['index'=>$idx,'headline'=>$text,'clicks'=>$n];
+        }
+        $winner=(int)get_post_meta($sid,'bd_headline_winner',true);
+        $stories[]=[
+            'story_id'=>$sid,'title'=>get_the_title($sid),'status'=>(string)get_post_status($sid),
+            'variants'=>$rows,'winner'=>$winner,
+            'winner_headline'=>($winner>0&&isset($rows[$winner-1]))?$rows[$winner-1]['headline']:'',
+            'clicks_total'=>$total,
+        ];
+    }
+    return ['count'=>count($stories),'stories'=>$stories];
+}
+
+function bd_mcp_ext_comment_queue(array $args): array|WP_Error {
+    if(!function_exists('bd_comment_queue')) return new WP_Error('bd_mcp_unavailable','QuillDesk is not active',['status'=>501]);
+    $status=sanitize_key((string)($args['status']??'hold'));
+    if($status==='') $status='hold';
+    if(!in_array($status,['hold','approve','spam','all'],true)) return new WP_Error('bd_mcp_bad_request','Unknown comment status',['status'=>400]);
+    $limit=bd_mcp_ext_limit($args,20,50);
+    if($status==='all'){
+        $raw=get_comments(['status'=>'all','number'=>$limit,'orderby'=>'comment_date_gmt','order'=>'DESC'])?:[];
+    } else {
+        $map=['hold'=>0,'approve'=>1,'spam'=>2];
+        $raw=array_slice(bd_comment_queue($map[$status]),0,$limit);
+    }
+    $rows=[];
+    foreach($raw as $c){
+        if(!is_object($c)) continue;
+        $cid=(int)($c->comment_ID??0);
+        $approved=(string)($c->comment_approved??'0');
+        $label=$approved==='1'?'approved':($approved==='0'||$approved===''?'hold':$approved);
+        $rows[]=[
+            'id'=>$cid,'post_id'=>(int)($c->comment_post_ID??0),
+            'story_title'=>get_the_title((int)($c->comment_post_ID??0)),
+            'author_name'=>(string)($c->comment_author??''),'content'=>(string)($c->comment_content??''),
+            'status'=>$label,'date_gmt'=>(string)($c->comment_date_gmt??''),
+            'reader_uid'=>(int)get_comment_meta($cid,'bd_reader_uid',true),
+        ];
+    }
+    $counts=wp_count_comments();
+    return ['status'=>$status,'count'=>count($rows),'counts'=>[
+        'pending'=>(int)($counts->moderated??0),'approved'=>(int)($counts->approved??0),
+        'spam'=>(int)($counts->spam??0),'trash'=>(int)($counts->trash??0),
+        'total'=>(int)($counts->total_comments??0),
+    ],'comments'=>$rows];
+}
+
+function bd_mcp_ext_front_page_placements(array $args): array|WP_Error {
+    global $wpdb;
+    $table=$wpdb->prefix.'bd_placements';
+    if(!bd_mcp_ext_table_exists($table)) return new WP_Error('bd_mcp_unavailable','Placements table is not present',['status'=>501]);
+    $edition=sanitize_key((string)($args['edition']??''));
+    $language=sanitize_key((string)($args['language']??''));
+    $limit=bd_mcp_ext_limit($args,100,500);
+    $where='1=1'; $params=[];
+    if($edition!==''){ $where.=' AND edition=%s'; $params[]=$edition; }
+    if($language!==''){ $where.=' AND language=%s'; $params[]=$language; }
+    $sql="SELECT id,edition,language,slot,story_ids,layout_token,scheduled_at FROM {$table} WHERE {$where} ORDER BY edition ASC,language ASC,slot ASC,id ASC LIMIT %d";
+    $params[]=$limit;
+    $raw=$wpdb->get_results($wpdb->prepare($sql,...$params),ARRAY_A)?:[];
+    $rows=[];
+    foreach($raw as $r){
+        $ids=array_values(array_map('intval',bd_mcp_ext_json_list($r['story_ids']??'')));
+        $rows[]=[
+            'id'=>(int)($r['id']??0),'edition'=>(string)($r['edition']??''),
+            'language'=>(string)($r['language']??''),'slot'=>(string)($r['slot']??''),
+            'story_ids'=>$ids,'story_count'=>count($ids),'layout'=>(string)($r['layout_token']??'grid'),
+            'scheduled_at'=>(string)($r['scheduled_at']??''),
+        ];
+    }
+    $slots=defined('BD_FRONT_SLOTS')?array_values((array)constant('BD_FRONT_SLOTS')):['top','grid','rail','bottom'];
+    return ['count'=>count($rows),'placements'=>$rows,'slots'=>$slots,'filters'=>['edition'=>$edition,'language'=>$language]];
+}
+
+function bd_mcp_ext_list_referrals(array $args): array|WP_Error {
+    if(!function_exists('bd_referral_redeem')&&!function_exists('bd_referral_stats')) return new WP_Error('bd_mcp_unavailable','HarborDesk is not active',['status'=>501]);
+    global $wpdb;
+    $limit=bd_mcp_ext_limit($args,50,200);
+    $reward=(int)get_option('bd_referral_reward_days',30); if($reward<1) $reward=30;
+    $referred=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key=%s AND meta_value<>%s AND meta_value<>%s",'bd_referred_by','','0'));
+    $credit=(int)$wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM(CAST(meta_value AS UNSIGNED)),0) FROM {$wpdb->usermeta} WHERE meta_key=%s",'bd_referral_credit_days'));
+    $total=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} WHERE meta_key=%s AND CAST(meta_value AS UNSIGNED)>0",'bd_referral_count'));
+    $raw=$wpdb->get_results($wpdb->prepare(
+        "SELECT user_id,
+            MAX(CASE WHEN meta_key=%s THEN CAST(meta_value AS UNSIGNED) ELSE 0 END) AS ref_count,
+            MAX(CASE WHEN meta_key=%s THEN CAST(meta_value AS UNSIGNED) ELSE 0 END) AS credit_days
+         FROM {$wpdb->usermeta}
+         WHERE meta_key IN (%s,%s)
+         GROUP BY user_id
+         HAVING ref_count>0
+         ORDER BY ref_count DESC,user_id ASC
+         LIMIT %d",
+        'bd_referral_count','bd_referral_credit_days','bd_referral_count','bd_referral_credit_days',$limit
+    ),ARRAY_A)?:[];
+    $referrers=[];
+    foreach($raw as $r){
+        $uid=(int)($r['user_id']??0); if($uid<1) continue;
+        $referrers[]=[
+            'user_id'=>$uid,'count'=>(int)($r['ref_count']??0),'credit_days'=>(int)($r['credit_days']??0),
+            'access_until'=>(string)get_user_meta($uid,'bd_access_until',true),
+        ];
+    }
+    return ['reward_days'=>$reward,'referred_total'=>$referred,'referrers_total'=>$total,'credit_total_days'=>$credit,'referrers'=>$referrers,'note'=>'No e-mail addresses, codes or links are returned.'];
+}
+
+function bd_mcp_ext_dunning_status(array $args): array|WP_Error {
+    if(!function_exists('bd_dunning_state')||!function_exists('bd_dunning_schedule')) return new WP_Error('bd_mcp_unavailable','HarborDesk is not active',['status'=>501]);
+    global $wpdb;
+    $status=sanitize_key((string)($args['status']??''));
+    if($status==='') $status='all';
+    if(!in_array($status,['all','retrying','cancelled'],true)) return new WP_Error('bd_mcp_bad_request','Unknown dunning status',['status'=>400]);
+    $limit=bd_mcp_ext_limit($args,50,200);
+    $raw=$wpdb->get_results($wpdb->prepare("SELECT user_id,meta_value FROM {$wpdb->usermeta} WHERE meta_key=%s ORDER BY umeta_id DESC",'bd_dunning'),ARRAY_A)?:[];
+    $counts=['retrying'=>0,'cancelled'=>0,'due_now'=>0];
+    $rows=[]; $now=time(); $schedule=bd_dunning_schedule();
+    foreach($raw as $r){
+        $uid=(int)($r['user_id']??0); if($uid<1) continue;
+        $state=maybe_unserialize($r['meta_value']);
+        if(!is_array($state)) continue;
+        $st=(string)($state['status']??'');
+        if($st==='retrying'||$st==='cancelled') $counts[$st]++;
+        $next=(int)($state['next_retry']??0);
+        $due=$st==='retrying'&&$next>0&&$next<=$now;
+        if($due) $counts['due_now']++;
+        $rows[]=[
+            'user_id'=>$uid,'status'=>$st,'attempts'=>(int)($state['attempts']??0),
+            'max'=>(int)($state['max']??count($schedule)),'reason'=>(string)($state['reason']??''),
+            'next_retry'=>$next>0?$next:null,'due'=>$due,
+            'first_failed_at'=>(int)($state['first_failed_at']??0),'last_failed_at'=>(int)($state['last_failed_at']??0),
+        ];
+    }
+    usort($rows,fn($a,$b)=>$b['last_failed_at']<=>$a['last_failed_at']);
+    if($status!=='all') $rows=array_values(array_filter($rows,fn($r)=>$r['status']===$status));
+    $total=count($rows);
+    return ['status'=>$status,'count'=>min($total,$limit),'total'=>$total,'counts'=>$counts,'schedule'=>$schedule,'rows'=>array_slice($rows,0,$limit)];
+}
+
+function bd_mcp_ext_list_privacy_requests(array $args): array|WP_Error {
+    if(!function_exists('bd_privacy_request_issue')) return new WP_Error('bd_mcp_unavailable','HarborDesk is not active',['status'=>501]);
+    $limit=bd_mcp_ext_limit($args,50,200);
+    $raw=get_option('bd_privacy_requests',[]);
+    $raw=is_array($raw)?$raw:[];
+    $now=time();
+    $byPurpose=['export'=>0,'erase'=>0]; $verified=0; $pending=0; $expired=0; $rows=[];
+    foreach($raw as $email=>$r){
+        if(!is_array($r)) continue;
+        $purpose=(string)($r['purpose']??'export');
+        if(!isset($byPurpose[$purpose])) $byPurpose[$purpose]=0;
+        $byPurpose[$purpose]++;
+        $isVerified=!empty($r['verified']);
+        if($isVerified) $verified++; else $pending++;
+        $expires=(int)($r['expires']??0);
+        $isExpired=!$isVerified&&$expires>0&&$expires<$now;
+        if($isExpired) $expired++;
+        $rows[]=[
+            'email_masked'=>bd_mcp_ext_mask_email((string)$email),'purpose'=>$purpose,
+            'verified'=>$isVerified,'at'=>(int)($r['at']??0),'expires'=>$expires,
+            'verified_at'=>(int)($r['verified_at']??0),'expired'=>$isExpired,
+        ];
+    }
+    usort($rows,fn($a,$b)=>$b['at']<=>$a['at']);
+    $policy=get_option('bd_retention',[]);
+    $policyDays=is_array($policy)?(int)($policy['privacy_requests_days']??0):0;
+    return ['count'=>count($rows),'returned'=>min(count($rows),$limit),'by_purpose'=>$byPurpose,'verified'=>$verified,'pending'=>$pending,'expired'=>$expired,'retention_days'=>$policyDays,'rows'=>array_slice($rows,0,$limit),'note'=>'E-mail addresses are masked; tokens and token hashes are never returned.'];
 }

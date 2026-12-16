@@ -841,3 +841,47 @@ VERIFIED
     removed; front pages HTTP 200 on both stacks.
   * Committed grid plugin, command map and changelog in blank-desk-backoffice
     (commit aef1859) and pushed to origin/main.
+
+================================================================================
+2026-12-16 — Generated command docs, MCP tool list, release notes and command map (HG-304)
+================================================================================
+WHY
+  * Operator asked to generate the MCP tool list and command docs from the single
+    command schema so drift cannot come back, write operator release notes for the
+    30 new commands, and update the command map on GitHub.
+
+CHANGED
+  * scripts/generate-command-docs.php (new): reads bd_hermes_command_registry() and
+    bd_mcp_tools(); generates schemas/commands.json (commands, aliases, count),
+    docs/command-reference.md (101 commands) and docs/mcp-tools.md (101 tools with
+    source, kind, scope, confirm flag, required params, description); checks that
+    MCP tools match the registry and the command map names every command.
+  * scripts/generate-command-docs.sh (new): write/check wrapper for the staging
+    docker stack.
+  * docs/operator-release-notes-2026-12-16.md (new): operator guide for the 30 new
+    commands (ads approve/reject, layout versions, backup, migration, consent
+    purge, Grid Elements, 16 other writes) and the confirm/dry_run rules.
+  * docs/command-reference.md and docs/mcp-tools.md (generated); docs/mcp-server.md
+    tools section replaced by the generated reference; docs/hermes-command-map.md
+    updated with release notes and generated docs links; docs/architecture/README.md
+    index updated.
+  * plugins/blank-desk-automation/schemas/commands.json regenerated from the
+    registry (101 commands, 37 aliases). Plugin copies synced to wordpress-plain,
+    wordpress-plain-optimize, saved-wordpress-plain; sale copies and dist zips
+    rebuilt (26/26 and 18/18 checksums OK).
+  * scripts/check-all.sh: added generated command docs check (COMMAND_DOCS pass=7
+    fail=0) in the Hermes AI setup area.
+  * Doc copies synced to wordpress-plain-optimize/support/docs and
+    saved-wordpress-plain/support/docs.
+
+VERIFIED
+  * Generator check: 7/7 pass on staging and plain.
+  * Staging focused tests: live-automation 21/0, live-catalog 42/0, live-mcp 140/0.
+  * Full check-all staging: 105 suites, 2219 passed, 0 failed; passed 197, failed 0,
+    skipped 1; 26 zips 26 OK; CHECK OK (reports/check-all-hg-staging.txt).
+  * Full check-all plain: 105 suites, 2214 passed, 0 failed; passed 197, failed 0,
+    skipped 1; 26 zips 26 OK; CHECK OK (reports/check-all-hg-plain.txt).
+  * Sale export: 18 zips, checksums OK.
+
+NOT TESTED
+  * Clean-room install (skipped by both gates). No browser test. No deploy.

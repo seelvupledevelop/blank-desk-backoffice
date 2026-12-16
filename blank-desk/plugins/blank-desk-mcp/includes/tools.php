@@ -42,14 +42,17 @@ function bd_mcp_builtin_tools(): array {
     $empty=['type'=>'object','properties'=>(object)[]];
     $out=[
         'site-status'=>[
+            'ability'=>'site:read',
             'description'=>'Read site health: WordPress and PHP version, plugin counts, schema version, desks, tools.',
             'kind'=>'read','required_scope'=>'read','inputSchema'=>$empty,
         ],
         'desk-directory'=>[
+            'ability'=>'desks:read',
             'description'=>'List the Global desk and every local city desk: code, country, city and languages.',
             'kind'=>'read','required_scope'=>'read','inputSchema'=>$empty,
         ],
         'list-plugins'=>[
+            'ability'=>'plugins:read',
             'description'=>'List installed plugins with version and active state. Default: Blank Desk plugins only.',
             'kind'=>'read','required_scope'=>'admin',
             'inputSchema'=>['type'=>'object','properties'=>[
@@ -57,6 +60,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'set-plugin-state'=>[
+            'ability'=>'plugins:manage',
             'description'=>'Activate or deactivate one Blank Desk plugin. Safe mode: pass confirm=true. Supports dry_run=true.',
             'kind'=>'destructive','required_scope'=>'admin','confirm'=>true,
             'inputSchema'=>['type'=>'object','required'=>['plugin','active'],'properties'=>[
@@ -67,6 +71,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'approve-story'=>[
+            'ability'=>'stories:approve',
             'description'=>'Approve one story by ID. Same permission check and audit row as the editorial screen.',
             'kind'=>'write','required_scope'=>'write',
             'inputSchema'=>['type'=>'object','required'=>['id'],'properties'=>[
@@ -74,6 +79,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'publish-story'=>[
+            'ability'=>'stories:publish',
             'description'=>'Publish one approved story by ID. Same permission check and audit row as the editorial screen.',
             'kind'=>'write','required_scope'=>'write',
             'inputSchema'=>['type'=>'object','required'=>['id'],'properties'=>[
@@ -81,6 +87,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'execute-plan'=>[
+            'ability'=>'stories:execute',
             'description'=>'Run one saved bulk approve or publish plan by job_id and digest. Safe mode: pass confirm=true. Supports dry_run=true.',
             'kind'=>'destructive','required_scope'=>'admin','confirm'=>true,
             'inputSchema'=>['type'=>'object','required'=>['job_id','digest'],'properties'=>[
@@ -91,6 +98,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'get-newspaper-layout'=>[
+            'ability'=>'newspaper:read',
             'description'=>'Read the newspaper layout for one edition (YYYY-MM-DD) or the latest edition. Admin or a service identity with the newspaper:read scope.',
             'kind'=>'read','required_scope'=>'admin',
             'inputSchema'=>['type'=>'object','properties'=>[
@@ -98,6 +106,7 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'save-newspaper-layout'=>[
+            'ability'=>'newspaper:write',
             'description'=>'Save the newspaper layout for one edition (pages, articles, ads). Admin or a service identity with the newspaper:write scope. Supports dry_run=true.',
             'kind'=>'write','required_scope'=>'admin',
             'inputSchema'=>['type'=>'object','required'=>['edition','layout'],'properties'=>[
@@ -107,10 +116,12 @@ function bd_mcp_builtin_tools(): array {
             ]],
         ],
         'get-global-front-page'=>[
+            'ability'=>'front:read',
             'description'=>'Read the Global desk front-page list: story IDs and their titles, status, desk and URL.',
             'kind'=>'read','required_scope'=>'read','inputSchema'=>$empty,
         ],
         'save-global-front-page'=>[
+            'ability'=>'front:write',
             'description'=>'Save the Global desk front-page list as published story IDs in display order. Global list only; desk front pages are separate. Admin or a service identity with the front:write scope. Supports dry_run=true.',
             'kind'=>'write','required_scope'=>'write',
             'inputSchema'=>['type'=>'object','required'=>['ids'],'properties'=>[
@@ -120,18 +131,15 @@ function bd_mcp_builtin_tools(): array {
         ],
     ];
     // Read tools for every plugin, plus webhook operations. Defined in reads.php.
-    if(function_exists('bd_mcp_ext_defs')){
-        foreach(bd_mcp_ext_defs() as $name=>$t){
-            $out[$name]=$t;
-        }
-    }
+    foreach(bd_mcp_ext_defs() as $name=>$t) $out[$name]=$t;
     return $out;
 }
 
 /** Full tool catalog: registry commands plus built-in tools. */
 function bd_mcp_tools(): array {
     $tools=[];
-    foreach(bd_mcp_builtin_tools() as $name=>$t){
+    $builtins=bd_mcp_builtin_tools();
+    foreach($builtins as $name=>$t){
         $tools[$name]=[
             'name'=>$name,
             'description'=>$t['description'],
@@ -142,11 +150,11 @@ function bd_mcp_tools(): array {
             'inputSchema'=>$t['inputSchema'],
         ];
     }
-    $builtins=array_keys(bd_mcp_builtin_tools());
+    $builtinNames=array_keys($builtins);
     if(function_exists('bd_hermes_command_registry')){
         foreach(bd_hermes_command_registry() as $name=>$c){
             // The built-in tools are listed once, with their own handler and safe-mode flag.
-            if(in_array((string)$name,$builtins,true)) continue;
+            if(in_array((string)$name,$builtinNames,true)) continue;
             $kind=(string)($c['kind']??'write');
             $tools[(string)$name]=[
                 'name'=>(string)$name,
@@ -256,9 +264,7 @@ function bd_mcp_run_builtin(string $name,array $args,int $uid): array|WP_Error {
         case 'get-global-front-page': return bd_mcp_global_front_page($args,$uid,'get');
         case 'save-global-front-page': return bd_mcp_global_front_page($args,$uid,'save');
     }
-    if(function_exists('bd_mcp_ext_defs')&&isset(bd_mcp_ext_defs()[$name])&&function_exists('bd_mcp_run_extended_tool')){
-        return bd_mcp_run_extended_tool($name,$args,$uid);
-    }
+    if(isset(bd_mcp_ext_defs()[$name])) return bd_mcp_run_extended_tool($name,$args,$uid);
     return new WP_Error('bd_mcp_unknown_tool','Unknown tool: '.$name,['status'=>404]);
 }
 
@@ -344,24 +350,6 @@ function bd_mcp_set_plugin_state(array $args,int $uid): array|WP_Error {
     return ['ok'=>true,'plugin'=>$slug,'active'=>$want,'changed'=>true];
 }
 
-/** Ability used when Hermes/Cowboy calls a built-in tool as a command. */
-function bd_mcp_tool_ability(string $name): string {
-    return match($name){
-        'site-status'=>'site:read',
-        'desk-directory'=>'desks:read',
-        'list-plugins'=>'plugins:read',
-        'set-plugin-state'=>'plugins:manage',
-        'approve-story'=>'stories:approve',
-        'publish-story'=>'stories:publish',
-        'execute-plan'=>'stories:execute',
-        'get-newspaper-layout'=>'newspaper:read',
-        'save-newspaper-layout'=>'newspaper:write',
-        'get-global-front-page'=>'front:read',
-        'save-global-front-page'=>'front:write',
-        default=>(function_exists('bd_mcp_ext_ability')?bd_mcp_ext_ability($name):'')?:'mcp:'.$name,
-    };
-}
-
 /**
  * Hermes/Cowboy native access: register every built-in tool as a mapped command.
  * The ability gate is bd_automation_authorize(); the handler runs the same tool code
@@ -373,7 +361,7 @@ add_filter('bd_hermes_commands',function($map){
         $toolName=(string)$name;
         $map[$toolName]=[
             'description'=>(string)$t['description'],
-            'ability'=>bd_mcp_tool_ability($toolName),
+            'ability'=>(string)($t['ability']??'mcp:'.$toolName),
             'kind'=>(string)$t['kind'],
             'maps_to'=>'mcp',
             'handler'=>function(WP_REST_Request $r) use ($toolName){
@@ -420,18 +408,18 @@ function bd_mcp_manifest(): array {
             'GET the endpoint for readiness: name, version, key count, tool count, status ready or no_keys.',
         ],
         'connect'=>['claude_code'=>'claude mcp add --transport http blank-desk <endpoint> --header "Authorization: Bearer <key>"'],
-        'resources'=>function_exists('bd_mcp_resources_list')?[
+        'resources'=>[
             'list'=>'resources/list',
             'templates'=>'resources/templates/list',
             'read'=>'resources/read',
             'uris'=>['blankdesk://front-page/global','blankdesk://newspaper/latest','blankdesk://story/{id}','blankdesk://newspaper/{edition}'],
             'templates_list'=>bd_mcp_resource_templates(),
-        ]:[],
-        'prompts'=>function_exists('bd_mcp_prompts_list')?[
+        ],
+        'prompts'=>[
             'list'=>'prompts/list',
             'get'=>'prompts/get',
             'prompts'=>bd_mcp_prompts_list(),
-        ]:[],
+        ],
         'tools_count'=>count(bd_mcp_tools()),
         'tools'=>bd_mcp_tools_public(),
     ];

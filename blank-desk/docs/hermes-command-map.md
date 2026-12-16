@@ -5,6 +5,13 @@ This map lists every feature, the commands that exist, and what is still missing
 Read first, then plan, then write. Destructive tools need `confirm=true`.
 Any tool accepts `dry_run=true` to preview without changing anything.
 
+- New on 2026-12-16: 30 commands (23 Hermes + 7 Grid Elements). See
+  `docs/operator-release-notes-2026-12-16.md` for the operator guide.
+- Generated from the command schema (do not edit by hand): `docs/command-reference.md`
+  (all commands) and `docs/mcp-tools.md` (all MCP tools). Run
+  `sh scripts/generate-command-docs.sh` after a command change. Check-all fails when
+  these files or `schemas/commands.json` are out of date.
+
 ## How to call
 
 - Hermes admin: `POST /blank-desk/v1/ai` with `command` and `params`.
@@ -222,8 +229,8 @@ All 16 feature groups now have a write command:
 - Branch: `main`, tracks `origin/main`. Local worktree may have changes not yet committed or pushed. No push or deploy is part of this map.
 - CI workflow: `.github/workflows/ci.yml` runs on push with `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt` from the repo root.
 - Local checks: `bash blank-desk/scripts/ci-local.sh`, `bash blank-desk/scripts/ci-test.sh`, `bash blank-desk/scripts/check-all.sh --both --install`.
-- Command catalog: `blank-desk/plugins/blank-desk-automation/schemas/commands.json` (`count: 101`, `catalog_endpoint: /blank-desk/v1/ai/catalog`). This is the only command catalog copy; there is no second catalog at the suite root.
-- Docs: `blank-desk/docs/hermes-command-map.md` (this map), `blank-desk/docs/skills.md`, `blank-desk/docs/architecture/06-hermes-api.md`, `blank-desk/docs/mcp-server.md`.
+- Command catalog: `blank-desk/plugins/blank-desk-automation/schemas/commands.json` (`count: 101`, `catalog_endpoint: /blank-desk/v1/ai/catalog`). It is generated from `bd_hermes_command_registry()` by `scripts/generate-command-docs.php`; there is no second catalog at the suite root.
+- Docs: `blank-desk/docs/hermes-command-map.md` (this map), `blank-desk/docs/operator-release-notes-2026-12-16.md` (30 new commands and the confirm rule), `blank-desk/docs/command-reference.md` and `blank-desk/docs/mcp-tools.md` (generated), `blank-desk/docs/skills.md`, `blank-desk/docs/architecture/06-hermes-api.md`, `blank-desk/docs/mcp-server.md`.
 
 ## Grid Elements theme check (GRID-010, 2026-12-16)
 
@@ -276,8 +283,8 @@ All 16 feature groups now have a write command:
   `POST /wp-json/blank-desk/v1/webhooks/{provider}`.
 - Grid Elements inbound webhook: `POST /wp-json/blank-desk/v1/grid-webhook` runs any grid command (same signed-body rule); listed in the AI catalog under `webhooks.inbound.grid`.
 - Hermes command registry: `bd_hermes_command_registry()` in blank-desk-automation.
-- MCP tool catalog: `bd_mcp_tools()` merges builtins + ext reads + registry commands.
-- Command list (101): see `blank-desk/plugins/blank-desk-automation/schemas/commands.json`.
+- MCP tool catalog: `bd_mcp_tools()` merges builtins + ext reads + registry commands; the generated list is `blank-desk/docs/mcp-tools.md`.
+- Command list (101): see `blank-desk/plugins/blank-desk-automation/schemas/commands.json` and the generated `blank-desk/docs/command-reference.md`.
 - One-place write helper: `bd_hermes_register_command()` in blank-desk-automation wraps the
   handler with permission check (`bd_automation_authorize`), schema validation, `dry_run`
   preview, `confirm=true` for destructive commands and one `command:<name>` audit row.

@@ -1,0 +1,115 @@
+# Command reference (generated)
+
+Generated from the single command schema (`bd_hermes_command_registry()`) by
+`scripts/generate-command-docs.php`. Do not edit by hand.
+
+- Commands: 101
+- Read: 53, write: 37, plan: 5, destructive: 6
+- Call a command with `POST /wp-json/blank-desk/v1/ai/{command}`, as an MCP tool with the same name,
+  or from the Blank Desk automation screen.
+- Every call checks permission and schema, accepts `dry_run=true`, and writes one audit row
+  (`command:<name>`). Destructive commands also need `confirm=true`.
+
+| Command | Kind | Ability | Required params | Description |
+|---|---|---|---|---|
+| `activity-tail` | read | activity:read | — | Read the newest activity rows and the per-event totals for a day window. |
+| `approve-placement` | write | ads:approve | `id` | Approve one pending ad placement creative. Operator action. |
+| `approve-story` | write | stories:approve | `id` | Approve one story by ID. Same permission check and audit row as the editorial screen. |
+| `audit-tail` | read | audit:read | — | Read the newest audit rows. Filter by target, action or outcome. No arguments are stored in the audit table. |
+| `blocks-status` | read | blocks:read | — | Read Blocks status: block names, look, tape places, disabled blocks and the recent command log. |
+| `bulk-approve` | plan | stories:plan | `ids` | Plan an approval for a list of stories. Writes a plan only. |
+| `bulk-move-section` | write | stories:plan | `ids`, `section` | Move a list of stories to one section. |
+| `bulk-publish` | plan | stories:plan | `ids` | Plan a publish for a list of stories. Writes a plan only. |
+| `cancel-job` | write | jobs:write | `id` | Cancel one queued, running or failed background job item. |
+| `comment-queue` | read | stories:read | — | Read the QuillDesk comment moderation queue: author name, text, status and counts. No e-mail addresses or IP addresses. |
+| `consent-purge` | destructive | consent:write | — | Delete consent log rows older than the retention window. Safe mode: pass confirm=true. |
+| `consent-settings-save` | write | consent:write | — | Save consent banner and category text settings. |
+| `consent-status` | read | consent:read | — | Read ConsentDesk settings, the data level, statistics consent and recent consent rows. |
+| `create-draft` | write | stories:create | `edition`, `language`, `primary_section` | Create one draft story. Never publishes. |
+| `create-redirect` | write | redirects:write | `from_path`, `to_path` | Create or replace one old-path to new-path redirect and refresh the redirect map. |
+| `desk-directory` | read | desks:read | — | List the Global desk and every local city desk: code, country, city and languages. |
+| `draft-newsletter` | write | newsletter:draft | `list_key`, `subject` | Draft or edit one newsletter campaign. Never sends. |
+| `dunning-status` | read | readers:read | — | Read failed-renewal dunning states: schedule, counts, due retries and recent rows. No e-mail addresses. |
+| `editorial-calendar` | read | stories:read | — | Read editorial deadlines in a date window. |
+| `editorial-queue` | read | stories:read | — | Read the QuillDesk newsroom queue for one post status, with the count the caller may review. |
+| `execute-plan` | destructive | stories:execute | `job_id`, `digest` | Run one saved bulk approve or publish plan by job_id and digest. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `find-duplicate-stories` | read | stories:read | `title` | Find stories that look like a duplicate of a title. |
+| `front-page-placements` | read | front:read | — | List QuillDesk front-page placement slots: desk, language, slot, story IDs, layout and schedule. Filter by desk or language. |
+| `get-editions` | read | editions:read | — | Read the saved edition registry. |
+| `get-global-front-page` | read | front:read | — | Read the Global desk front-page list: story IDs and their titles, status, desk and URL. |
+| `get-newspaper-layout` | read | newspaper:read | — | Read the newspaper layout for one edition (YYYY-MM-DD) or the latest edition. Admin or a service identity with the newspaper:read scope. |
+| `get-presentations` | read | presentations:read | — | Read PageDesk front-page presentation settings for one desk and language. |
+| `grid-apply` | write | grid:write | `key` | Apply grid changes: pin articles, create carousels, place widgets, move, resize or remove elements. Needs a note and saves a new version. With draft=true it only plans and writes nothing. |
+| `grid-autoplan` | plan | grid:plan | `key` | Plan the front page from a short brief: top_story, section, story_count, ad_cells. Uses the story catalog and returns pin, carousel, list, heading and ad operations. Writes nothing. |
+| `grid-create` | write | grid:write | `key` | Create an empty page grid with a key and title. |
+| `grid-list` | read | grid:read | — | List the page grids of the site: key, title, surface, version and last update. |
+| `grid-plan` | plan | grid:plan | `key`, `operations` | Plan a grid change (pin articles or a section, carousels, lists, widgets, move, resize, remove). Checks cells and overlaps and returns the new layout. Writes nothing. |
+| `grid-restore` | write | grid:write | `key`, `version` | Restore one saved version of a grid as a new version (roll back in one call). |
+| `grid-worksheet` | read | grid:read | `key` | Read one page as a grid worksheet: cells A1 to F4, elements, types, sections, recent stories with pin marks, ad cells. Writes nothing. |
+| `headline-ab` | read | stories:read | — | Read QuillDesk headline A/B tests: variants, clicks and winner for one story, or recent stories with variants. |
+| `list-ad-placements` | read | ads:read | — | List EmberDesk ad placements, the slot registry and the ads.txt body. |
+| `list-backups` | read | backups:read | — | List SafeDesk backups with kind, status, size, checksum and time, plus the backup settings. No file paths. |
+| `list-compat-runs` | read | compat:read | — | Read BridgeDesk migration runs and the legacy compatibility map. |
+| `list-corrections` | read | stories:read | — | Read the public corrections log, newest first. |
+| `list-crowdfund` | read | stories:read | — | List QuillDesk crowdfunding campaigns. |
+| `list-editorial-templates` | read | stories:read | — | List story templates with their block counts. Pass a name to read one template. |
+| `list-failed-deliveries` | read | webhooks:read | — | List webhook delivery rows by status (failed by default) with endpoint, attempts and last error. Payloads are not returned. |
+| `list-flags` | read | site:read | — | Read the feature flags of the suite (referral, first-click-free, engagement, coupons and any other flag). |
+| `list-issues` | read | stories:read | — | List QuillDesk issues for one desk, or the published issue archive. |
+| `list-job-queue` | read | jobs:read | — | Read the JobDesk background queue: counts by status and kind, the runner in use, and recent queue items. No job payloads, targets or message data. |
+| `list-jobs` | read | jobs:read | — | Read the automation job queue: recent jobs, one kind or one status, plus queued, failed and refused counts per kind. No job payloads, targets or message data. |
+| `list-layout-versions` | read | newspaper:read | — | List saved newspaper layout versions for one edition (default latest edition). |
+| `list-memberships` | read | desks:read | — | List newsroom desk memberships: user, desk, role, languages and sections. Filter by desk, role or user. No e-mail addresses. |
+| `list-plugins` | read | plugins:read | — | List installed plugins with version and active state. Default: Blank Desk plugins only. |
+| `list-privacy-requests` | read | readers:read | — | Read reader privacy request records: masked e-mail, purpose, verified state and expiry. No tokens or token hashes. |
+| `list-redirects` | read | site:read | — | List stored redirects (old path to canonical path). |
+| `list-referrals` | read | readers:read | — | Read reader referral totals and top referrers: user ids, referral counts, credit days and access dates. No e-mail addresses, codes or links. |
+| `list-revisions` | read | stories:read | `id` | List the saved revisions of one story. |
+| `list-series` | read | series:read | — | List Series terms with part counts and the box settings. |
+| `list-social-jobs` | read | distribution:read | — | List RelayDesk social post jobs by status, newest first. No job payloads, targets or message data. |
+| `list-webhooks` | read | webhooks:read | — | List outbound webhook endpoints: name, URL, events, active state and last delivery. Secrets are never returned. |
+| `login-log` | read | users:read | — | Read the newest login and auth rows with counts per result. No plain login names or passwords. |
+| `mail-status` | read | mail:read | — | Read MailDesk delivery status: counts per stream, recent rows with masked addresses, and safe settings (no password). |
+| `market-refresh` | write | market:write | — | Refresh market data caches: clears stock, coin, currency and calendar transients and records the refresh time. |
+| `market-status` | read | market:read | — | Read Market settings (API key redacted), the parts and the designs. |
+| `media-rights-set` | write | media:write | `attachment_id`, `rights` | Set the rights state (and optional licence) of one media attachment. |
+| `media-status` | read | media:read | — | Read EchoDesk media status: podcast shows, recent episodes, YouTube configuration and the upload queue. |
+| `migration-status` | read | site:read | — | Read the schema version and the pending migration steps. |
+| `newsdesk-status` | read | newsdesk:read | — | Read Newsdesk status: job counts, drafts, reviews, locks, breaking banner and pinned story for one desk and day. |
+| `newsletter-status` | read | newsletter:read | — | Read newsletter status: lists, subscriber counts, campaigns, Morning mail lists and recent campaign failures. One campaign by id when asked. |
+| `plan-front-page` | plan | front:plan | `ids` | Check which stories may go on the front page. Writes nothing. |
+| `propose-paywall` | write | readers:propose | `id`, `paywall_status` | Propose a paywall state for one story. |
+| `propose-placement` | write | ads:propose | — | Propose an ad placement. It waits for operator approval. |
+| `propose-revision` | write | stories:revise | `id` | Propose a new revision of one story. |
+| `publish-story` | write | stories:publish | `id` | Publish one approved story by ID. Same permission check and audit row as the editorial screen. |
+| `queue-media-upload` | write | media:write | `media_id` | Queue one media attachment for upload as a background job. Does not send bytes. |
+| `queue-morning-mail` | write | distribution:queue | — | Queue Morning mail for one list or all lists. Morning mail must be on. |
+| `queue-newsletter` | write | distribution:queue | `edition`, `language`, `stories` | Queue the edition newsletter for one desk and language. |
+| `queue-post` | write | distribution:queue | `id` | Queue one social post for a published story. |
+| `queue-transactional-mail` | write | mail:write | `to`, `subject`, `text` | Queue one transactional email job. The background worker sends it later. No real mail is sent by this command. |
+| `queue-youtube-upload` | write | media:upload | `media_id` | Queue a private YouTube upload job. |
+| `reader-set-status` | write | readers:write | `user_id`, `status` | Set one reader subscription status (paid, free or expired) through the entitlement path. |
+| `readers-summary` | read | readers:read | — | Read HarborDesk reader status: newsletter totals, Stripe mode and health, support and donation totals, coupons, micropay and paywall settings. No reader addresses or keys. |
+| `reject-placement` | write | ads:reject | `id` | Reject one ad placement creative. Operator action. |
+| `replay-delivery` | write | webhooks:manage | `id` | Put one failed webhook delivery back in the queue with a fresh attempt count. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `restore-layout-version` | destructive | newspaper:write | `edition`, `version` | Restore one saved newspaper layout version as the active layout. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `retry-job` | write | jobs:write | `id` | Retry one failed, refused or cancelled background job item. |
+| `run-migration` | destructive | compat:write | `rows` | Apply legacy rows into bd_story posts and redirects. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `run-newsdesk` | write | newsdesk:write | `desk` | Trigger one local news desk for one day: queue the collect job, run workers and return the summary. |
+| `save-blocks-settings` | write | blocks:write | — | Save block settings: the look, the list of switched-off blocks, or one tape place. |
+| `save-editions` | write | editions:save | `editions` | Save the edition registry from a list of edition objects. |
+| `save-global-front-page` | write | front:write | `ids` | Save the Global desk front-page list as published story IDs in display order. Global list only; desk front pages are separate. Admin or a service identity with the front:write scope. Supports dry_run=true. |
+| `save-newspaper-layout` | write | newspaper:write | `edition`, `layout` | Save the newspaper layout for one edition (pages, articles, ads). Admin or a service identity with the newspaper:write scope. Supports dry_run=true. |
+| `save-presentation` | write | presentations:write | `edition`, `language`, `settings` | Save presentation settings for one edition and language. |
+| `save-series` | write | series:write | — | Create or update one series term (name, slug, cover, order). |
+| `search-stories` | read | stories:read | — | Search stories the caller may read. |
+| `security-status` | read | site:read | — | Read AegisDesk security status: configuration checks, MFA provider, Core Web Vitals, security headers, cron, audit errors and service scopes. |
+| `seo-settings-save` | write | seo:write | — | Save SEO settings: canonical base URL, hreflang, sitemap and draft noindex flags. |
+| `seo-status` | read | site:read | — | Read LumenDesk search status: full-text search, sitemap URLs and published story count. |
+| `set-plugin-state` | destructive | plugins:manage | `plugin`, `active` | Activate or deactivate one Blank Desk plugin. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `site-stats` | read | stats:read | — | Read site statistics: views per story, desk and language, StatDesk geo and heat totals, most read stories and conversion counts. No personal data. |
+| `site-status` | read | site:read | — | Read site health: WordPress and PHP version, plugin counts, schema version, desks, tools. |
+| `statdesk-refresh` | write | stats:write | — | Recompute the StatDesk totals for the last 30 days and save the summary cache. |
+| `trigger-backup` | destructive | backup:write | — | Create one site backup now. Safe mode: pass confirm=true. Supports dry_run=true. |
+| `wire-refresh` | write | wire:write | — | Refresh wire data caches: clears exchange rate and weather transients and records the refresh time. |
+| `wire-status` | read | wire:read | — | Read Wire editions and the local strip parts (date, name day, issue). No remote weather or rate call. |

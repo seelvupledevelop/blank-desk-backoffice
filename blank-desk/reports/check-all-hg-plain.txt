@@ -1,6 +1,6 @@
-Blank Desk check — 2026-12-16T01:42:20Z
+Blank Desk check — 2026-12-16T04:10:00Z
 mode: compose (docker-compose.yml)
-tree: 6fa84b8 on main, 104 uncommitted file(s)
+tree: 5ca44d1 on main, 37 uncommitted file(s)
 plugins: wordpress/wp-content/plugins
 report: ../blank-desk-backoffice/blank-desk/reports/check-all-hg-plain.txt
 
@@ -90,19 +90,20 @@ PASS  plugin count — 26 reported, 26 declared
 == 3. Doctor ==
 PASS  doctor (docker-compose) — 83 PASS, 3 WARN, 0 FAIL
       WARN no default admin password (change it for: deskadmin (local site: WARN))
-      WARN test data clean (240 test row(s): users 73, jobs 138, stories 0, newsletter 29, options 0 (run clean-test-data.php))
+      WARN test data clean (384 test row(s): users 115, jobs 222, stories 0, newsletter 47, options 0 (run clean-test-data.php))
       WARN webhook route alive (status 400 (503 = not configured, route is there))
 
 == 3c. Suite smoke ==
 PASS  suite smoke — SUITE_SMOKE pass=192 fail=0
 
 == 4. Hermes AI setup ==
-PASS  hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh
+PASS  hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, list-memberships, headline-ab, comment-queue, front-page-placements, list-referrals, dunning-status, list-privacy-requests, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh
 PASS  hermes ai route — /blank-desk/v1/ai/catalog
 PASS  hermes service identity — user 6 with the hermes role
 PASS  hermes health payload — schema 7, editions 1
 PASS  hermes ai refuses anonymous — status 401
 PASS  hermes ai endpoint — no external model endpoint configured, by design: the 6 commands run in-process (proved by live-ai.php)
+PASS  generated command docs — COMMAND_DOCS pass=7 fail=0
 
 == 3. Unit suite ==
 PASS  unit tests — 77 passed, 0 failed
@@ -145,15 +146,15 @@ PASS  blank-desk-editorial/live-new-features.php — 13 passed, 0 failed
 PASS  blank-desk-editorial/live-quality.php — 6 passed, 0 failed
 PASS  blank-desk-editorial/live-related.php — 3 passed, 0 failed
 PASS  blank-desk-editorial/live-versioning.php — 2 passed, 0 failed
-PASS  blank-desk-grid/live-grid.php — 47 passed, 0 failed
+PASS  blank-desk-grid/live-grid.php — 49 passed, 0 failed
 PASS  blank-desk-grid/live-phase1.php — 15 passed, 0 failed
-PASS  blank-desk-grid/live-phase5.php — 38 passed, 0 failed
+PASS  blank-desk-grid/live-phase5.php — 41 passed, 0 failed
 PASS  blank-desk-guard/live-cwv.php — 5 passed, 0 failed
 PASS  blank-desk-guard/live-guard.php — 53 passed, 0 failed
 PASS  blank-desk-guard/live-headers.php — 3 passed, 0 failed
 PASS  blank-desk-mail/live-mail.php — 26 passed, 0 failed
 PASS  blank-desk-market/live-market.php — 4 passed, 0 failed
-PASS  blank-desk-mcp/live-mcp.php — 123 passed, 0 failed
+PASS  blank-desk-mcp/live-mcp.php — 140 passed, 0 failed
 PASS  blank-desk-media/live-media.php — 46 passed, 0 failed
 PASS  blank-desk-media/live-rights-auto.php — 3 passed, 0 failed
 PASS  blank-desk-media/live-rights.php — 8 passed, 0 failed
@@ -213,7 +214,7 @@ PASS  tests/live-frontpage.php — 7 passed, 0 failed
 PASS  tests/live-perf-db.php — 42 passed, 0 failed
 PASS  tests/live-perf.php — 16 passed, 0 failed
 PASS  tests/live-wall.php — 14 passed, 0 failed
-PASS  suite totals — 105 suites, 2192 passed, 0 failed
+PASS  suite totals — 105 suites, 2214 passed, 0 failed
 
 == 5. Release zips ==
 PASS  zips and checksums — 26 zips, 26 OK
@@ -229,13 +230,13 @@ WORKING  package, versions and settings — plugins, suite version, schema, tabl
 WORKING  plugin inventory — 26 blank-desk plugins, each listed above
 WORKING  doctor (docker-compose) — 83 PASS, 3 WARN, 0 FAIL
 WORKING  suite smoke — 19 submenu checks, top menus, REST OPTIONS/GET under 500, no PHP notices
-WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint
+WORKING  hermes ai setup — commands, route, service identity, health payload, anonymous refused, endpoint, generated docs
 WORKING  unit suite — tests/run.php
-WORKING  live suites — 105 suites, 2192 passed, 0 failed
+WORKING  live suites — 105 suites, 2214 passed, 0 failed
 WORKING  zip build and checksums — 26 zips, 26 checksum OK, 26 declared
 SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 196, failed 0, skipped 1
+passed 197, failed 0, skipped 1
 
 WHAT WORKS
   - package declared — 26 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations, blank-desk-grid, blank-desk-backup, blank-desk-market, blank-desk-wire, blank-desk-series, blank-desk-blocks, blank-desk-newsdesk, blank-desk-mcp
@@ -318,12 +319,13 @@ WHAT WORKS
   - plugin count — 26 reported, 26 declared
   - doctor (docker-compose) — 83 PASS, 3 WARN, 0 FAIL
   - suite smoke — SUITE_SMOKE pass=192 fail=0
-  - hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh
+  - hermes ai commands — search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, list-memberships, headline-ab, comment-queue, front-page-placements, list-referrals, dunning-status, list-privacy-requests, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh
   - hermes ai route — /blank-desk/v1/ai/catalog
   - hermes service identity — user 6 with the hermes role
   - hermes health payload — schema 7, editions 1
   - hermes ai refuses anonymous — status 401
   - hermes ai endpoint — no external model endpoint configured, by design: the 6 commands run in-process (proved by live-ai.php)
+  - generated command docs — COMMAND_DOCS pass=7 fail=0
   - unit tests — 77 passed, 0 failed
   - blank-desk-activity/live-activity-plugin.php — 19 passed, 0 failed
   - blank-desk-ads/live-ads.php — 55 passed, 0 failed
@@ -362,15 +364,15 @@ WHAT WORKS
   - blank-desk-editorial/live-quality.php — 6 passed, 0 failed
   - blank-desk-editorial/live-related.php — 3 passed, 0 failed
   - blank-desk-editorial/live-versioning.php — 2 passed, 0 failed
-  - blank-desk-grid/live-grid.php — 47 passed, 0 failed
+  - blank-desk-grid/live-grid.php — 49 passed, 0 failed
   - blank-desk-grid/live-phase1.php — 15 passed, 0 failed
-  - blank-desk-grid/live-phase5.php — 38 passed, 0 failed
+  - blank-desk-grid/live-phase5.php — 41 passed, 0 failed
   - blank-desk-guard/live-cwv.php — 5 passed, 0 failed
   - blank-desk-guard/live-guard.php — 53 passed, 0 failed
   - blank-desk-guard/live-headers.php — 3 passed, 0 failed
   - blank-desk-mail/live-mail.php — 26 passed, 0 failed
   - blank-desk-market/live-market.php — 4 passed, 0 failed
-  - blank-desk-mcp/live-mcp.php — 123 passed, 0 failed
+  - blank-desk-mcp/live-mcp.php — 140 passed, 0 failed
   - blank-desk-media/live-media.php — 46 passed, 0 failed
   - blank-desk-media/live-rights-auto.php — 3 passed, 0 failed
   - blank-desk-media/live-rights.php — 8 passed, 0 failed
@@ -430,7 +432,7 @@ WHAT WORKS
   - tests/live-perf-db.php — 42 passed, 0 failed
   - tests/live-perf.php — 16 passed, 0 failed
   - tests/live-wall.php — 14 passed, 0 failed
-  - suite totals — 105 suites, 2192 passed, 0 failed
+  - suite totals — 105 suites, 2214 passed, 0 failed
   - zips and checksums — 26 zips, 26 OK
   - a zip for every plugin — 26 in suite.json, 26 in dist
   - query-monitor is dev-only — absent from suite.json, plugins and dist

@@ -74,7 +74,7 @@ mcheck('ping', $out['status']===200 && array_key_exists('result',$out['data']??[
 // 6. tools/list
 $out=mcp_rpc('tools/list',[],$writeKey);
 $tools=array_column((array)($out['data']['result']['tools']??[]),null,'name');
-$need=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page','search-stories','create-draft','propose-revision','bulk-publish','get-editions','site-stats','list-jobs','list-job-queue','list-backups','list-ad-placements','newsletter-status','audit-tail','list-webhooks','list-failed-deliveries','replay-delivery','editorial-queue','list-issues','list-corrections','list-editorial-templates','editorial-calendar','list-revisions','find-duplicate-stories','list-flags','list-crowdfund','seo-status','readers-summary','list-social-jobs','media-status','security-status','list-compat-runs','activity-tail','login-log','mail-status','consent-status','get-presentations','newsdesk-status','market-status','wire-status','list-series','blocks-status','migration-status','list-redirects'];
+$need=['site-status','desk-directory','list-plugins','set-plugin-state','approve-story','publish-story','execute-plan','get-newspaper-layout','save-newspaper-layout','get-global-front-page','save-global-front-page','search-stories','create-draft','propose-revision','bulk-publish','get-editions','site-stats','list-jobs','list-job-queue','list-backups','list-ad-placements','newsletter-status','audit-tail','list-webhooks','list-failed-deliveries','replay-delivery','editorial-queue','list-issues','list-corrections','list-editorial-templates','editorial-calendar','list-revisions','find-duplicate-stories','list-flags','list-crowdfund','seo-status','readers-summary','list-social-jobs','media-status','security-status','list-compat-runs','activity-tail','login-log','mail-status','consent-status','get-presentations','newsdesk-status','market-status','wire-status','list-series','blocks-status','migration-status','list-redirects','list-memberships','headline-ab','comment-queue','front-page-placements','list-referrals','dunning-status','list-privacy-requests'];
 $missing=array_values(array_diff($need,array_keys($tools)));
 mcheck('tools-list-complete', $out['status']===200 && $missing===[] && count($tools)>=64, 'missing='.implode(',',$missing).' count='.count($tools));
 $schemaOk=true; foreach($tools as $t){ if(($t['inputSchema']['type']??'')!=='object'||!isset($t['inputSchema']['properties'])) $schemaOk=false; }
@@ -283,11 +283,128 @@ $reads=[
     'mail-status'=>['limit'=>5], 'consent-status'=>['limit'=>5], 'get-presentations'=>['edition'=>'global'],
     'newsdesk-status'=>[], 'market-status'=>[], 'wire-status'=>[], 'list-series'=>[], 'blocks-status'=>[],
     'migration-status'=>[], 'list-redirects'=>['limit'=>5],
+    'list-memberships'=>['limit'=>5], 'headline-ab'=>['limit'=>5], 'comment-queue'=>['limit'=>5],
+    'front-page-placements'=>['limit'=>5], 'list-referrals'=>['limit'=>5], 'dunning-status'=>['limit'=>5],
+    'list-privacy-requests'=>['limit'=>5],
 ];
 foreach($reads as $tool=>$args){
     $out=mcp_tool($adminKey,$tool,$args);
     mcheck('read-tool-'.$tool, !$out['isError'] && is_array($out['sc']), wp_json_encode($out['sc']));
 }
+
+// 20b. Job read tools never return raw payloads, targets or message data
+$probeSecret='mcp-private-'.$stamp.'-customer@example.test';
+$probePayload=wp_json_encode(['email'=>$probeSecret,'message'=>'private message '.$stamp]);
+$now=current_time('mysql',true);
+$wpdb->insert($wpdb->prefix.'bd_jobs',[
+    'kind'=>'mcp_probe','target'=>$probeSecret,'payload'=>$probePayload,'status'=>'done',
+    'external_id'=>$probeSecret,'attempts'=>1,'last_error'=>'probe error','created_at'=>$now,
+]);
+$probeJobId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'list-jobs',['kind'=>'mcp_probe','limit'=>5]);
+$probeJob=null;
+foreach((array)($out['sc']['jobs']??[]) as $j){ if((int)($j['id']??0)===$probeJobId){ $probeJob=$j; break; } }
+$probeJson=(string)wp_json_encode($out['sc']);
+mcheck('read-job-no-payload', !$out['isError'] && is_array($probeJob) && !array_key_exists('payload',$probeJob) && !array_key_exists('target',$probeJob) && !array_key_exists('external_id',$probeJob) && !str_contains($probeJson,$probeSecret) && ($probeJob['kind']??'')==='mcp_probe' && ($probeJob['status']??'')==='done' && ($probeJob['last_error']??'')==='probe error', $probeJson);
+
+$wpdb->insert($wpdb->prefix.'bd_jobs',[
+    'kind'=>'social_post','target'=>$probeSecret,'payload'=>$probePayload,'status'=>'planned',
+    'external_id'=>$probeSecret,'attempts'=>1,'last_error'=>'probe error','created_at'=>$now,
+]);
+$probeSocialId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'list-social-jobs',['status'=>'all','limit'=>20]);
+$probeSocial=null;
+foreach((array)($out['sc']['jobs']??[]) as $j){ if((int)($j['id']??0)===$probeSocialId){ $probeSocial=$j; break; } }
+$probeJson=(string)wp_json_encode($out['sc']);
+mcheck('read-social-job-no-payload', !$out['isError'] && is_array($probeSocial) && !array_key_exists('payload',$probeSocial) && !array_key_exists('target',$probeSocial) && !array_key_exists('external_id',$probeSocial) && !str_contains($probeJson,$probeSecret) && ($probeSocial['kind']??'')==='social_post' && ($probeSocial['last_error']??'')==='probe error', $probeJson);
+
+$wpdb->insert($wpdb->prefix.'bd_sched_items',[
+    'item_key'=>'mcp_probe_'.$stamp,'kind'=>'mcp_probe','target'=>$probeSecret,'payload'=>$probePayload,
+    'status'=>'done','attempts'=>1,'max_attempts'=>3,'outcome'=>'private outcome '.$stamp,
+    'last_error'=>'probe error','next_run_at'=>null,'created_at'=>$now,'updated_at'=>$now,
+]);
+$probeSchedId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'list-job-queue',['status'=>'done','limit'=>20]);
+$probeSched=null;
+foreach((array)($out['sc']['items']??[]) as $j){ if((int)($j['id']??0)===$probeSchedId){ $probeSched=$j; break; } }
+$probeJson=(string)wp_json_encode($out['sc']);
+mcheck('read-sched-job-no-payload', !$out['isError'] && is_array($probeSched) && !array_key_exists('payload',$probeSched) && !array_key_exists('target',$probeSched) && !array_key_exists('item_key',$probeSched) && !array_key_exists('outcome',$probeSched) && !str_contains($probeJson,$probeSecret) && !str_contains($probeJson,'private outcome '.$stamp) && isset($out['sc']['health']['counts']) && ($probeSched['kind']??'')==='mcp_probe' && ($probeSched['status']??'')==='done' && ($probeSched['last_error']??'')==='probe error', $probeJson);
+$wpdb->delete($wpdb->prefix.'bd_jobs',['id'=>$probeJobId]);
+$wpdb->delete($wpdb->prefix.'bd_jobs',['id'=>$probeSocialId]);
+$wpdb->delete($wpdb->prefix.'bd_sched_items',['id'=>$probeSchedId]);
+
+// 20c. Read surfaces for memberships, headline A/B, comments, placements, referrals, dunning and privacy requests
+$probeEdition='mcp-probe-'.$stamp;
+$wpdb->insert($wpdb->prefix.'bd_memberships',['user_id'=>$admin,'edition'=>$probeEdition,'role'=>'writer','languages'=>wp_json_encode(['en']),'sections'=>wp_json_encode(['economy'])]);
+$memberId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'list-memberships',['edition'=>$probeEdition,'limit'=>5]);
+$member=null; foreach((array)($out['sc']['memberships']??[]) as $m){ if((int)($m['id']??0)===$memberId){ $member=$m; break; } }
+$json=(string)wp_json_encode($out['sc']);
+$adminEmail=(string)get_userdata($admin)->user_email;
+mcheck('read-memberships', !$out['isError'] && is_array($member) && ($member['user_id']??0)===$admin && ($member['login']??'')===(string)get_userdata($admin)->user_login && ($member['role']??'')==='writer' && ($member['languages']??[])===['en'] && ($member['sections']??[])===['economy'] && !str_contains($json,$adminEmail), $json);
+$wpdb->delete($wpdb->prefix.'bd_memberships',['id'=>$memberId]);
+
+$oldVariants=get_post_meta($bulkId,'bd_headline_variants',true);
+$oldWinner=get_post_meta($bulkId,'bd_headline_winner',true);
+$oldClicks=get_option('bd_headline_clicks_'.$bulkId,null);
+update_post_meta($bulkId,'bd_headline_variants',['Headline A '.$stamp,'Headline B '.$stamp]);
+update_post_meta($bulkId,'bd_headline_winner',2);
+update_option('bd_headline_clicks_'.$bulkId,[1=>3,2=>5],false);
+$out=mcp_tool($adminKey,'headline-ab',['id'=>$bulkId]);
+$hb=$out['sc']['stories'][0]??[];
+mcheck('read-headline-ab', !$out['isError'] && ($out['sc']['count']??0)===1 && ($hb['story_id']??0)===$bulkId && count((array)($hb['variants']??[]))===2 && ($hb['variants'][0]['clicks']??-1)===3 && ($hb['variants'][1]['clicks']??-1)===5 && ($hb['winner']??0)===2 && ($hb['winner_headline']??'')==='Headline B '.$stamp && ($hb['clicks_total']??0)===8, wp_json_encode($out['sc']));
+if($oldVariants===''||$oldVariants===null) delete_post_meta($bulkId,'bd_headline_variants'); else update_post_meta($bulkId,'bd_headline_variants',$oldVariants);
+if($oldWinner===''||$oldWinner===null) delete_post_meta($bulkId,'bd_headline_winner'); else update_post_meta($bulkId,'bd_headline_winner',$oldWinner);
+if($oldClicks===null) delete_option('bd_headline_clicks_'.$bulkId); else update_option('bd_headline_clicks_'.$bulkId,$oldClicks,false);
+
+$commentEmail='mcp-comment-'.$stamp.'@example.test'; $commentIp='203.0.113.9';
+$cid=(int)wp_insert_comment(['comment_post_ID'=>$bulkId,'comment_author'=>'MCP Commenter','comment_author_email'=>$commentEmail,'comment_author_IP'=>$commentIp,'comment_content'=>'MCP comment '.$stamp,'comment_approved'=>0,'comment_date_gmt'=>current_time('mysql',true),'comment_type'=>'comment']);
+$out=mcp_tool($adminKey,'comment-queue',['limit'=>20]);
+$comment=null; foreach((array)($out['sc']['comments']??[]) as $c){ if((int)($c['id']??0)===$cid){ $comment=$c; break; } }
+$json=(string)wp_json_encode($out['sc']);
+mcheck('read-comment-queue', !$out['isError'] && is_array($comment) && ($comment['content']??'')==='MCP comment '.$stamp && ($comment['post_id']??0)===$bulkId && ($comment['status']??'')==='hold' && isset($out['sc']['counts']['pending']) && !str_contains($json,$commentEmail) && !str_contains($json,$commentIp), $json);
+wp_delete_comment($cid,true);
+
+$wpdb->insert($wpdb->prefix.'bd_placements',['edition'=>$probeEdition,'language'=>'en','slot'=>'top','story_ids'=>wp_json_encode([$bulkId]),'layout_token'=>'grid','scheduled_at'=>null]);
+$placementId=(int)$wpdb->insert_id;
+$out=mcp_tool($adminKey,'front-page-placements',['edition'=>$probeEdition,'language'=>'en','limit'=>5]);
+$placement=null; foreach((array)($out['sc']['placements']??[]) as $r){ if((int)($r['id']??0)===$placementId){ $placement=$r; break; } }
+mcheck('read-front-page-placements', !$out['isError'] && is_array($placement) && ($placement['slot']??'')==='top' && ($placement['story_ids']??[])===[$bulkId] && ($placement['story_count']??0)===1 && ($placement['layout']??'')==='grid' && isset($out['sc']['slots']), wp_json_encode($out['sc']));
+$wpdb->delete($wpdb->prefix.'bd_placements',['id'=>$placementId]);
+
+$refUid=(int)wp_insert_user(['user_login'=>'mcp.ref.'.$stamp,'user_email'=>'mcp.ref.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+update_user_meta($refUid,'bd_referral_count',999999);
+update_user_meta($refUid,'bd_referral_credit_days',60);
+update_user_meta($refUid,'bd_access_until','2030-01-01 00:00:00');
+update_user_meta($refUid,'bd_referred_by',$admin);
+$out=mcp_tool($adminKey,'list-referrals',['limit'=>5]);
+$top=$out['sc']['referrers'][0]??[];
+$json=(string)wp_json_encode($out['sc']);
+mcheck('read-referrals', !$out['isError'] && ($top['user_id']??0)===$refUid && ($top['count']??0)===999999 && ($top['credit_days']??0)===60 && ($top['access_until']??'')==='2030-01-01 00:00:00' && ($out['sc']['referred_total']??0)>=1 && ($out['sc']['reward_days']??0)>=1 && !str_contains($json,'mcp.ref.'.$stamp) && !array_key_exists('code',$top) && !array_key_exists('link',$top), $json);
+wp_delete_user($refUid);
+
+$dunUid=(int)wp_insert_user(['user_login'=>'mcp.dun.'.$stamp,'user_email'=>'mcp.dun.'.$stamp.'@example.invalid','user_pass'=>wp_generate_password(24,true,true),'role'=>'subscriber']);
+update_user_meta($dunUid,'bd_dunning',['attempts'=>2,'first_failed_at'=>time()-86400,'last_failed_at'=>time()+86400,'reason'=>'card declined','next_retry'=>time()-60,'status'=>'retrying','max'=>4]);
+$out=mcp_tool($adminKey,'dunning-status',['status'=>'retrying','limit'=>5]);
+$top=$out['sc']['rows'][0]??[];
+$json=(string)wp_json_encode($out['sc']);
+mcheck('read-dunning-status', !$out['isError'] && ($top['user_id']??0)===$dunUid && ($top['status']??'')==='retrying' && ($top['attempts']??0)===2 && ($top['max']??0)===4 && ($top['reason']??'')==='card declined' && ($top['due']??false)===true && ($out['sc']['counts']['due_now']??0)>=1 && !str_contains($json,'mcp.dun.'.$stamp) && isset($out['sc']['schedule']), $json);
+wp_delete_user($dunUid);
+
+$privEmail='mcp.privacy.'.$stamp.'@example.test'; $privAt=time();
+$privBefore=get_option('bd_privacy_requests',null);
+$privAll=is_array($privBefore)?$privBefore:[];
+$privAll[$privEmail]=['verified'=>false,'purpose'=>'erase','at'=>$privAt,'expires'=>time()+3600,'token_hash'=>'SENTINEL_HASH_'.$stamp];
+update_option('bd_privacy_requests',$privAll,false);
+$out=mcp_tool($adminKey,'list-privacy-requests',['limit'=>20]);
+$priv=null; foreach((array)($out['sc']['rows']??[]) as $r){ if(($r['at']??0)===$privAt && ($r['email_masked']??'')==='m***@example.test'){ $priv=$r; break; } }
+$json=(string)wp_json_encode($out['sc']);
+mcheck('read-privacy-requests', !$out['isError'] && is_array($priv) && ($priv['purpose']??'')==='erase' && ($priv['verified']??true)===false && !str_contains($json,$privEmail) && !str_contains($json,'SENTINEL_HASH_'.$stamp), $json);
+if(is_array($privBefore)) update_option('bd_privacy_requests',$privBefore,false); else delete_option('bd_privacy_requests');
+
+// Keep the probe story inside the newest 20 rows even when other tests run at the same time.
+$wpdb->update($wpdb->posts,['post_modified'=>current_time('mysql'),'post_modified_gmt'=>current_time('mysql',true)],['ID'=>$bulkId]);
+clean_post_cache($bulkId);
 
 // 21. Resources: front page, newspaper layout and story text
 $out=mcp_rpc('resources/list',[],$adminKey);

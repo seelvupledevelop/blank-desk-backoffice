@@ -280,7 +280,20 @@ if [ -n "${BD_AI_ENDPOINT:-}" ]; then
 else
   ok "hermes ai endpoint" "no external model endpoint configured, by design: the 6 commands run in-process (proved by live-ai.php)"
 fi
-area_end "hermes ai setup" "commands, route, service identity, health payload, anonymous refused, endpoint"
+# Generated command reference, MCP tool list and command catalog must match the schema.
+GEN_SCRIPT="$ROOT/scripts/generate-command-docs.php"
+if [ -f "$GEN_SCRIPT" ]; then
+  if [ "$MODE" = compose ]; then GEN_PATH=/bd-scripts/generate-command-docs.php; else GEN_PATH="$GEN_SCRIPT"; fi
+  GEN=$(wp_call eval-file "$GEN_PATH" check)
+  GLINE=$(printf '%s\n' "$GEN" | grep -E '^COMMAND_DOCS pass=[0-9]+ fail=[0-9]+' | tail -1)
+  case "$GLINE" in
+    *"fail=0"*) ok "generated command docs" "$GLINE";;
+    *) bad "generated command docs" "${GLINE:-no COMMAND_DOCS line}: $(printf '%s\n' "$GEN" | grep -E '^FAIL' | head -3 | tr '\n' ' ')";;
+  esac
+else
+  skp "generated command docs" "scripts/generate-command-docs.php is not here"
+fi
+area_end "hermes ai setup" "commands, route, service identity, health payload, anonymous refused, endpoint, generated docs"
 
 # ---------- 3. Unit suite ----------
 area "3. Unit suite"

@@ -213,6 +213,7 @@ add_action('plugins_loaded', function (): void {
         'schema' => ['type' => 'object', 'properties' => [
             'edition' => ['type' => 'string', 'description' => 'Edition date YYYY-MM-DD. Empty means latest edition.'],
             'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+            'dry_run' => ['type' => 'boolean'],
         ]],
         'handler' => function (array $args, int $uid): array|WP_Error {
             $edition = trim((string)($args['edition'] ?? ''));

@@ -19,67 +19,35 @@ Methods: `initialize`, `notifications/initialized` (202, no body), `ping`, `tool
 `prompts/list`, `prompts/get`. Batch arrays are accepted.
 Auth: `Authorization: Bearer <key>`. Missing, bad or revoked key → 401 with JSON-RPC error -32001. Over rate limit → 429.
 
-## Tools (64)
+## Tools
 
-16 come from the Hermes/Cowboy command registry (`blank-desk-automation`) and run through
-`bd_automation_run_ai_command()`, so the permission check, schema validation and audit
-row are the same as `/ai` and the admin screen:
+The full MCP tool list is generated from the single command schema
+(`bd_hermes_command_registry()`) and written to `docs/mcp-tools.md` by
+`scripts/generate-command-docs.php`. The check-all gate fails when the file is
+out of date. Do not edit the tool list by hand; run
+`sh scripts/generate-command-docs.sh` after a command changes.
 
-`search-stories`, `create-draft`, `propose-revision`, `bulk-approve`, `bulk-publish`,
-`plan-front-page`, `propose-placement`, `propose-paywall`, `queue-youtube-upload`,
-`queue-post`, `bulk-move-section`, `queue-newsletter`, `draft-newsletter`,
-`queue-morning-mail`, `get-editions`, `save-editions`.
+Each tool comes from one of two sources:
 
-11 are the first built-in tools:
+- a built-in tool of this plugin (the core tools, the read tools for each plugin's
+  main data, and the `replay-delivery` write tool); or
+- a registry command from `blank-desk-automation`, Grid Elements or another plugin.
 
-| Tool | Kind | Scope | What it does |
-|---|---|---|---|
-| `site-status` | read | read | WordPress/PHP version, schema, desks, plugin count, tool count |
-| `desk-directory` | read | read | Global desk and all local desks: code, country, city, languages |
-| `list-plugins` | read | admin | Installed plugins with version and active state (`all=true` for every plugin) |
-| `set-plugin-state` | destructive | admin | Activate or deactivate one `blank-desk-*` plugin. Needs `confirm=true` |
-| `approve-story` | write | write | Approve one story by ID (same check and audit as the editorial screen) |
-| `publish-story` | write | write | Publish one approved story by ID (same check and audit as the editorial screen) |
-| `execute-plan` | destructive | admin | Run one saved bulk approve or publish plan by `job_id` and `digest`. Needs `confirm=true` |
-| `get-newspaper-layout` | read | admin | Read one edition layout or the latest (`edition` optional). Admin or service scope `newspaper:read` |
-| `save-newspaper-layout` | write | admin | Save one edition layout (`edition`, `layout`). Admin or service scope `newspaper:write`; supports `dry_run` |
-| `get-global-front-page` | read | read | Read the Global desk front-page list: story IDs and rows (title, status, desk, URL) |
-| `save-global-front-page` | write | write | Save the Global desk front-page list from published story IDs. Admin or service scope `front:write`; supports `dry_run` |
-
-36 read tools and one webhook write tool cover every plugin's main data. They are read
-scope except `replay-delivery` (write, safe mode `confirm=true`). All accept `dry_run=true`.
-
-| Plugin | Tools |
-|---|---|
-| Core | `migration-status`, `list-redirects` |
-| Editorial | `editorial-queue`, `list-issues`, `list-corrections`, `list-editorial-templates`, `editorial-calendar`, `list-revisions`, `find-duplicate-stories`, `list-flags`, `list-crowdfund` |
-| Automation | `list-jobs`, `list-webhooks`, `list-failed-deliveries`, `replay-delivery` |
-| SEO | `seo-status` |
-| Readers | `readers-summary` |
-| Ads | `list-ad-placements` |
-| Distribution | `list-social-jobs` |
-| Media | `media-status` |
-| Guard | `security-status` |
-| Compat | `list-compat-runs` |
-| Activity | `activity-tail` |
-| Users | `login-log` |
-| Newsletter | `newsletter-status` |
-| Mail | `mail-status` |
-| Consent | `consent-status` |
-| StatDesk | `site-stats` |
-| Scheduler | `list-job-queue` |
-| Presentations | `get-presentations` |
-| Backup | `list-backups` |
-| Newsdesk | `newsdesk-status` |
-| Market | `market-status` |
-| Wire | `wire-status` |
-| Series | `list-series` |
-| Blocks | `blocks-status` |
-| Audit | `audit-tail` |
+Registry commands run through `bd_automation_run_ai_command()`, so the permission
+check, schema validation and audit row are the same as `/ai` and the admin screen.
+All tools accept `dry_run=true`; destructive tools and `replay-delivery` need
+`confirm=true`. The complete list, with source, kind, required scope, confirm flag,
+required params and description, is in `docs/mcp-tools.md`.
 
 Read tools return counts, rows and settings. They never return API keys, passwords,
 webhook secrets or full e-mail addresses. `mail-status` masks the address; `readers-summary`
-returns totals only; activity and login rows mask the IP address.
+returns totals only; activity and login rows mask the IP address. The job read tools
+(`list-jobs`, `list-job-queue`, `list-social-jobs`) return IDs, kinds, statuses, counts,
+attempts and errors only. They never return payloads, targets, external IDs or message text.
+`list-memberships` returns the user login but no e-mail address. `list-referrals` returns no
+e-mail addresses, codes or links. `dunning-status` returns no e-mail addresses. `list-privacy-requests`
+masks e-mail addresses and never returns tokens or token hashes. `comment-queue` omits e-mail
+and IP addresses.
 
 ## Resources
 
@@ -100,23 +68,29 @@ read rights. An unknown URI returns JSON-RPC error -32002.
 `prompts/list` returns ready newsroom jobs. `prompts/get` returns one user message that
 names the tools to call and the point where a write needs operator approval.
 
-- `morning-edition-review` — front page, queue, layout, newsletter and open jobs.
+- `morning-edition-review` — front page, placements, queue, layout, newsletter and open jobs.
 - `publish-approved-economy-stories` — find approved economy stories, plan `bulk-publish`, ask, then `execute-plan`.
 - `site-health-check` — site, schema, jobs, backups, security and statistics.
-- `editorial-queue-review` — queue, issues, corrections, deadlines, templates, duplicates.
+- `editorial-queue-review` — queue, comments, headline tests, placements, issues, corrections, deadlines, templates, duplicates.
 - `newsletter-campaign-review` — lists, campaigns, Morning mail, subscribers and mail delivery.
 - `webhook-triage` — failed deliveries and a guarded replay.
-- `backup-review`, `ads-placement-review`, `reader-billing-review`, `media-podcast-review`,
-  `social-queue-review`, `security-audit-review`, `newspaper-layout-review`, `suite-feature-review`.
+- `backup-review`, `ads-placement-review`, `media-podcast-review`, `social-queue-review`,
+  `security-audit-review`.
+- `reader-billing-review` — billing, subscriptions, referrals, dunning, privacy requests,
+  support, coupons and paywall.
+- `newspaper-layout-review` — editions, layout, placements and the Global front page.
+- `suite-feature-review` — SEO, presentations, newsdesk, memberships, market, wire, series,
+  blocks, consent and compat.
 
 ## One catalog for Hermes AI (MCP + how + webhooks)
 
 `GET /wp-json/blank-desk/v1/ai/catalog` is the single collection Hermes AI reads. Since
 version 2 it returns:
 
-- `commands` — every command Hermes can run. The 16 automation commands plus the 48 built-in
-  tools of this plugin, registered through `bd_hermes_commands`. Each row has name, description,
-  ability, kind, maps_to, schema and allowed.
+- `commands` — every command Hermes can run: the built-in tools of this plugin plus
+  automation, Grid Elements and plugin commands, registered through
+  `bd_hermes_commands`. The generated list is `docs/command-reference.md`. Each row
+  has name, description, ability, kind, maps_to, schema and allowed.
 - `mcp` — the how: endpoint, protocol, transport, methods, auth header and key creation,
   scopes, safety rules (safe mode, dry run, rate limit, audit), how steps, connect command,
   the full tools list, resources and prompts. No secrets. Comes from `bd_mcp_manifest()`.
@@ -190,7 +164,7 @@ happens without a valid key and the normal permission check.
 
 ## Checks
 
-`plugins/blank-desk-mcp/tests/live-mcp.php` — 123 checks: key hash at rest, 401/429,
+`plugins/blank-desk-mcp/tests/live-mcp.php` — 140 checks: key hash at rest, 401/429,
 initialize, notification 202, ping, tools list and schema, unknown method/tool codes,
 read/write/admin scope limits, list-plugins, safe mode, dry run, real plugin off/on,
 create-draft → propose-revision → approve → publish chain, bulk approve and bulk publish
