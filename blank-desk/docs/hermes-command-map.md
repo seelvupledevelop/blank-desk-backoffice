@@ -34,7 +34,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
   Stories, ads, paywall, media, consent, mail, social, newsletter, front page, newspaper
   layout/versions, editions, plugins, SEO, redirects, readers, newsdesk, market, wire, series,
   blocks, presentations, compat migration, backup, jobs and StatDesk all have write commands.
-- Command count: 105 commands in the registry (98 base + 7 Grid Elements).
+- Command count: 118 commands in the registry (111 base + 7 Grid Elements).
 
 ## Map by feature
 
@@ -80,6 +80,22 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `grid-restore` (write, grid:write) — restore one saved version as a new version.
 - Scopes: `grid:read`, `grid:plan`, `grid:write`. Guard falls back to stories:read, stories:plan, front:write when a new scope is not listed.
 - Hermes webhook: `POST /wp-json/blank-desk/v1/grid-webhook`, HMAC-SHA256 in `x-signature` over the raw body (secret `bdg_webhook_secret`, then `bd_webhook_secret_grid`, `bd_webhook_secret_hermes-grid`, `bd_webhook_secret`). Body `{"command":"grid-apply","params":{"key":"front","operations":[...],"note":"..."}}`. Actor: option `bdg_webhook_user`, else first administrator. Replay guard on body hash. Outbound event: `grid.updated`.
+
+### AI Desk (blank-desk-ai-desk)
+- `list-ai-roles` (read, ai:read) — list AI worker roles with level, desk, allowed commands, limits and active flag.
+- `get-ai-role` (read, ai:read) — read one AI worker role by role_key.
+- `save-ai-role` (write, ai:write) — create or update one AI worker role. Partial input keeps the other fields.
+- `list-ai-skills` (read, ai:read) — list AI skills in the WordPress skill registry.
+- `get-ai-skill` (read, ai:read) — read one AI skill by skill_key.
+- `save-ai-skill` (write, ai:write) — create or update one skill entry in the WordPress skill registry.
+- `sync-ai-skills` (write, ai:write) — upsert a list of skills sent by Hermes.
+- `list-ai-jobs` (read, ai:read) — list AI Desk jobs with state, role, skill, command and timestamps.
+- `get-ai-job` (read, ai:read) — read one AI Desk job by job_id.
+- `submit-ai-job` (write, ai:write) — submit one job for an AI role and skill. Use `target_command` for the command to run.
+- `approve-ai-job` (write, ai:approve) — approve one awaiting AI Desk job and run its command as the approver.
+- `reject-ai-job` (write, ai:approve) — reject one awaiting AI Desk job. The command never runs.
+- `get-ai-audit` (read, ai:read) — read AI Desk audit rows with filters.
+- Webhook: `POST /wp-json/blank-desk/v1/ai-desk/webhook`, HMAC-SHA256 in `x-signature`, optional `x-timestamp` within 300 seconds, secret `bd_ai_webhook_secret` (falls back to `bd_webhook_secret_ai`, `bd_webhook_secret_hermes`, `bd_webhook_secret`). Reads: `GET /ai-desk/jobs/{id}`, `GET /ai-desk/roles`, `GET /ai-desk/skills`. Outbound event: `ai.job_updated`.
 
 ### Story importance (blank-desk-story-importance)
 - `get-story-importance` (read, importance:read) — read score, tier, reasons, popup flag and homepage weight for one story.

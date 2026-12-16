@@ -803,7 +803,8 @@ function bd_rest_ai_catalog(WP_REST_Request $r): array {
     return $catalog;
 }
 function bd_rest_ai(WP_REST_Request $r): array|WP_Error {
-    $cmd=sanitize_key((string)$r['command']); $map=bd_hermes_command_registry();
+    $url=$r->get_url_params();
+    $cmd=sanitize_key((string)($url['command']??$r['command'])); $map=bd_hermes_command_registry();
     if(!isset($map[$cmd])) return new WP_Error('bd_unknown_command','Unknown command',['status'=>404]);
     $maps_to=(string)$map[$cmd]['maps_to']; $uid=bd_rest_actor();
     $params=$r->get_json_params(); if(!is_array($params)) $params=$r->get_params();

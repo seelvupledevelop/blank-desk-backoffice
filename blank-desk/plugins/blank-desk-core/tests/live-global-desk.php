@@ -19,7 +19,7 @@ gcheck('roster-36-cities',\EclecticEdition\BlankDesk\Editions::local_count()===3
 gcheck('all-desks-seeded',count($eds)===39 && in_array('global',$codes,true) && in_array('sydney',$codes,true) && in_array('tokyo',$codes,true) && in_array('rome',$codes,true), (string)count($eds));
 $sydney=null; foreach($eds as $e) if(($e['code']??'')==='sydney') $sydney=$e;
 gcheck('desk-country-city',is_array($sydney) && ($sydney['country']??'')==='Australia' && ($sydney['city']??'')==='Sydney');
-gcheck('schema-v8',(int)get_option('bd_schema_version',0)===8 && BD_SCHEMA_TARGET===8, 'v'.get_option('bd_schema_version'));
+gcheck('schema-v9',(int)get_option('bd_schema_version',0)===9 && BD_SCHEMA_TARGET===9, 'v'.get_option('bd_schema_version'));
 
 $dir=bd_directory();
 gcheck('directory-shape',($dir['roster_count']??0)===36 && ($dir['desk_count']??0)===38 && isset($dir['countries']['Italy']['Rome']) && isset($dir['countries']['Japan']['Tokyo']), wp_json_encode(['r'=>$dir['roster_count']??null,'d'=>$dir['desk_count']??null]));

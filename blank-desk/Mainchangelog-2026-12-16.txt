@@ -1219,3 +1219,84 @@ NOT TESTED
     only plugin copies and setup scripts were synced.
   * Hermes API/editorial policy docs were not regenerated for Eclectic; that
     belongs to Phase 7 of the plan.
+
+PHASE 2 — AI Desk plugin + skill registry (CortexDesk) — 2026-12-16
+========================================================================
+  Plan updated first (docs/AI-DESK-PLUGIN-PLAN.md, docs/ai-desk-plugin-plan.md):
+  AI Desk now has seven modules; added the Skill registry module, its commands
+  list-ai-skills / get-ai-skill / save-ai-skill / sync-ai-skills and the
+  GET /ai-desk/skills route. Hermes sends skill + skill_version; WordPress
+  stores the rule side and Hermes owns the prompt text.
+
+  Added plugin blank-desk-ai-desk v1.0.0 in
+  blank-desk-backoffice/blank-desk/plugins/blank-desk-ai-desk/.
+  * src/Policy.php: pure policy model (levels A/B/C, dangerous commands,
+    allowlists, skill binding and version, language, daily limit, dry-run only,
+    publish forbidden, stale policy).
+  * includes/store.php: four tables (bd_ai_roles, bd_ai_skills, bd_ai_jobs,
+    bd_ai_audit), caps bd_manage_ai_desk / bd_approve_ai / bd_view_ai_audit,
+    23 seeded roles, role and skill registries, settings, webhook and
+    execution users, uninstall cleanup.
+  * includes/audit.php: append-only write, filtered list, CSV export, purge and
+    daily retention cron.
+  * includes/policy.php: policy wrapper, daily job count, destructive command
+    check.
+  * includes/jobs.php: job submit, run, approve, reject, diff, state counts,
+    idempotency, ai.job_updated event.
+  * includes/bridge.php: REST routes /ai-desk/webhook, /ai-desk/jobs/{id},
+    /ai-desk/roles, /ai-desk/skills; HMAC-SHA256 signature, 300 second timestamp
+    window, body-hash replay guard, manifest filter.
+  * includes/commands.php: 13 commands list-ai-roles, get-ai-role, save-ai-role,
+    list-ai-skills, get-ai-skill, save-ai-skill, sync-ai-skills, list-ai-jobs,
+    get-ai-job, submit-ai-job, approve-ai-job, reject-ai-job, get-ai-audit.
+    submit-ai-job uses target_command because the automation runner injects the
+    route command name.
+  * includes/admin.php: Dashboard, Roles, Skills, Queue, Approvals, Audit and
+    Settings screens; admin-post handlers incl. CSV export.
+  * assets/admin.css, uninstall.php, readme.txt, tests/live-ai-desk.php.
+
+  Suite upgrade (0.2.0 -> 0.3.0, schema target 8 -> 9):
+  * VERSION, suite.json, core constant moved to 0.3.0 by scripts/version.sh.
+  * blank-desk-core migrate.php: schema target 9, v9 step creates the four AI
+    tables, blank-desk-ai-desk added to bd_plugin_dirs().
+  * blank-desk-guard: added scopes ai:read, ai:write, ai:approve.
+  * blank-desk-automation: added ai.job_updated event; fixed bd_rest_ai() so the
+    URL command wins over a JSON body command field.
+  * suite.json: added plugin entry and live test; core live test schema target
+    updated to 9.
+  * scripts/setup-fresh.sh, scripts/wpcli-setup.sh: activate new plugin.
+  * scripts/export-sellable.sh: exports Wordpress-AI-Desk--CortexDesk.
+  * docker-compose.staging.yml: mounts new plugin in wp, cli and cron.
+  * tests/run.php: requires src/Policy.php; 21 new AI policy checks.
+  * Regenerated docs/command-reference.md, docs/mcp-tools.md and
+    schemas/commands.json (118 commands, 118 MCP tools); added 13 commands to
+    docs/hermes-command-map.md; added docs/ai-desk-plugin.md.
+  * README.md, blank-desk/README.md, blank-desk-backoffice/README.md and
+    PLUGIN-FEATURES-LIST.md updated to 30 plugins, suite 0.3.0.
+  * Synced plugin, core, guard and automation changes plus activation lists into
+    wordpress-plain, wordpress-plain-optimize and saved-wordpress-plain.
+  * Rebuilt dist/: 30 zips and checksums. Rebuilt sellable library:
+    22 products and checksums including Wordpress-AI-Desk--CortexDesk.
+
+  Synced to Eclectic Edition and EclecticEdition-Hermes-Setup: plugin folder
+  added, setup.sh activation list updated, framework plugin changes synced;
+  plugin activated on the local Eclectic site and schema is at 9.
+
+TESTED
+  * php -l on all new and changed PHP files: passed.
+  * tests/run.php: 112 passed, 0 failed (21 new AI policy checks).
+  * Fresh temporary WordPress + MariaDB stack:
+    - live-ai-desk.php: 79 passed, 0 failed.
+    - migration v9 ran, schema to 9, four AI tables created.
+    - all seven AI Desk admin screens rendered without fatal.
+    - generate-command-docs.php write: pass 7 fail 0 (118 commands, 118 tools).
+  * Eclectic local site: live-ai-desk.php 79 passed, 0 failed.
+  * dist checksums: 30 zips OK; sellable checksums: 22 zips OK;
+    DEC-001 check OK (no tests/ or docs/ in sale zips).
+
+NOT TESTED
+  * No browser visual review of the seven AI Desk admin screens.
+  * Full plain stack (wordpress-plain/wordpress-plain-optimize) was not started;
+    only plugin copies and setup scripts were synced.
+  * Hermes API/editorial policy docs were not regenerated for Eclectic; that
+    belongs to Phase 7 of the plan.

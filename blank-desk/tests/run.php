@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__.'/../plugins/blank-desk-core/src/BlankDesk.php';
 require __DIR__.'/../plugins/blank-desk-story-importance/src/Model.php';
+require __DIR__.'/../plugins/blank-desk-ai-desk/src/Policy.php';
 use EclecticEdition\BlankDesk\{Editions,Sections,Routes,Slug,Workflow,Access,Idempotency,BulkPlan,Paywall,BillingFake,Podcast,Ads,Blocks,Search,Privacy,SocialJobs,VideoConsent,Sitemaps,Canonical,Redirects,ExportVerify,Plans,Prefs,Retention,BillingAdapter,StripeSignature,StripeEvent,StripeBilling};
 $fail=0;$ok=0;
 function check(string $n,bool $c){global $fail,$ok;echo($c?"PASS":"FAIL")." $n\n";$c?$ok++:$fail++;}
@@ -154,5 +155,47 @@ check('importance-popup-expired',!$M::shouldPopup($impRec,'publish','2031-01-01 
 check('importance-popup-draft',!$M::shouldPopup($impRec,'draft','2029-01-01 00:00:00'));
 $impRec['popup_allowed']=false;
 check('importance-popup-off',!$M::shouldPopup($impRec,'publish','2029-01-01 00:00:00'));
+
+
+// AI Desk pure policy model.
+$P='\EclecticEdition\BlankDesk\AiDesk\Policy';
+check('ai-level-valid',$P::validLevel('A')&&$P::validLevel('c')&&!$P::validLevel('Z'));
+check('ai-commands-normalise',$P::normalizeCommands("Get-Story, get-story, bad key!, *")===['get-story','badkey','*']||$P::normalizeCommands("get-story, get-story, search-stories, *")===['get-story','search-stories','*']);
+check('ai-commands-normalise-valid',$P::normalizeCommands("get-story-importance, set-story-importance, *")===['get-story-importance','set-story-importance','*']);
+check('ai-danger-default',$P::isDangerous('publish-story')&&$P::isDangerous('apply-correction')&&$P::isDangerous('delete-story')&&!$P::isDangerous('get-story-importance'));
+check('ai-danger-destructive',$P::isDangerous('custom-command',[],true));
+check('ai-publish-command',$P::isPublishCommand('bulk-publish')&&$P::isPublishCommand('schedule-story')&&!$P::isPublishCommand('get-story-importance'));
+$roleBase=['role_key'=>'r1','level'=>'A','active'=>true,'allowed_commands'=>['get-story-importance','search-stories'],'limits'=>['max_stories_per_day'=>5,'languages'=>['en'],'dry_run_only'=>false,'publish_forbidden'=>true],'policy_version'=>''];
+$pSafe=$P::evaluate($roleBase,null,'get-story-importance',[],[]);
+check('ai-policy-safe-auto',$pSafe['allowed']===true&&$pSafe['requires_approval']===false);
+$pBlocked=$P::evaluate($roleBase,null,'delete-story',[],[]);
+check('ai-policy-command-blocked',!$pBlocked['allowed']&&in_array('command_not_allowed',$pBlocked['reasons'],true));
+$pLevelB=$P::evaluate(array_merge($roleBase,['level'=>'B']),null,'get-story-importance',[],[]);
+check('ai-policy-level-b-approval',$pLevelB['allowed']===true&&$pLevelB['requires_approval']===true);
+$pLevelC=$P::evaluate(array_merge($roleBase,['level'=>'C']),null,'get-story-importance',[],[]);
+check('ai-policy-level-c-approval',$pLevelC['allowed']===true&&$pLevelC['requires_approval']===true);
+$pDanger=$P::evaluate(array_merge($roleBase,['allowed_commands'=>['*'],'limits'=>['max_stories_per_day'=>0,'languages'=>[],'dry_run_only'=>false,'publish_forbidden'=>false]]),null,'publish-story',[],[]);
+check('ai-policy-danger-needs-approval',$pDanger['allowed']===true&&$pDanger['requires_approval']===true&&$pDanger['dangerous']===true);
+$pPubForbid=$P::evaluate(array_merge($roleBase,['allowed_commands'=>['*']]),null,'publish-story',[],[]);
+check('ai-policy-publish-forbidden',!$pPubForbid['allowed']&&in_array('publish_forbidden',$pPubForbid['reasons'],true));
+$pLang=$P::evaluate($roleBase,null,'get-story-importance',['language'=>'fr'],[]);
+check('ai-policy-language',in_array('language_not_allowed',$pLang['reasons'],true));
+$pDry=$P::evaluate(array_merge($roleBase,['limits'=>['max_stories_per_day'=>0,'languages'=>[],'dry_run_only'=>true,'publish_forbidden'=>true]]),null,'get-story-importance',[],[]);
+check('ai-policy-dry-run-only',in_array('dry_run_only',$pDry['reasons'],true));
+$pLimit=$P::evaluate($roleBase,null,'get-story-importance',[],['today_jobs'=>5]);
+check('ai-policy-daily-limit',in_array('daily_limit',$pLimit['reasons'],true));
+$pStale=$P::evaluate(array_merge($roleBase,['policy_version'=>'old']),null,'get-story-importance',[],['site_policy_version'=>'new']);
+check('ai-policy-stale',in_array('stale_policy',$pStale['reasons'],true));
+$skillOk=['skill_key'=>'s1','active'=>true,'role_key'=>'r1','allowed_commands'=>['get-story-importance'],'prompt_version'=>'2'];
+$pSkill=$P::evaluate($roleBase,$skillOk,'get-story-importance',[],['skill_key'=>'s1','skill_version'=>'2']);
+check('ai-policy-skill-ok',$pSkill['allowed']===true);
+$pSkillVer=$P::evaluate($roleBase,$skillOk,'get-story-importance',[],['skill_key'=>'s1','skill_version'=>'1']);
+check('ai-policy-skill-version',in_array('skill_version_mismatch',$pSkillVer['reasons'],true));
+$pSkillRole=$P::evaluate($roleBase,array_merge($skillOk,['role_key'=>'r2']),'get-story-importance',[],['skill_key'=>'s1','skill_version'=>'2']);
+check('ai-policy-skill-role',in_array('skill_role_mismatch',$pSkillRole['reasons'],true));
+$pSkillMissing=$P::evaluate($roleBase,null,'get-story-importance',[],['skill_key'=>'s1','skill_missing'=>true]);
+check('ai-policy-skill-missing',in_array('skill_not_found',$pSkillMissing['reasons'],true));
+$pSkillCmd=$P::evaluate($roleBase,$skillOk,'search-stories',[],['skill_key'=>'s1','skill_version'=>'2']);
+check('ai-policy-skill-command',in_array('skill_command_not_allowed',$pSkillCmd['reasons'],true));
 
 echo "\n$ok passed, $fail failed\n";exit($fail?1:0);

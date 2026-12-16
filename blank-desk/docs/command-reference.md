@@ -3,8 +3,8 @@
 Generated from the single command schema (`bd_hermes_command_registry()`) by
 `scripts/generate-command-docs.php`. Do not edit by hand.
 
-- Commands: 105
-- Read: 55, write: 38, plan: 5, destructive: 7
+- Commands: 118
+- Read: 62, write: 44, plan: 5, destructive: 7
 - Call a command with `POST /wp-json/blank-desk/v1/ai/{command}`, as an MCP tool with the same name,
   or from the Blank Desk automation screen.
 - Every call checks permission and schema, accepts `dry_run=true`, and writes one audit row
@@ -13,6 +13,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | Command | Kind | Ability | Required params | Description |
 |---|---|---|---|---|
 | `activity-tail` | read | activity:read | — | Read the newest activity rows and the per-event totals for a day window. |
+| `approve-ai-job` | write | ai:approve | `job_id` | Approve one awaiting AI Desk job and run its command as the approver. Needs human approval rights. |
 | `approve-placement` | write | ads:approve | `id` | Approve one pending ad placement creative. Operator action. |
 | `approve-story` | write | stories:approve | `id` | Approve one story by ID. Same permission check and audit row as the editorial screen. |
 | `audit-tail` | read | audit:read | — | Read the newest audit rows. Filter by target, action or outcome. No arguments are stored in the audit table. |
@@ -36,6 +37,10 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `execute-plan` | destructive | stories:execute | `job_id`, `digest` | Run one saved bulk approve or publish plan by job_id and digest. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `find-duplicate-stories` | read | stories:read | `title` | Find stories that look like a duplicate of a title. |
 | `front-page-placements` | read | front:read | — | List QuillDesk front-page placement slots: desk, language, slot, story IDs, layout and schedule. Filter by desk or language. |
+| `get-ai-audit` | read | ai:read | — | Read AI Desk audit rows with filters: role, skill, job, story, command, actor type, state, days and limit. |
+| `get-ai-job` | read | ai:read | `job_id` | Read one AI Desk job by job_id. |
+| `get-ai-role` | read | ai:read | `role_key` | Read one AI worker role by role_key. |
+| `get-ai-skill` | read | ai:read | `skill_key` | Read one AI skill by skill_key. |
 | `get-editions` | read | editions:read | — | Read the saved edition registry. |
 | `get-global-front-page` | read | front:read | — | Read the Global desk front-page list: story IDs and their titles, status, desk and URL. |
 | `get-newspaper-layout` | read | newspaper:read | — | Read the newspaper layout for one edition (YYYY-MM-DD) or the latest edition. Admin or a service identity with the newspaper:read scope. |
@@ -50,6 +55,9 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `grid-worksheet` | read | grid:read | `key` | Read one page as a grid worksheet: cells A1 to F4, elements, types, sections, recent stories with pin marks, ad cells. Writes nothing. |
 | `headline-ab` | read | stories:read | — | Read QuillDesk headline A/B tests: variants, clicks and winner for one story, or recent stories with variants. |
 | `list-ad-placements` | read | ads:read | — | List EmberDesk ad placements, the slot registry and the ads.txt body. |
+| `list-ai-jobs` | read | ai:read | — | List AI Desk jobs with state, role, skill, command and timestamps. |
+| `list-ai-roles` | read | ai:read | — | List AI worker roles with level, desk, allowed commands, limits and active flag. |
+| `list-ai-skills` | read | ai:read | — | List AI skills in the WordPress skill registry with role binding, allowed commands, prompt version and source. |
 | `list-backups` | read | backups:read | — | List SafeDesk backups with kind, status, size, checksum and time, plus the backup settings. No file paths. |
 | `list-compat-runs` | read | compat:read | — | Read BridgeDesk migration runs and the legacy compatibility map. |
 | `list-corrections` | read | stories:read | — | Read the public corrections log, newest first. |
@@ -93,12 +101,15 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `queue-youtube-upload` | write | media:upload | `media_id` | Queue a private YouTube upload job. |
 | `reader-set-status` | write | readers:write | `user_id`, `status` | Set one reader subscription status (paid, free or expired) through the entitlement path. |
 | `readers-summary` | read | readers:read | — | Read HarborDesk reader status: newsletter totals, Stripe mode and health, support and donation totals, coupons, micropay and paywall settings. No reader addresses or keys. |
+| `reject-ai-job` | write | ai:approve | `job_id` | Reject one awaiting AI Desk job. The command never runs. Needs human approval rights. |
 | `reject-placement` | write | ads:reject | `id` | Reject one ad placement creative. Operator action. |
 | `replay-delivery` | write | webhooks:manage | `id` | Put one failed webhook delivery back in the queue with a fresh attempt count. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `restore-layout-version` | destructive | newspaper:write | `edition`, `version` | Restore one saved newspaper layout version as the active layout. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `retry-job` | write | jobs:write | `id` | Retry one failed, refused or cancelled background job item. |
 | `run-migration` | destructive | compat:write | `rows` | Apply legacy rows into bd_story posts and redirects. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `run-newsdesk` | write | newsdesk:write | `desk` | Trigger one local news desk for one day: queue the collect job, run workers and return the summary. |
+| `save-ai-role` | write | ai:write | `role_key` | Create or update one AI worker role. Partial input keeps the other fields. |
+| `save-ai-skill` | write | ai:write | `skill_key` | Create or update one skill entry in the WordPress skill registry. Hermes keeps the prompt text; this stores the role binding, allowed commands and prompt version. |
 | `save-blocks-settings` | write | blocks:write | — | Save block settings: the look, the list of switched-off blocks, or one tape place. |
 | `save-editions` | write | editions:save | `editions` | Save the edition registry from a list of edition objects. |
 | `save-global-front-page` | write | front:write | `ids` | Save the Global desk front-page list as published story IDs in display order. Global list only; desk front pages are separate. Admin or a service identity with the front:write scope. Supports dry_run=true. |
@@ -114,6 +125,8 @@ Generated from the single command schema (`bd_hermes_command_registry()`) by
 | `site-stats` | read | stats:read | — | Read site statistics: views per story, desk and language, StatDesk geo and heat totals, most read stories and conversion counts. No personal data. |
 | `site-status` | read | site:read | — | Read site health: WordPress and PHP version, plugin counts, schema version, desks, tools. |
 | `statdesk-refresh` | write | stats:write | — | Recompute the StatDesk totals for the last 30 days and save the summary cache. |
+| `submit-ai-job` | write | ai:write | `role_key`, `target_command` | Submit one job for an AI role and skill. Use target_command for the command to run (the REST command name is submit-ai-job). The policy check decides: run now (level A safe), wait for human approval (level B/C or dangerous command) or block. |
+| `sync-ai-skills` | write | ai:write | `skills` | Upsert a list of skills sent by Hermes. Each item needs skill_key; other fields are optional. Returns created, updated and invalid counts. |
 | `trigger-backup` | destructive | backup:write | — | Create one site backup now. Safe mode: pass confirm=true. Supports dry_run=true. |
 | `wire-refresh` | write | wire:write | — | Refresh wire data caches: clears exchange rate and weather transients and records the refresh time. |
 | `wire-status` | read | wire:read | — | Read Wire editions and the local strip parts (date, name day, issue). No remote weather or rate call. |

@@ -1,7 +1,7 @@
 {
   "name": "WordPress Plain Backend",
-  "suite_version": "0.2.0",
-  "schema_target": 8,
+  "suite_version": "0.3.0",
+  "schema_target": 9,
   "php": "8.2",
   "wordpress": "6.5",
   "plugins": [
@@ -120,6 +120,10 @@
     {
       "dir": "blank-desk-story-importance",
       "test": "tests/live-story-importance.php"
+    },
+    {
+      "dir": "blank-desk-ai-desk",
+      "test": "tests/live-ai-desk.php"
     }
   ],
   "tables": [

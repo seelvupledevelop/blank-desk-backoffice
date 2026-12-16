@@ -59,6 +59,7 @@ export_one blank-desk-grid  Wordpress-Grid-Elements--GridDesk "Grid Elements"
 export_one blank-desk-antispam Wordpress-Anti-Spam--SpamDesk "Anti-Spam"
 export_one blank-desk-ad-tracker-notice Wordpress-Ad-Tracker-Notice--ClearDesk "Ad & Tracker Notice"
 export_one blank-desk-story-importance Wordpress-Story-Importance--PulseDesk "Story Importance"
+export_one blank-desk-ai-desk Wordpress-AI-Desk--CortexDesk "AI Desk"
 
 cd "$LIB/dist"
 for z in *.zip; do

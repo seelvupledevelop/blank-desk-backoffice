@@ -83,6 +83,19 @@
         "grid-restore",
         "approve-placement",
         "reject-placement",
+        "list-ai-roles",
+        "get-ai-role",
+        "save-ai-role",
+        "list-ai-skills",
+        "get-ai-skill",
+        "save-ai-skill",
+        "sync-ai-skills",
+        "list-ai-jobs",
+        "get-ai-job",
+        "submit-ai-job",
+        "approve-ai-job",
+        "reject-ai-job",
+        "get-ai-audit",
         "trigger-backup",
         "save-blocks-settings",
         "run-migration",
@@ -110,5 +123,5 @@
         "wire-refresh"
     ],
     "ai_aliases": [],
-    "count": 105
+    "count": 118
 }

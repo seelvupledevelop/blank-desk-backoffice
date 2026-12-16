@@ -1,7 +1,9 @@
 # AI Desk plugin family — build plan
 
 Date: 2026-12-16
-Status: plan only. No plugin code is built yet.
+Status: Phase 1 and Phase 2 built. `blank-desk-story-importance` (PulseDesk) and
+`blank-desk-ai-desk` (CortexDesk) are in the plain suite, sellable library,
+Eclectic Edition and Hermes Setup. Suite is 0.3.0; schema target is 9.
 
 ## 1. Goal
 
@@ -68,7 +70,7 @@ Every plugin must work alone, with any theme:
 ### 3.1 `blank-desk-ai-desk` — AI Desk (`CortexDesk`)
 
 The WordPress side of Hermes. It gives AI workers a safe path to read and change
-newsroom data. It has six modules.
+newsroom data. It has seven modules.
 
 **Module: Role registry**
 - One record per AI worker role: key, label, level (A, B, C), desk (or `all`),
@@ -80,6 +82,25 @@ newsroom data. It has six modules.
   `bd_manage_ai_desk`.
 - Storage: table `wp_bd_ai_roles`. Seed roles from the existing role list on
   first install, but keep them editable.
+
+**Module: Skill registry**
+- A skill is one AI procedure, for example `headline-draft` or
+  `importance-classify`. Hermes owns the skill prompt and runs the AI.
+  WordPress keeps the rule side: which role may use the skill, which commands
+  the skill may call, and which prompt version is current.
+- Fields: skill key, name, description, role key (empty means any role),
+  allowed commands, prompt version, source (`hermes` or `local`), active flag,
+  timestamps.
+- Commands: `list-ai-skills`, `get-ai-skill`, `save-ai-skill`,
+  `sync-ai-skills` (Hermes sends its skill list; WordPress upserts by skill key).
+- Hermes sends `skill` and `skill_version` with each job. The policy check stops
+  the job when the skill is missing, inactive, not allowed for the role, or the
+  version is stale.
+- Screen: **AI Desk > Skills** — list, add, edit, deactivate. Capability:
+  `bd_manage_ai_desk`.
+- Storage: table `wp_bd_ai_skills`.
+- One source of truth: Hermes holds the prompt text, WordPress holds the
+  binding and the version. Sync, never copy by hand.
 
 **Module: Task queue**
 - Receives jobs from Hermes or from an admin action.
@@ -110,6 +131,7 @@ newsroom data. It has six modules.
     pattern.
   - `GET /ai-desk/jobs/{id}` — job state, for Hermes polling.
   - `GET /ai-desk/roles` — active roles and levels, read only.
+  - `GET /ai-desk/skills` — active skills and versions, read only.
 - Commands join the existing command registry when `blank-desk-automation` is
   active, and the MCP tool list when `blank-desk-mcp` is active. Do not add a
   second write path.
@@ -117,8 +139,10 @@ newsroom data. It has six modules.
   `story.importance_changed`, `story.corrected`, `popup.requested`,
   `popup.shown`, `popup.dismissed`, `homepage.changed`.
 - Commands in this plugin: `list-ai-roles`, `get-ai-role`, `save-ai-role`,
-  `list-ai-jobs`, `get-ai-job`, `approve-ai-job`, `reject-ai-job`,
-  `get-ai-audit`.
+  `list-ai-skills`, `get-ai-skill`, `save-ai-skill`, `sync-ai-skills`,
+  `list-ai-jobs`, `get-ai-job`, `submit-ai-job`, `approve-ai-job`,
+  `reject-ai-job`, `get-ai-audit`.
+- Guard scopes added: `ai:read`, `ai:write`, `ai:approve`.
 
 **Module: Audit log**
 - Append-only. One row for every AI action, approval, rejection and block.
@@ -347,8 +371,9 @@ Recommended answer is listed first.
    `bd_approve_ai`.
 4. Publish rule: no AI role can publish without approval, at any level.
 5. Release version: all six start at 1.0.0 and they move together.
-6. Plain Global release: bump suite to 0.2.0 and schema target to 7 when the
-   first plugin lands. Bump again only when tables change.
+6. Plain Global release: suite 0.2.0 / schema 8 shipped Story Importance; suite
+   0.3.0 / schema 9 ships AI Desk with the four AI tables. Bump again only when
+   tables change.
 7. Translation links for corrections: use the project's existing link group;
    manual pick when absent.
 8. Fact-check language: neutral method, no country names in the method text.

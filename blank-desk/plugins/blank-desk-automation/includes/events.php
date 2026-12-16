@@ -81,6 +81,7 @@ function bd_events_catalog(): array {
         'ad.placement_proposed'=>'An ad placement was proposed.',
         'grid.updated'=>'A page grid was saved (key, version, element count).',
         'story.importance_changed'=>'Score, tier, popup flag or homepage weight changed for one story.',
+        'ai.job_updated'=>'An AI Desk job changed state (queued, awaiting approval, approved, rejected, done, failed or blocked).',
     ];
 }
 
