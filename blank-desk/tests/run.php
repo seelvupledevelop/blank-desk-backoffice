@@ -199,6 +199,34 @@ check('ai-policy-skill-missing',in_array('skill_not_found',$pSkillMissing['reaso
 $pSkillCmd=$P::evaluate($roleBase,$skillOk,'search-stories',[],['skill_key'=>'s1','skill_version'=>'2']);
 check('ai-policy-skill-command',in_array('skill_command_not_allowed',$pSkillCmd['reasons'],true));
 
+// AI Desk Hermes map: known commands only, every role allowlisted, no wildcard role.
+$bdRoot=dirname(__DIR__);
+$aiMap=json_decode((string)@file_get_contents($bdRoot.'/hermes/ai-desk-map.json'),true);
+$aiSchema=json_decode((string)@file_get_contents($bdRoot.'/plugins/blank-desk-automation/schemas/commands.json'),true);
+$aiKnown=is_array($aiSchema['commands']??null)?array_fill_keys(array_map('strval',$aiSchema['commands']),true):[];
+$aiRoles=is_array($aiMap['roles']??null)?$aiMap['roles']:[];
+$aiSkills=is_array($aiMap['skills']??null)?$aiMap['skills']:[];
+$aiUnknown=[];$aiMissing=[];$aiWild=[];
+foreach($aiRoles as $rk=>$rs){
+  $allowed=is_array($rs['allowed_commands']??null)?$rs['allowed_commands']:null;
+  if($allowed===null||$allowed===[]){$aiMissing[]=(string)$rk;continue;}
+  foreach($allowed as $cmd){
+    $cmd=(string)$cmd;
+    if($cmd==='*'){$aiWild[]=(string)$rk;continue;}
+    if($aiKnown!==[]&&!isset($aiKnown[$cmd]))$aiUnknown[]=(string)$rk.':'.$cmd;
+  }
+}
+foreach($aiSkills as $sk=>$ss){
+  $allowed=is_array($ss['allowed_commands']??null)?$ss['allowed_commands']:[];
+  foreach($allowed as $cmd){
+    $cmd=(string)$cmd;
+    if($aiKnown!==[]&&!isset($aiKnown[$cmd]))$aiUnknown[]=(string)$sk.':'.$cmd;
+  }
+}
+check('ai-map-known-commands',$aiRoles!==[]&&$aiKnown!==[]&&$aiUnknown===[]);
+check('ai-map-role-allowlists',$aiRoles!==[]&&$aiMissing===[]);
+check('ai-map-no-wildcard-roles',$aiRoles!==[]&&$aiWild===[]);
+
 // Breaking Popup pure model.
 $PM='\\EclecticEdition\\BlankDesk\\BreakingPopup\\Model';
 check('popup-tier-valid',$PM::validTier('breaking')&&!$PM::validTier('urgent'));

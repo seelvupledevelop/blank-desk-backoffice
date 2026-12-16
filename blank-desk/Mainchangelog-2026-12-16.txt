@@ -1474,3 +1474,20 @@ TESTED
 
 NOT TESTED
   * No browser visual check of the AI Desk Roles screen.
+
+================================================================================
+2026-12-16 — Plain-suite guard for Hermes AI Desk role map
+================================================================================
+WHY
+  * Keep hermes/ai-desk-map.json from regressing to unknown commands, missing
+    role allowlists or wildcard roles.
+
+CHANGED
+  * tests/run.php: new pure checks ai-map-known-commands,
+    ai-map-role-allowlists and ai-map-no-wildcard-roles. They compare role and
+    skill commands with plugins/blank-desk-automation/schemas/commands.json.
+
+TESTED
+  * tests/run.php: 127 passed, 0 failed.
+  * Mutation check on temp copies: unknown command, missing role allowlist and
+    wildcard role each fail the matching check.
