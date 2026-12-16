@@ -885,3 +885,258 @@ VERIFIED
 
 NOT TESTED
   * Clean-room install (skipped by both gates). No browser test. No deploy.
+
+================================================================================
+2026-12-16 — Backend Plain + Hermes AI backup zip and newspaper themes (BK-001, TH-001)
+================================================================================
+WHY
+  * Operator asked for a first portable backup of the plain backend and Hermes AI
+    setup in a zip for other newspapers, then the themes for that newspaper.
+
+CHANGED
+  * themes/blank-desk-news/ (new): modern newspaper theme. Header/nav/search,
+    lead hero, card sections, single story with dek and reading time, archives,
+    search, 404, comments, sidebar and footer widgets. Prints ad slots
+    front_top/front_rail/front_bottom and the grid page template safely.
+  * themes/blank-desk-broadsheet/ (new): classic broadsheet theme. Cream paper,
+    centered serif masthead, double rules, dense front page, narrow single
+    column with drop cap. Same guarded plugin integration.
+  * themes/README.md (new): theme notes and zip build commands.
+  * exports/Wordpress-Plain-Backend-Hermes.zip (new): portable package with
+    wordpress.tar.gz, 26 Blank Desk plugins (site code; no plugin tests/docs),
+    both themes, support docs/scripts/tests, plain.sql.gz, docker-compose.yml,
+    .env.example, setup.sh, install-hermes.sh, make-instance.sh, README.md,
+    HERMES-AI-SETUP.md. Default ports 8399/3328/8028.
+  * exports/Blank-Desk-News.zip, exports/Blank-Desk-Broadsheet.zip,
+    exports/checksums.txt, exports/README.md (new).
+  * install-hermes.sh: print the full key line (KEY <id> <key>) instead of only
+    the last line, so the operator sees the key once.
+
+VERIFIED
+  * PHP lint OK for all 30 theme PHP files (Docker php -l).
+  * Extracted the backup zip to /tmp and ran sh setup.sh on ports
+    8499/3418/8127: PLAIN_SETUP_OK http://127.0.0.1:8499; 26 plugins active;
+    blank-desk-news active; front page 200 with grid (bdg-grid) and theme
+    header/footer; routed story 200 with entry title, content and bd-story.
+  * Switched to blank-desk-broadsheet: front 200 with grid + masthead; single
+    story 200 with single-column; posts front page 200 (front-lead, story-grid);
+    blank-desk-news posts front page 200 (lead-section, card-grid); theme CSS/JS
+    200.
+  * install-hermes.sh on the extracted package: created admin key, printed
+    KEY line, catalog {"commands":101,"tools":101,"resources":6,"prompts":14};
+    POST /wp-json/blank-desk/v1/mcp tools/list with Bearer key -> 200, 101 tools.
+  * make-instance.sh created a second folder with copied files and quoted
+    BD_SITE_TITLE.
+  * unzip -tq OK for all 3 zips; sha256sum -c OK (3/3).
+  * Temp verify stack wiped and /tmp folders removed; existing stacks untouched.
+
+NOT TESTED
+  * No browser or screenshot review of the themes.
+  * No theme upload through the admin UI (zips checked for correct folder root
+    and the same theme files were activated with WP-CLI).
+  * No full second install from make-instance.sh.
+  * No restore from plain.sql.gz.
+  * No push or deploy.
+
+================================================================================
+2026-12-16 — Operator notes for older 71 commands; command map and README pointers (HG-305)
+================================================================================
+WHY
+  * Operator asked for operator notes for the older 71 commands and for the
+    command map and README to say where the map and notes live.
+
+CHANGED
+  * docs/operator-command-notes.md (new): notes for all 71 older commands,
+    grouped by feature, with tables (kind, ability, input) and short steps,
+    audit rows and error codes. All 71 older commands are named.
+  * docs/operator-release-notes-2026-12-16.md: links the older-command notes;
+    the dry_run bullet now says MCP checks confirm=true first, so MCP previews
+    need confirm=true with dry_run=true.
+  * docs/hermes-command-map.md: names its file path and README, links
+    operator-command-notes.md, docs list updated.
+  * README.md (blank-desk-backoffice/blank-desk): new AI and MCP pointer section
+    with command map, operator notes, generated lists and the rebuild script;
+    docs line updated. blank-desk-backoffice/README.md and workspace README.md:
+    pointer lines updated. docs/architecture/README.md: new doc row.
+  * Doc copies synced to wordpress-plain-optimize/support/docs and
+    saved-wordpress-plain/support/docs.
+
+VERIFIED
+  * Generator check: COMMAND_DOCS pass=7 fail=0 (map names 101 commands,
+    generated files match the registry).
+  * Checked all 71 older commands are named in operator-command-notes.md.
+
+NOT TESTED
+  * No code change. No full check-all run. No new browser test.
+
+================================================================================
+
+================================================================================
+2026-12-16 — Eclectic Edition project instance from backup package (EE-001)
+================================================================================
+WHY
+  * Operator asked to create a new project called "Eclectic Edition" and keep
+    the created Plain WordPress backend intact.
+
+CHANGED
+  * eclectic-edition/ (new): new project made from exports/Wordpress-Plain-Backend-Hermes.zip.
+    Own Docker project `eclectic-edition`, own database volume, uploads and ports.
+    Folder holds the package (WordPress unpacked, 26 plugins, two themes, support,
+    scripts, plain.sql.gz).
+  * eclectic-edition/.env (new, local): COMPOSE_PROJECT_NAME=eclectic-edition,
+    BD_HTTP_PORT=8399, BD_HOST_DB_PORT=3328, BD_HOST_MAIL_PORT=8028,
+    BD_SITE_URL=http://127.0.0.1:8399, BD_SITE_TITLE="Eclectic Edition".
+  * .gitignore: ignore eclectic-edition/.env and eclectic-edition/wordpress/wp-content/bd-keys.php.
+  * Existing wordpress-plain (8199), wordpress-plain-optimize (8299), saved-wordpress-plain,
+    exports/ zips and themes/ stayed untouched.
+
+VERIFIED
+  * sh setup.sh in eclectic-edition ended with PLAIN_SETUP_OK http://127.0.0.1:8399.
+  * Front page http://127.0.0.1:8399/ -> 200, <title>Eclectic Edition</title>, grid markup present.
+  * WP: blogname Eclectic Edition, home http://127.0.0.1:8399, active theme blank-desk-news,
+    26 active blank-desk-* plugins (including blank-desk-grid and blank-desk-mcp).
+  * Containers healthy: eclectic-edition-wp-1 (8399), db-1 (3328), mail-1 (8028).
+  * Existing stacks still running on 8181, 8199, 8299.
+
+NOT TESTED
+  * Did not run install-hermes.sh in the new project yet.
+  * No browser view. No push or deploy.
+
+================================================================================
+2026-12-16 — Move Eclectic Edition to operator folder, Hermes AI, chat record (EE-002)
+================================================================================
+WHY
+  * Operator created /home/sethbillionaire/Programming/01 - Projects/EclecticEdition/
+    and asked to continue work there, record project chats as .md, and copy a
+    new Plain WordPress Desk and Hermes AI setup there.
+
+CHANGED
+  * Moved the earlier prototype from Wordpress-Plain-Global/eclectic-edition into
+    /home/sethbillionaire/Programming/01 - Projects/EclecticEdition/ (same Docker
+    project eclectic-edition, same ports 8399/3328/8028, same DB volume).
+  * Removed the temporary eclectic-edition ignore lines from Wordpress-Plain-Global/.gitignore.
+  * EclecticEdition/CHATS.md (new): record of chats 1-4 and current state.
+  * EclecticEdition/PROJECT.md (new): working guide (start, files, Hermes, themes).
+  * EclecticEdition/README.md: added Eclectic Edition header and pointers.
+  * EclecticEdition/.gitignore (new): .env, .hermes-key, bd-keys.php, *.log.
+  * EclecticEdition/.hermes-key (new, local, mode 600): Hermes admin MCP key.
+
+VERIFIED
+  * sh install-hermes.sh in EclecticEdition: PLAIN_SETUP_OK http://127.0.0.1:8399;
+    KEY created (saved privately); catalog {"commands":101,"tools":101,"resources":6,"prompts":14}.
+  * MCP POST /wp-json/blank-desk/v1/mcp tools/list with Bearer key -> 200, 101 tools.
+  * Front page 200, title Eclectic Edition, grid markup present; theme blank-desk-news;
+    26 active blank-desk-* plugins.
+  * Containers healthy: eclectic-edition-wp-1 (8399), db-1 (3328), mail-1 (8028).
+  * Existing wordpress-plain (8199), wordpress-plain-optimize (8299), staging (8181) untouched.
+
+NOT TESTED
+  * No browser view. No real AI provider or Stripe credentials. No push or deploy.
+
+================================================================================
+2026-12-16 — Blank Desk Anti-Spam plugin (Akismet replacement) created and installed (SPAM-001)
+================================================================================
+WHY
+  * Operator asked for a from-scratch replacement for Akismet with comment and
+    contact form protection, machine-learning accuracy, quiet operation,
+    Elementor/Contact Form 7/Jetpack/WPForms integration and a flexible pricing
+    concept, built in Wordpress-Plain-Global and installed in Eclectic Edition.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-antispam/ (new, 1.0.0):
+    local Naive Bayes word/bigram classifier plus heuristics and hard rules
+    (allowlist, honeypot, submit timing, email/domain/keyword/IP-hash blocklists,
+    rate limit); quarantine log and feedback learning; comment moderation
+    training; admin tabs (dashboard, quarantine, settings, tools); REST routes
+    under blank-desk/v1; WP-CLI bd-spam status/check/reset-model/purge; hashed IP
+    storage; hooks for comments, Contact Form 7, WPForms, Elementor Pro Forms and
+    Jetpack; uninstall cleanup; readme.txt and tests/live-antispam.php.
+  * blank-desk-core/includes/migrate.php: added blank-desk-antispam to
+    bd_plugin_dirs(). blank-desk-core/install/selfcheck.php: added bd_spam_log and
+    bd_spam_tokens to the table list.
+  * suite.json: added the plugin entry with tests/live-antispam.php and both
+    tables. docker-compose.staging.yml: mounted the plugin in wp, cli and cron.
+  * scripts/setup-fresh.sh and scripts/wpcli-setup.sh: added activation.
+    scripts/export-sellable.sh: added Wordpress-Anti-Spam--SpamDesk ("Anti-Spam").
+  * docs/antispam-plugin.md (new); docs/architecture/03-data-model.md updated to
+    41 tables with both anti-spam rows and storage notes.
+  * README.md, blank-desk/README.md and PLUGIN-FEATURES-LIST.md updated to
+    27 plugins and the new plugin.
+  * blank-desk-editorial/includes/comments.php: fixed the pre-existing
+    comment_post callback type signature ($approved was typed int) that
+    fataled when a comment was marked spam by any filter, including Akismet.
+  * Eclectic Edition: plugin copied to plugins/ and wordpress/wp-content/plugins/;
+    blank-desk-core migrate and selfcheck updated in both copies (also declares
+    blank-desk-newsroom), setup.sh activation updated, CHATS.md recorded.
+    Akismet inactive; rollback copy kept.
+  * dist/: all 27 plugin zips rebuilt and checksummed; sellable export rebuilt
+    as 19 plugins (Wordpress-Anti-Spam--SpamDesk.zip included).
+
+TESTED
+  * PHP lint passed for all plugin files and modified core/editorial files
+    (Docker wordpress:cli-php8.3).
+  * Eclectic focused test:
+    eval-file wp-content/plugins/blank-desk-antispam/tests/live-antispam.php
+    -> 113 passed, 0 failed; test data cleaned up (logs 0, qx tokens 0, test
+    comments/posts 0, model 62 spam / 82 safe docs, stats reset).
+  * Eclectic selfcheck after install: SELFCHECK pass=58 fail=0.
+  * Plugin active, module active list includes blank-desk-antispam; Akismet
+    inactive; wp bd-spam status: live mode, comments/forms on, 62/82 docs,
+    2448 tokens.
+  * Zip check: 27 zips, sha256sum -c OK, antispam zip has no tests/ or docs/.
+    Sellable export: 19 zips, checksum OK, sale zip clean.
+  * Suite JSON parses.
+
+NOT TESTED
+  * No live Elementor Pro Forms, Contact Form 7, Jetpack or WPForms plugin
+    installation; their hooks were tested with fake submission objects only.
+  * No browser visual review of the admin screens.
+  * No full staging/plain check-all suite, no clean-room install, no push or
+    deploy.
+  * No payment or billing code for "flexible pricing"; this is a local
+    self-hosted replacement and does not claim Akismet's cloud corpus.
+
+================================================================================
+2026-12-16 — Add Ad & Tracker Notice plugin and wire desk clock to plain suite
+================================================================================
+WHY
+  * Operator asked to bring the new Ads/tracker notice plugin, the wire desk
+    clock timezone update and the anti-spam plugin into Wordpress-Plain-Global
+    without the Eclectic Edition theme.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/plugins/blank-desk-ad-tracker-notice/
+    (new, 1.2.0): copied from Eclectic Edition. Reader floating notice,
+    Chrome/Privacy Badger/Ghostery advice, 7-day dismissal, admin screen,
+    filters, tests/live-ad-tracker-notice.php.
+  * blank-desk-wire: added inc/time.php, assets/wire-time.js, time part in
+    strip.php, wire.css styles and require in blank-desk-wire.php. Strip now
+    shows city desk name, live time and UTC offset.
+  * blank-desk-antispam/ was already added to the suite earlier today and is
+    unchanged (v1.0.0).
+  * suite.json: added blank-desk-ad-tracker-notice entry and test.
+    blank-desk-core/includes/migrate.php: added it to bd_plugin_dirs().
+    docker-compose.staging.yml: mounted it in wp, cli and cron.
+  * scripts/setup-fresh.sh, scripts/wpcli-setup.sh, scripts/export-sellable.sh:
+    added the new plugin. wordpress-plain/setup.sh and
+    wordpress-plain-optimize/setup.sh activation lists updated;
+    saved-wordpress-plain/setup.sh updated with anti-spam and notice.
+  * dist/: rebuilt 28 plugin zips and checksums. Plugin/Wordpress-Plugins/:
+    rebuilt 20 sellable products including Wordpress-Ad-Tracker-Notice--ClearDesk.
+  * docs/ad-tracker-notice-plugin.md added; README.md, blank-desk/README.md,
+    PLUGIN-FEATURES-LIST.md updated to 28 plugins.
+  * Synced the new plugins and wire clock files to wordpress-plain,
+    wordpress-plain-optimize and saved-wordpress-plain copies.
+
+TESTED
+  * php -l on new/changed plugin files: passed.
+  * node --check on wire-time.js: passed.
+  * suite.json JSON parse: passed.
+  * pure suite tests/run.php: 77 passed, 0 failed.
+  * dist checksum verify: 28 zips OK. Sellable checksum verify: 20 zips OK.
+
+NOT TESTED
+  * No live WordPress activation or live-ad-tracker-notice.php run in the
+    plain stacks (stacks were not running).
+  * No browser visual review of the notice in the plain theme.
+  * No push until commit step.

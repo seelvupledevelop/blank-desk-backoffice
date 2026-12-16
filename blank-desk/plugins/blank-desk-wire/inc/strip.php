@@ -35,6 +35,9 @@ function part( string $part ): string {
 
 			return esc_html( ( is_english() ? 'Name day: ' : 'Névnap: ' ) . $names );
 
+		case 'time':
+			return time_html();
+
 		case 'issue':
 			$line = function_exists( '\ChangeEditorial\issue_line_text' ) ? \ChangeEditorial\issue_line_text() : '';
 
@@ -77,7 +80,7 @@ function part( string $part ): string {
 function strip_html(): string {
 	$items = '';
 
-	foreach ( array( 'date', 'name_day', 'issue', 'weather', 'rates' ) as $key ) {
+	foreach ( array( 'date', 'name_day', 'time', 'issue', 'weather', 'rates' ) as $key ) {
 		$one = part( $key );
 
 		if ( '' === $one ) {
@@ -109,6 +112,7 @@ function assets(): void {
 	$done = true;
 
 	wp_enqueue_style( 'change-wire', CHANGE_WIRE_URL . 'assets/wire.css', array(), CHANGE_WIRE_VERSION );
+	wp_enqueue_script( 'change-wire-time', CHANGE_WIRE_URL . 'assets/wire-time.js', array(), CHANGE_WIRE_VERSION, true );
 }
 
 /**

@@ -56,6 +56,8 @@ export_one blank-desk-guard Wordpress-Security-Guard--AegisDesk "Security Guard"
 export_one blank-desk-compat Wordpress-Legacy-Compatibility--BridgeDesk "Legacy Compatibility"
 export_one blank-desk-mcp    Wordpress-MCP-Server--SaddleDesk "MCP Server"
 export_one blank-desk-grid  Wordpress-Grid-Elements--GridDesk "Grid Elements"
+export_one blank-desk-antispam Wordpress-Anti-Spam--SpamDesk "Anti-Spam"
+export_one blank-desk-ad-tracker-notice Wordpress-Ad-Tracker-Notice--ClearDesk "Ad & Tracker Notice"
 
 cd "$LIB/dist"
 for z in *.zip; do

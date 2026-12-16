@@ -23,6 +23,21 @@
 	opacity: 1;
 }
 
+.change-strip__time {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.3rem;
+	white-space: nowrap;
+}
+
+.change-strip__time b {
+	font-variant-numeric: tabular-nums;
+}
+
+.change-strip__time-zone {
+	opacity: 0.7;
+}
+
 .change-strip__item--rates span + span::before {
 	content: "·";
 	margin-right: 0.5rem;

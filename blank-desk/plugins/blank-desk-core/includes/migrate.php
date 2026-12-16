@@ -27,7 +27,7 @@ define('BD_SCHEMA_TARGET',7);
  * doctor, the version stamp and the tests all read the same number. Add a plugin here and everywhere agrees.
  */
 function bd_plugin_dirs(): array {
-    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations','blank-desk-grid','blank-desk-backup','blank-desk-market','blank-desk-wire','blank-desk-series','blank-desk-blocks','blank-desk-newsdesk','blank-desk-mcp'];
+    return ['blank-desk-core','blank-desk-editorial','blank-desk-automation','blank-desk-seo','blank-desk-readers','blank-desk-ads','blank-desk-distribution','blank-desk-media','blank-desk-guard','blank-desk-compat','blank-desk-activity','blank-desk-users','blank-desk-newsletter','blank-desk-mail','blank-desk-consent','blank-desk-statdesk','blank-desk-scheduler','blank-desk-presentations','blank-desk-grid','blank-desk-backup','blank-desk-market','blank-desk-wire','blank-desk-series','blank-desk-blocks','blank-desk-newsdesk','blank-desk-mcp','blank-desk-antispam','blank-desk-ad-tracker-notice'];
 }
 
 /** The plugin folders that really exist on disk, in package order. */

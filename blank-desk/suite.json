@@ -108,6 +108,14 @@
     {
       "dir": "blank-desk-mcp",
       "test": "tests/live-mcp.php"
+    },
+    {
+      "dir": "blank-desk-antispam",
+      "test": "tests/live-antispam.php"
+    },
+    {
+      "dir": "blank-desk-ad-tracker-notice",
+      "test": "tests/live-ad-tracker-notice.php"
     }
   ],
   "tables": [
@@ -145,7 +153,9 @@
     "bd_news_intake",
     "bd_mcp_keys",
     "bdg_grids",
-    "bdg_revisions"
+    "bdg_revisions",
+    "bd_spam_log",
+    "bd_spam_tokens"
   ],
   "special_commands": [
     "sh scripts/check-all.sh --compose docker-compose.staging.yml --both --install",

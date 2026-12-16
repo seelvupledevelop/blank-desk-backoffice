@@ -28,6 +28,7 @@ require_once CHANGE_WIRE_DIR . '/inc/name-days.php';
 require_once CHANGE_WIRE_DIR . '/inc/rates.php';
 require_once CHANGE_WIRE_DIR . '/inc/weather.php';
 require_once CHANGE_WIRE_DIR . '/inc/editions.php';
+require_once CHANGE_WIRE_DIR . '/inc/time.php';
 require_once CHANGE_WIRE_DIR . '/inc/strip.php';
 require_once CHANGE_WIRE_DIR . '/inc/api.php';
 

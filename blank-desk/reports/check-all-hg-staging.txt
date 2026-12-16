@@ -1,6 +1,6 @@
-Blank Desk check — 2026-12-16T03:58:12Z
+Blank Desk check — 2026-12-16T05:41:30Z
 mode: compose (docker-compose.staging.yml)
-tree: 5ca44d1 on main, 35 uncommitted file(s)
+tree: 4620eff on main, 0 uncommitted file(s)
 plugins: plugins
 report: reports/check-all-hg-staging.txt
 
@@ -89,7 +89,7 @@ PASS  plugin count — 26 reported, 26 declared
 
 == 3. Doctor ==
 PASS  doctor (staging) — 84 PASS, 2 WARN, 0 FAIL
-      WARN test data clean (2297 test row(s): users 681, jobs 1331, stories 1, newsletter 284, options 0 (run clean-test-data.php))
+      WARN test data clean (2345 test row(s): users 695, jobs 1359, stories 1, newsletter 290, options 0 (run clean-test-data.php))
       WARN webhook route alive (status 400 (503 = not configured, route is there))
 
 == 3c. Suite smoke ==
@@ -221,7 +221,187 @@ PASS  a zip for every plugin — 26 in suite.json, 26 in dist
 PASS  query-monitor is dev-only — absent from suite.json, plugins and dist
 
 == 6. Clean-room install ==
-SKIP  clean-room install — pass --install to run it
+      installing from dist/ alone on port 8491 — this takes a few minutes
+PASS  clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
+      == install package: checkall-room
+         site:    http://127.0.0.1:8491
+         mail UI: http://127.0.0.1:8431
+         admin:   deskadmin / (random, printed at the end)
+         folder:  bd-install-y7ueFe
+         package: ./scripts/../dist
+         zips: 26 plugin zips, all checksums OK
+         downloading WordPress core
+         unpacked 26 plugins
+         database up (port 3491)
+      Success: Generated 'wp-config.php' file.
+      deskadmin
+      Success: Activated 26 of 26 plugins.
+         package: 26 plugins declared, 26 unzipped, all activated
+         HTACCESS_WRITTEN
+         SEED_OK schema=7 migrations_run=0 plugins_stamped=26 editions=39 sections=9 stories=4 memberships=44 admin_members=0 new_members=0 new_stories=4 
+         rewrites flushed
+         WordPress installed, plugins active, seeded
+         site and cron loop up
+      == doctor
+      [16-Dec-2026 05:54:31 UTC] PHP Warning:  Constant BD_MEDIA_RIGHTS already defined in /var/www/html/wp-content/plugins/blank-desk-media/includes/rights.php on line 6
+      PASS PHP >= 8.2 (8.3.37)
+      PASS WordPress installed (http://127.0.0.1:8491)
+      PASS plugin blank-desk-core present (blank-desk-core)
+      PASS plugin blank-desk-core active
+      PASS plugin blank-desk-editorial present (blank-desk-editorial)
+      PASS plugin blank-desk-editorial active
+      PASS plugin blank-desk-automation present (blank-desk-automation)
+      PASS plugin blank-desk-automation active
+      PASS plugin blank-desk-seo present (blank-desk-seo)
+      PASS plugin blank-desk-seo active
+      PASS plugin blank-desk-readers present (blank-desk-readers)
+      PASS plugin blank-desk-readers active
+      PASS plugin blank-desk-ads present (blank-desk-ads)
+      PASS plugin blank-desk-ads active
+      PASS plugin blank-desk-distribution present (blank-desk-distribution)
+      PASS plugin blank-desk-distribution active
+      PASS plugin blank-desk-media present (blank-desk-media)
+      PASS plugin blank-desk-media active
+      PASS plugin blank-desk-guard present (blank-desk-guard)
+      PASS plugin blank-desk-guard active
+      PASS plugin blank-desk-compat present (blank-desk-compat)
+      PASS plugin blank-desk-compat active
+      PASS plugin blank-desk-activity present (blank-desk-activity)
+      PASS plugin blank-desk-activity active
+      PASS plugin blank-desk-users present (blank-desk-users)
+      PASS plugin blank-desk-users active
+      PASS plugin blank-desk-newsletter present (blank-desk-newsletter)
+      PASS plugin blank-desk-newsletter active
+      PASS plugin blank-desk-mail present (blank-desk-mail)
+      PASS plugin blank-desk-mail active
+      PASS plugin blank-desk-consent present (blank-desk-consent)
+      PASS plugin blank-desk-consent active
+      PASS plugin blank-desk-statdesk present (blank-desk-statdesk)
+      PASS plugin blank-desk-statdesk active
+      PASS plugin blank-desk-scheduler present (blank-desk-scheduler)
+      PASS plugin blank-desk-scheduler active
+      PASS plugin blank-desk-presentations present (blank-desk-presentations)
+      PASS plugin blank-desk-presentations active
+      PASS plugin blank-desk-grid present (blank-desk-grid)
+      PASS plugin blank-desk-grid active
+      PASS plugin blank-desk-backup present (blank-desk-backup)
+      PASS plugin blank-desk-backup active
+      PASS plugin blank-desk-market present (blank-desk-market)
+      PASS plugin blank-desk-market active
+      PASS plugin blank-desk-wire present (blank-desk-wire)
+      PASS plugin blank-desk-wire active
+      PASS plugin blank-desk-series present (blank-desk-series)
+      PASS plugin blank-desk-series active
+      PASS plugin blank-desk-blocks present (blank-desk-blocks)
+      PASS plugin blank-desk-blocks active
+      PASS plugin blank-desk-newsdesk present (blank-desk-newsdesk)
+      PASS plugin blank-desk-newsdesk active
+      PASS plugin blank-desk-mcp present (blank-desk-mcp)
+      PASS plugin blank-desk-mcp active
+      PASS plugin package complete (26 on disk, 26 in the package)
+      PASS table bd_jobs
+      PASS table bd_newsletter
+      PASS table bd_idempotency
+      PASS table bd_story_meta
+      PASS table bd_audit
+      PASS audit write ok (probe row written)
+      PASS editions seeded (39 desks)
+      PASS schema at target (schema 7 of 7)
+      PASS plugin versions stamped (26/26 recorded)
+      INFO plugin versions (0.2.3 0.3.2 0.5.0 0.2.0 0.14.1 0.3.0 0.3.0 0.3.0 0.3.1 0.2.0 1.0.0 1.0.0 1.0.0 1.0.0 1.0.0 1.0.0 1.0.0 1.0.0 0.3.0 1.0.0 0.4.0 0.1.0 0.1.0 0.7.0 0.1.0 1.1.0)
+      PASS suite version (0.1.0 (stamped 0.1.0))
+      PASS hermes ai commands (101: search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, list-memberships, headline-ab, comment-queue, front-page-placements, list-referrals, dunning-status, list-privacy-requests, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh)
+      PASS hermes ai route (/blank-desk/v1/ai/catalog)
+      PASS hermes service identity (user 6 with the hermes role)
+      PASS upgrade log (5 recent, last migrated v7 at 2026-12-16 05:54 UTC)
+      PASS WordPress salts set (8 keys)
+      INFO WordPress salts per install (source unknown (wp-config not from this project): check by hand)
+      PASS WordPress salts unique (0 duplicate value(s))
+      PASS no shared fixed salt
+      PASS no default admin password (matches no local default)
+      PASS test data clean (no test rows)
+      PASS mail transport (checkall-room-mail:1025)
+      PASS mail delivered to catcher (doctor.probe.1797400472@example.invalid)
+      PASS last mail sent (none yet)
+      PASS no Blank Desk WP-Cron event
+      PASS cron runner works the queue (job 1)
+      PASS cron last run
+      INFO oldest queue age (empty queue)
+      PASS webhook route alive (status 503 (503 = not configured, route is there))
+      PASS REST health (status 200)
+      PASS pretty /wp-json/ reachable (status 401)
+      PASS pretty /wp-json/ index (status 200)
+      INFO webhook secret shape (not set (webhook answers 503))
+      INFO Stripe (not configured (webhook will answer 503))
+      
+      DOCTOR_OK
+      
+      INSTALL_OK http://127.0.0.1:8491
+        admin: deskadmin / bd-LsZK0DgY5GeVQraiYS
+        doctor again: sh ./scripts/install-package.sh --doctor checkall-room
+        stop:  docker rm -f checkall-room-db checkall-room-wp checkall-room-cron checkall-room-mail && docker network rm checkall-room-net
+      == selfcheck on checkall-room (bd-install-y7ueFe)
+      [16-Dec-2026 05:54:34 UTC] PHP Warning:  Constant BD_MEDIA_RIGHTS already defined in /var/www/html/wp-content/plugins/blank-desk-media/includes/rights.php on line 6
+      PASS|package declared|26 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations, blank-desk-grid, blank-desk-backup, blank-desk-market, blank-desk-wire, blank-desk-series, blank-desk-blocks, blank-desk-newsdesk, blank-desk-mcp
+      PASS|package complete|26 on disk, 26 declared
+      PASS|every plugin present|26/26
+      PASS|every plugin active|all active
+      PASS|suite version|0.1.0 stamped 0.1.0
+      PASS|plugin versions stamped|26 recorded
+      PASS|schema at target|schema 7 of 7
+      PASS|table bd_jobs|
+      PASS|table bd_newsletter|
+      PASS|table bd_idempotency|
+      PASS|table bd_story_meta|
+      PASS|table bd_audit|
+      PASS|table bd_stats|
+      PASS|table bd_activity|
+      PASS|table bd_login_log|
+      PASS|table bd_nl_campaign|
+      PASS|table bd_mail_log|
+      PASS|table bd_cookie_consent|
+      PASS|table bd_geo_stats|
+      PASS|table bd_heat_stats|
+      PASS|table bd_sched_items|
+      PASS|table bd_redirects|
+      PASS|table bd_memberships|
+      PASS|table bd_placements|
+      PASS|table bd_ad_placements|
+      PASS|table bd_issues|
+      PASS|table bd_consent|
+      PASS|table bd_newspaper_layout|
+      PASS|table bd_newspaper_layout_versions|
+      PASS|table bd_presentations|
+      PASS|table bdg_grids|
+      PASS|table bdg_revisions|
+      PASS|table bd_backups|
+      PASS|table bd_news_jobs|
+      PASS|table bd_news_items|
+      PASS|table bd_news_drafts|
+      PASS|table bd_news_reviews|
+      PASS|table bd_news_locks|
+      PASS|table bd_news_days|
+      PASS|table bd_news_intake|
+      PASS|table bd_webhook_endpoints|
+      PASS|table bd_webhook_outbox|
+      PASS|table bd_mcp_keys|
+      PASS|hermes ai commands|search-stories, create-draft, propose-revision, bulk-approve, bulk-publish, bulk-move-section, plan-front-page, propose-placement, propose-paywall, queue-youtube-upload, queue-post, queue-newsletter, draft-newsletter, queue-morning-mail, get-editions, save-editions, site-status, desk-directory, list-plugins, set-plugin-state, approve-story, publish-story, execute-plan, get-newspaper-layout, save-newspaper-layout, get-global-front-page, save-global-front-page, site-stats, list-jobs, list-job-queue, list-backups, list-ad-placements, newsletter-status, audit-tail, list-webhooks, list-failed-deliveries, replay-delivery, editorial-queue, list-issues, list-corrections, list-editorial-templates, editorial-calendar, list-revisions, find-duplicate-stories, list-flags, list-crowdfund, seo-status, readers-summary, list-social-jobs, media-status, security-status, list-compat-runs, activity-tail, login-log, mail-status, consent-status, get-presentations, newsdesk-status, market-status, wire-status, list-series, blocks-status, migration-status, list-redirects, list-memberships, headline-ab, comment-queue, front-page-placements, list-referrals, dunning-status, list-privacy-requests, grid-list, grid-worksheet, grid-plan, grid-autoplan, grid-apply, grid-create, grid-restore, approve-placement, reject-placement, trigger-backup, save-blocks-settings, run-migration, consent-settings-save, consent-purge, list-layout-versions, restore-layout-version, queue-transactional-mail, market-refresh, queue-media-upload, media-rights-set, run-newsdesk, save-presentation, reader-set-status, cancel-job, retry-job, seo-settings-save, create-redirect, save-series, statdesk-refresh, wire-refresh
+      PASS|hermes ai route|/blank-desk/v1/ai/catalog
+      PASS|hermes service identity|user 6 with the hermes role
+      PASS|hermes health payload|schema 7, editions 1
+      PASS|hermes ai refuses anonymous|status 401
+      INFO|hermes schema file|not in this install (it ships with the repo, not the zips)
+      PASS|editions seeded|39 desks
+      PASS|sections seeded|9 sections
+      PASS|newsletter lists|rome-it, rome-en, global
+      PASS|permalinks set|/%postname%/
+      PASS|cron mode|WP-Cron on page views; set DISABLE_WP_CRON and run real cron
+      PASS|no bd WP-Cron event|none
+      PASS|mail transport configured|a mailer is set
+      PASS|log retention|activity 180d logins 180d
+      
+      SELFCHECK|pass=56 fail=0
+PASS  clean-room self-check — SELFCHECK|pass=56 fail=0
 
 == Summary ==
 PER-AREA SUMMARY
@@ -233,9 +413,9 @@ WORKING  hermes ai setup — commands, route, service identity, health payload, 
 WORKING  unit suite — tests/run.php
 WORKING  live suites — 105 suites, 2219 passed, 0 failed
 WORKING  zip build and checksums — 26 zips, 26 checksum OK, 26 declared
-SKIPPED  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
+WORKING  clean-room install — installs dist/ into an empty stack, then runs the packaged self-check
 
-passed 197, failed 0, skipped 1
+passed 199, failed 0, skipped 0
 
 WHAT WORKS
   - package declared — 26 plugins: blank-desk-core, blank-desk-editorial, blank-desk-automation, blank-desk-seo, blank-desk-readers, blank-desk-ads, blank-desk-distribution, blank-desk-media, blank-desk-guard, blank-desk-compat, blank-desk-activity, blank-desk-users, blank-desk-newsletter, blank-desk-mail, blank-desk-consent, blank-desk-statdesk, blank-desk-scheduler, blank-desk-presentations, blank-desk-grid, blank-desk-backup, blank-desk-market, blank-desk-wire, blank-desk-series, blank-desk-blocks, blank-desk-newsdesk, blank-desk-mcp
@@ -435,8 +615,7 @@ WHAT WORKS
   - zips and checksums — 26 zips, 26 OK
   - a zip for every plugin — 26 in suite.json, 26 in dist
   - query-monitor is dev-only — absent from suite.json, plugins and dist
+  - clean-room install — INSTALL_OK from dist/ plus install-package.sh alone
+  - clean-room self-check — SELFCHECK|pass=56 fail=0
 
-NOT CHECKED HERE
-  - clean-room install — pass --install to run it
-
-CHECK OK — nothing failed. 1 item(s) skipped. Full report: reports/check-all-hg-staging.txt.
+CHECK OK — nothing failed. 0 item(s) skipped. Full report: reports/check-all-hg-staging.txt.

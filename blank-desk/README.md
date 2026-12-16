@@ -1,6 +1,6 @@
 # Blank Desk plugins
 
-25 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
+28 plugins in `plugins/`. Each folder is self-contained and can be sold on its own.
 Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root.
 
 ## Plugins
@@ -24,11 +24,13 @@ Full feature list with sale names: `PLUGIN-FEATURES-LIST.md` in the project root
 - blank-desk-presentations: front-page plans, leads, carousel order, grids.
 - blank-desk-backup: full backup and restore with checksummed manifest.
 - blank-desk-market: price ticker, quote cards, screener, converter, charts, calendar.
-- blank-desk-wire: strip line (date, name day, issue, weather, rates) and editions.
+- blank-desk-wire: strip line (date, name day, desk clock, issue, weather, rates) and editions.
 - blank-desk-series: issues, series, next/previous part, series page.
 - blank-desk-blocks: front-page widgets, grids, rows, ticker, carousel.
 - blank-desk-newsdesk: multi-desk local-news pipeline with MariaDB job queue.
 - blank-desk-mcp: MCP server endpoint, hashed keys, scopes, safe mode, dry run, audit, WP-CLI. Docs: `docs/mcp-server.md`.
+- blank-desk-antispam: local self-learning comment and contact form spam filter, quarantine, blocklists, Elementor/CF7/Jetpack/WPForms hooks. Docs: `docs/antispam-plugin.md`.
+- blank-desk-ad-tracker-notice: floating reader notice when the Advert block or statistics tracker is on, with ad/tracker controls and an admin warning. Docs: `docs/ad-tracker-notice-plugin.md`.
 
 ## Podcast player
 Shortcode: `[bd_podcast_player show="main"]`. Empty `episode` shows the newest episode of the show; `episode="GUID"` pins one episode; `cover="https://..."` overrides the cover.

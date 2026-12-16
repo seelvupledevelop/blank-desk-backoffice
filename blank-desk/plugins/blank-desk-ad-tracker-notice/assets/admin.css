@@ -1,0 +1,22 @@
+/* Blank Desk Ad & Tracker Notice — admin status screen. */
+.bd-atn-admin .bd-atn-lede{max-width:760px;font-size:14px}
+.bd-atn-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:900px;margin:18px 0 24px}
+.bd-atn-card{position:relative;padding:16px 18px;background:#fff;border:1px solid #dcdcde;border-left:4px solid #8c8f94;border-radius:4px;box-shadow:0 1px 1px rgba(0,0,0,.04)}
+.bd-atn-card.is-on{border-left-color:#dba617}
+.bd-atn-card.is-off{border-left-color:#8c8f94}
+.bd-atn-card h2{margin:8px 0 6px;font-size:16px;line-height:1.3}
+.bd-atn-card p{margin:0;color:#50575e}
+.bd-atn-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#f0f0f1;color:#50575e;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.bd-atn-card.is-on .bd-atn-badge{background:#fcf3d7;color:#7a5200}
+.bd-atn-preview.bd-atn{
+  position:relative;
+  right:auto;
+  bottom:auto;
+  z-index:auto;
+  width:min(390px,100%);
+  max-height:none;
+  overflow:visible;
+  margin:0;
+  animation:none;
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}

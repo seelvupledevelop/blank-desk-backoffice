@@ -33,7 +33,7 @@ function bd_comment_is_blocked(string $email,string $ip='',string $content=''): 
 }
 
 // Link a comment to a reader account when the commenter is logged in.
-add_action('comment_post',function(int $commentId,int $approved,$commentdata){
+add_action('comment_post',function(int $commentId,$approved,$commentdata){
     $uid=(int)get_current_user_id();
     if($uid>0) update_comment_meta($commentId,'bd_reader_uid',$uid);
 },10,3);
