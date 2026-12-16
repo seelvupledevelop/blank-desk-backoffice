@@ -1140,3 +1140,20 @@ NOT TESTED
     plain stacks (stacks were not running).
   * No browser visual review of the notice in the plain theme.
   * No push until commit step.
+
+========================================================================
+PLAN — AI Desk plugin family (six plugins) — 2026-12-16
+========================================================================
+  Added docs/ai-desk-plugin-plan.md in blank-desk-backoffice/blank-desk/docs/.
+  Plan covers three homes for the same plugin code:
+  * Plain Global suite: blank-desk-ai-desk, blank-desk-story-importance,
+    blank-desk-breaking-popup, blank-desk-homepage-rank, blank-desk-factcheck,
+    blank-desk-corrections.
+  * Sellable library (one product each):
+    Wordpress-AI-Desk--CortexDesk, Wordpress-Story-Importance--PulseDesk,
+    Wordpress-Breaking-Popup--FlashDesk, Wordpress-Homepage-Ranking--PrimeDesk,
+    Wordpress-Fact-Check--VerifyDesk, Wordpress-Corrections--MendDesk.
+  * Eclectic Edition theme and Hermes Setup repo.
+  Includes suite upgrade steps (suite 0.2.0, schema target 7), export steps,
+  build phases, test checklist and open decisions.
+  No plugin code built yet.
