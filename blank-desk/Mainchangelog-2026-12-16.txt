@@ -442,3 +442,27 @@ RELEASE VERIFICATION (HG-301, 2026-12-16)
   * Final check-all plain: 105 suites, 2192 passed, 0 failed, 26 zips OK, CHECK OK.
   * suite-smoke: 192 pass, 0 fail on both stacks; active plugins: 26 on both stacks.
   * No push or deploy.
+
+================================================================================
+2026-12-16 — Hermes command map pushed to GitHub (GRID-006)
+================================================================================
+WHY
+  * Operator asked to update the GitHub command map. The map in the
+    blank-desk-backoffice repo was untracked and not on GitHub.
+
+CHANGED
+  * blank-desk-backoffice repo: commit e073509 on main, pushed to
+    origin (github.com/seelvupledevelop/blank-desk-backoffice). It adds
+    blank-desk/docs/hermes-command-map.md (94 commands), docs/skills.md,
+    the HG-200..HG-215 write commands, layout version commands, the Grid
+    Elements plugin (7 grid commands and webhook), and rebuilt release zips.
+  * wordpress-plain-optimize/support/docs/hermes-command-map.md and
+    saved-wordpress-plain/support/docs/hermes-command-map.md now match the
+    94-command map.
+  * concurrent-working/registry.md, LOG.md: GRID-006 added.
+  * Mainchangelog-2026-12-16.txt: this entry (copies in wordpress-plain/ and
+    blank-desk-backoffice/blank-desk/).
+
+TESTED
+  * Map bullets match commands.json names (94/94), no extras or missing.
+  * git ls-tree origin/main shows blank-desk/docs/hermes-command-map.md.
