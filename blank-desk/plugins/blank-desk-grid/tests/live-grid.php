@@ -153,6 +153,10 @@ $wplace = G\bdg_plan( $key, array( array( 'op' => 'widget', 'kind' => 'widget', 
 G\bdg_save_grid( $key, $wplace['layout'], 1, 'widget test' );
 $out4 = G\bdg_render_grid( $key );
 bdg_t( 'render-widget-hook', str_contains( $out4, 'TESTWIDGET' ) );
+$wmiss = G\bdg_render_widget( array( 'id' => 'w-1', 'type' => 'widget', 'cell' => 'E4', 'span' => array( 'cols' => 1, 'rows' => 1 ), 'title' => '', 'settings' => array( 'name' => 'no_such_widget_hook' ) ), array() );
+bdg_t( 'render-widget-placeholder', str_contains( $wmiss, 'bdg-widget--placeholder' ) && str_contains( $wmiss, 'no_such_widget_hook' ) );
+$ad_out = G\bdg_render_ad( array( 'id' => 'ad-x', 'type' => 'ad', 'cell' => 'F4', 'span' => array( 'cols' => 1, 'rows' => 1 ), 'title' => '', 'settings' => array( 'slot' => 'front_bottom' ) ), array( 'grid_key' => $key ) );
+bdg_t( 'render-ad-safe', function_exists( 'bd_ad_slot_html' ) ? str_contains( $ad_out, 'bdg-ad' ) : str_contains( $ad_out, 'bdg-ad--placeholder' ) );
 
 // --- Hermes registry ---
 if ( function_exists( 'bd_hermes_command_registry' ) ) {
@@ -163,12 +167,24 @@ if ( function_exists( 'bd_hermes_command_registry' ) ) {
 	bdg_t( 'hermes-ability-apply', ( $reg['grid-apply']['ability'] ?? '' ) === 'grid:write' && 'write' === ( $reg['grid-apply']['kind'] ?? '' ) );
 	$handler = $reg['grid-worksheet']['handler'] ?? null;
 	if ( is_callable( $handler ) ) {
+		$admin = (int) ( get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) )[0] ?? 0 );
+		$prev_user = get_current_user_id();
+		if ( $admin > 0 ) {
+			wp_set_current_user( $admin );
+		}
 		$req = new WP_REST_Request( 'GET', '/blank-desk/v1/grids/' . $key );
 		$req->set_param( 'key', $key );
 		$answer = $handler( $req );
+		if ( $admin > 0 ) {
+			wp_set_current_user( $prev_user );
+		}
 		bdg_t( 'hermes-handler-worksheet', is_array( $answer ) && ! empty( $answer['ok'] ) && count( $answer['cells'] ) === 24 );
 	}
 } else {
+	$filtered = apply_filters( 'bd_hermes_commands', array() );
+	$want     = array( 'grid-list', 'grid-worksheet', 'grid-plan', 'grid-autoplan', 'grid-apply', 'grid-create', 'grid-restore' );
+	$have     = is_array( $filtered ) ? $filtered : array();
+	bdg_t( 'hermes-filter-commands', empty( array_diff( $want, array_keys( $have ) ) ) && is_callable( $have['grid-apply']['handler'] ?? null ) && 'grid:write' === ( $have['grid-apply']['ability'] ?? '' ) );
 	echo "SKIP hermes registry (automation plugin not active)\n";
 }
 

@@ -162,26 +162,33 @@ function bdg_webhook_run_local( string $command, int $uid, array $params ) {
 	foreach ( $params as $k => $v ) {
 		$req->set_param( $k, $v );
 	}
+	$previous = get_current_user_id();
 	wp_set_current_user( $uid );
-	switch ( $command ) {
-		case 'grid-list':
-			return bdg_rest_list( $req );
-		case 'grid-worksheet':
-			return bdg_rest_worksheet( $req );
-		case 'grid-plan':
-			return bdg_rest_plan( $req );
-		case 'grid-autoplan':
-			return bdg_rest_autoplan( $req );
-		case 'grid-apply':
-			return bdg_rest_apply( $req );
-		case 'grid-create':
-			$req->set_param( 'key', (string) ( $params['key'] ?? '' ) );
-			return bdg_rest_create( $req );
-		case 'grid-restore':
-			return bdg_rest_restore( $req );
-	}
+	try {
+		switch ( $command ) {
+			case 'grid-list':
+				return bdg_rest_list( $req );
+			case 'grid-worksheet':
+				return bdg_rest_worksheet( $req );
+			case 'grid-plan':
+				return bdg_rest_plan( $req );
+			case 'grid-autoplan':
+				return bdg_rest_autoplan( $req );
+			case 'grid-apply':
+				return bdg_rest_apply( $req );
+			case 'grid-create':
+				$req->set_param( 'key', (string) ( $params['key'] ?? '' ) );
+				return bdg_rest_create( $req );
+			case 'grid-restore':
+				return bdg_rest_restore( $req );
+		}
 
-	return new \WP_Error( 'bdg_bad_command', 'Unknown command', array( 'status' => 400 ) );
+		return new \WP_Error( 'bdg_bad_command', 'Unknown command', array( 'status' => 400 ) );
+	} finally {
+		if ( $previous !== $uid ) {
+			wp_set_current_user( $previous );
+		}
+	}
 }
 
 /**

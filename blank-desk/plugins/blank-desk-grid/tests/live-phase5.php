@@ -122,30 +122,48 @@ bdg_p5( 'apply-note-required', is_wp_error( $no_note ) && 'bdg_note_required' ==
 $req->set_param( 'note', 'clear test' );
 $applied = G\bdg_rest_apply( $req );
 bdg_p5( 'apply-summary-changed', is_array( $applied ) && ! empty( $applied['ok'] ) && 3 === (int) $applied['version'] && is_string( $applied['summary'] ) && array_key_exists( 'A1', (array) $applied['changed'] ) );
-$audit = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target = %s AND action LIKE %s", 'grid:' . $key, 'save:v%' ) );
-bdg_p5( 'apply-audit-row', $audit >= 2, 'rows=' . $audit );
-$act = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}bd_activity WHERE event = 'grid_saved' AND target = %s", $key ) );
-bdg_p5( 'apply-activity-row', $act >= 2, 'rows=' . $act );
+if ( function_exists( 'bd_audit' ) ) {
+	$audit = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}bd_audit WHERE target = %s AND action LIKE %s", 'grid:' . $key, 'save:v%' ) );
+	bdg_p5( 'apply-audit-row', $audit >= 2, 'rows=' . $audit );
+} else {
+	echo "SKIP apply-audit-row (core plugin not active)\n";
+}
+if ( function_exists( 'bd_activity_record' ) ) {
+	$act = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}bd_activity WHERE event = 'grid_saved' AND target = %s", $key ) );
+	bdg_p5( 'apply-activity-row', $act >= 2, 'rows=' . $act );
+} else {
+	echo "SKIP apply-activity-row (activity plugin not active)\n";
+}
 $restored = G\bdg_restore_version( $key, 2, 1, 'back to v2' );
 bdg_p5( 'restore-version', ! empty( $restored['ok'] ) && 4 === (int) $restored['version'] && 5 === count( G\bdg_get_grid( $key )['layout']['elements'] ) );
 
 // --- Guard scopes ---
-bdg_p5( 'guard-new-scopes', defined( 'BD_GUARD_SCOPES' ) && in_array( 'grid:read', BD_GUARD_SCOPES, true ) && in_array( 'grid:plan', BD_GUARD_SCOPES, true ) && in_array( 'grid:write', BD_GUARD_SCOPES, true ) );
-$svc = wp_insert_user( array( 'user_login' => 'p5svc' . wp_rand( 100, 999 ) . '.service', 'user_pass' => wp_generate_password(), 'role' => 'subscriber' ) );
-if ( ! is_wp_error( $svc ) ) {
-	update_user_meta( $svc, 'bd_service_account', 1 );
-	update_user_meta( $svc, 'bd_service_scopes', array( 'stories:read', 'stories:plan', 'front:write' ) );
-	bdg_p5( 'guard-grid-fallback-allows', bd_guard_service_allowed( (int) $svc, 'grid:read' ) && bd_guard_service_allowed( (int) $svc, 'grid:plan' ) && bd_guard_service_allowed( (int) $svc, 'grid:write' ) );
-	bd_guard_set_service_scopes( (int) $svc, array( 'grid:read' ), 1 );
-	bdg_p5( 'guard-grid-explicit-scope', bd_guard_service_allowed( (int) $svc, 'grid:read' ) && ! bd_guard_service_allowed( (int) $svc, 'grid:write' ) );
-	wp_delete_user( (int) $svc );
+if ( function_exists( 'bd_guard_service_allowed' ) && function_exists( 'bd_guard_set_service_scopes' ) ) {
+	bdg_p5( 'guard-new-scopes', defined( 'BD_GUARD_SCOPES' ) && in_array( 'grid:read', BD_GUARD_SCOPES, true ) && in_array( 'grid:plan', BD_GUARD_SCOPES, true ) && in_array( 'grid:write', BD_GUARD_SCOPES, true ) );
+	$svc = wp_insert_user( array( 'user_login' => 'p5svc' . wp_rand( 100, 999 ) . '.service', 'user_pass' => wp_generate_password(), 'role' => 'subscriber' ) );
+	if ( ! is_wp_error( $svc ) ) {
+		update_user_meta( $svc, 'bd_service_account', 1 );
+		update_user_meta( $svc, 'bd_service_scopes', array( 'stories:read', 'stories:plan', 'front:write' ) );
+		bdg_p5( 'guard-grid-fallback-allows', bd_guard_service_allowed( (int) $svc, 'grid:read' ) && bd_guard_service_allowed( (int) $svc, 'grid:plan' ) && bd_guard_service_allowed( (int) $svc, 'grid:write' ) );
+		bd_guard_set_service_scopes( (int) $svc, array( 'grid:read' ), 1 );
+		bdg_p5( 'guard-grid-explicit-scope', bd_guard_service_allowed( (int) $svc, 'grid:read' ) && ! bd_guard_service_allowed( (int) $svc, 'grid:write' ) );
+		wp_delete_user( (int) $svc );
+	}
+} else {
+	echo "SKIP guard scopes (guard plugin not active)\n";
 }
 
 // --- Hermes registry ---
-$reg = bd_hermes_command_registry();
-bdg_p5( 'hermes-autoplan-command', isset( $reg['grid-autoplan'] ) && 'grid:plan' === $reg['grid-autoplan']['ability'] && 'plan' === $reg['grid-autoplan']['kind'] );
-bdg_p5( 'hermes-restore-command', isset( $reg['grid-restore'] ) && 'grid:write' === $reg['grid-restore']['ability'] );
-bdg_p5( 'hermes-read-scope', ( $reg['grid-list']['ability'] ?? '' ) === 'grid:read' && ( $reg['grid-worksheet']['ability'] ?? '' ) === 'grid:read' );
+if ( function_exists( 'bd_hermes_command_registry' ) ) {
+	$reg = bd_hermes_command_registry();
+	bdg_p5( 'hermes-autoplan-command', isset( $reg['grid-autoplan'] ) && 'grid:plan' === $reg['grid-autoplan']['ability'] && 'plan' === $reg['grid-autoplan']['kind'] );
+	bdg_p5( 'hermes-restore-command', isset( $reg['grid-restore'] ) && 'grid:write' === $reg['grid-restore']['ability'] );
+	bdg_p5( 'hermes-read-scope', ( $reg['grid-list']['ability'] ?? '' ) === 'grid:read' && ( $reg['grid-worksheet']['ability'] ?? '' ) === 'grid:read' );
+} else {
+	$filtered = apply_filters( 'bd_hermes_commands', array() );
+	bdg_p5( 'hermes-filter-commands', is_array( $filtered ) && isset( $filtered['grid-list'], $filtered['grid-autoplan'], $filtered['grid-restore'] ) && is_callable( $filtered['grid-restore']['handler'] ?? null ) && 'grid:write' === ( $filtered['grid-restore']['ability'] ?? '' ) );
+	echo "SKIP hermes registry (automation plugin not active)\n";
+}
 
 // --- inbound webhook ---
 $secret = 'whsec_p5_test_secret';
@@ -180,8 +198,64 @@ bdg_p5( 'webhook-apply', 200 === $apply_res->get_status() && ! empty( $apply_dat
 $no_note_req = $hook_body( array( 'command' => 'grid-apply', 'params' => array( 'key' => $key, 'operations' => array( array( 'op' => 'clear' ) ) ) ) );
 $no_note_res = rest_do_request( $no_note_req );
 bdg_p5( 'webhook-apply-needs-note', in_array( $no_note_res->get_status(), array( 400, 500 ), true ) || ! empty( $no_note_res->get_data()['code'] ) );
-$manifest = function_exists( 'bd_events_manifest' ) ? bd_events_manifest() : array();
-bdg_p5( 'webhook-manifest-grid', isset( $manifest['inbound']['grid']['route'] ) && str_contains( (string) $manifest['inbound']['grid']['route'], 'grid-webhook' ) && isset( $manifest['outbound']['events']['grid.updated'] ) );
+if ( function_exists( 'bd_events_manifest' ) ) {
+	$manifest = bd_events_manifest();
+	bdg_p5( 'webhook-manifest-grid', isset( $manifest['inbound']['grid']['route'] ) && str_contains( (string) $manifest['inbound']['grid']['route'], 'grid-webhook' ) && isset( $manifest['outbound']['events']['grid.updated'] ) );
+} else {
+	echo "SKIP webhook-manifest-grid (automation plugin not active)\n";
+}
+
+// --- admin menu: under Blank Desk when the core menu exists, else top level ---
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$admin_uid = 0;
+foreach ( get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) ) as $one_uid ) {
+	$admin_uid = (int) $one_uid;
+}
+$prev_uid = get_current_user_id();
+if ( $admin_uid > 0 ) {
+	wp_set_current_user( $admin_uid );
+}
+$saved_menus = array(
+	isset( $GLOBALS['menu'] ) ? $GLOBALS['menu'] : null,
+	isset( $GLOBALS['submenu'] ) ? $GLOBALS['submenu'] : null,
+	isset( $GLOBALS['_registered_pages'] ) ? $GLOBALS['_registered_pages'] : null,
+	isset( $GLOBALS['_parent_pages'] ) ? $GLOBALS['_parent_pages'] : null,
+	isset( $GLOBALS['admin_page_hooks'] ) ? $GLOBALS['admin_page_hooks'] : null,
+);
+$GLOBALS['menu']                = array();
+$GLOBALS['submenu']             = array();
+$GLOBALS['_registered_pages']   = array();
+$GLOBALS['_parent_pages']       = array();
+$GLOBALS['admin_page_hooks']    = array();
+G\bdg_admin_menu();
+$top_slugs = array_map( static fn( $m ): string => is_array( $m ) ? (string) ( $m[2] ?? '' ) : '', (array) $GLOBALS['menu'] );
+bdg_p5( 'admin-menu-top-level-without-bd', in_array( 'bdg-grid', $top_slugs, true ) );
+$GLOBALS['menu']              = array( array( 'Blank Desk', 'edit_posts', 'bd', '', 'menu-top', 'menu-top', 'dashicons-admin-site', 26 ) );
+$GLOBALS['submenu']           = array();
+$GLOBALS['_registered_pages'] = array();
+$GLOBALS['_parent_pages']     = array();
+$GLOBALS['admin_page_hooks']  = array();
+G\bdg_admin_menu();
+$sub_slugs = isset( $GLOBALS['submenu']['bd'] ) ? array_map( static fn( $m ): string => (string) ( $m[2] ?? '' ), (array) $GLOBALS['submenu']['bd'] ) : array();
+bdg_p5( 'admin-menu-submenu-with-bd', in_array( 'bdg-grid', $sub_slugs, true ) );
+foreach ( array( 'menu', 'submenu', '_registered_pages', '_parent_pages', 'admin_page_hooks' ) as $gi => $gkey ) {
+	if ( null === $saved_menus[ $gi ] ) {
+		unset( $GLOBALS[ $gkey ] );
+	} else {
+		$GLOBALS[ $gkey ] = $saved_menus[ $gi ];
+	}
+}
+if ( $admin_uid > 0 ) {
+	wp_set_current_user( $prev_uid );
+}
+
+// --- local webhook runner works without automation and restores the user ---
+if ( $admin_uid > 0 ) {
+	$webhook_user = $admin_uid;
+	$before_local = get_current_user_id();
+	$local_out    = G\bdg_webhook_run_local( 'grid-worksheet', $webhook_user, array( 'key' => $key ) );
+	bdg_p5( 'webhook-local-runner', is_array( $local_out ) && ! empty( $local_out['ok'] ) && $before_local === get_current_user_id(), wp_json_encode( is_wp_error( $local_out ) ? $local_out->get_error_code() : 'ok' ) );
+}
 
 // --- theme page template ---
 $tpls = apply_filters( 'theme_page_templates', array() );

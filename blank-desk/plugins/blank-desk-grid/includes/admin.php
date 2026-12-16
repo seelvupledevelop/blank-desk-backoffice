@@ -13,19 +13,49 @@ namespace BlankDesk\Grid;
 
 defined( 'ABSPATH' ) || exit;
 
-add_action( 'admin_menu', __NAMESPACE__ . '\\bdg_admin_menu' );
+add_action( 'admin_menu', __NAMESPACE__ . '\\bdg_admin_menu', 20 );
 
 /**
- * The menu item.
+ * True when the Blank Desk parent menu is registered by another plugin.
+ */
+function bdg_admin_has_bd_menu(): bool {
+	global $menu;
+	if ( is_array( $menu ) ) {
+		foreach ( $menu as $item ) {
+			if ( is_array( $item ) && isset( $item[2] ) && 'bd' === $item[2] ) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
+ * The menu item. It sits under Blank Desk when the core menu is present,
+ * else it is a top-level menu so the screen is still reachable.
  */
 function bdg_admin_menu(): void {
-	add_submenu_page(
-		'bd',
-		__( 'Grid Elements', 'blank-desk-grid' ),
-		__( 'Grid Elements', 'blank-desk-grid' ),
+	$title = __( 'Grid Elements', 'blank-desk-grid' );
+	if ( bdg_admin_has_bd_menu() ) {
+		add_submenu_page(
+			'bd',
+			$title,
+			$title,
+			'edit_posts',
+			'bdg-grid',
+			__NAMESPACE__ . '\\bdg_admin_page'
+		);
+		return;
+	}
+	add_menu_page(
+		$title,
+		$title,
 		'edit_posts',
 		'bdg-grid',
-		__NAMESPACE__ . '\\bdg_admin_page'
+		__NAMESPACE__ . '\\bdg_admin_page',
+		'dashicons-layout',
+		26
 	);
 }
 

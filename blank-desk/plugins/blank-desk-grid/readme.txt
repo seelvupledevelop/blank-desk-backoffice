@@ -44,7 +44,9 @@ Template tag:
 
 Page template: "Grid page (Blank Desk)" (bdg-page-grid) is offered in every theme with no theme code.
 
-Admin screen: Grid Elements (menu, needs edit_posts). Grid map A1..F4 (drag an element to another cell to move it), add/edit/remove elements by form, preview, style and ad rules, saved versions with a Restore button, layout JSON, worksheet.
+Admin screen: Grid Elements (menu, needs edit_posts). It sits under Blank Desk when the core plugin is active, else it is a top-level menu. Grid map A1..F4 (drag an element to another cell to move it), add/edit/remove elements by form, preview, style and ad rules, saved versions with a Restore button, layout JSON, worksheet.
+
+Standalone: this plugin needs no other Blank Desk plugin. Calls to core, Guard, automation and ads APIs use function_exists() or hooks only. Without automation, Hermes commands are exposed through the `bd_hermes_commands` filter and the grid webhook runs locally. Without ads, an ad cell shows a marked placeholder.
 
 == Seed ==
 

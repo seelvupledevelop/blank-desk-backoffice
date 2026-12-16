@@ -323,19 +323,19 @@ function bdg_render_ad( array $el, array $args ): string {
 			return '';
 		}
 	}
+	$ctx = array();
+	if ( ! empty( $args['edition'] ) ) {
+		$ctx['edition'] = (string) $args['edition'];
+	}
+	if ( ! empty( $args['language'] ) ) {
+		$ctx['language'] = (string) $args['language'];
+	}
+	$ctx['cell'] = $cell;
+	$ctx['grid'] = (string) ( $args['grid_key'] ?? '' );
+	$ctx['slot'] = $slot;
+	$ctx        = (array) apply_filters( 'bdg_ad_context', $ctx, $el, $args );
 	if ( function_exists( 'bd_ad_slot_html' ) ) {
-		$ctx = array();
-		if ( ! empty( $args['edition'] ) ) {
-			$ctx['edition'] = (string) $args['edition'];
-		}
-		if ( ! empty( $args['language'] ) ) {
-			$ctx['language'] = (string) $args['language'];
-		}
-		$ctx['cell'] = $cell;
-		$ctx['grid'] = (string) ( $args['grid_key'] ?? '' );
-		$ctx['slot'] = $slot;
-		$ctx        = (array) apply_filters( 'bdg_ad_context', $ctx, $el, $args );
-		$html       = (string) bd_ad_slot_html( $slot, $ctx );
+		$html = (string) bd_ad_slot_html( $slot, $ctx );
 		if ( '' !== $html ) {
 			return '<div class="bdg-ad bdg-ad--slot" data-slot="' . esc_attr( $slot ) . '">' . $html . '</div>';
 		}

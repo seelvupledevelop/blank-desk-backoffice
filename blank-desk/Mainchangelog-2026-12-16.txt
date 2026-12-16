@@ -466,3 +466,378 @@ CHANGED
 TESTED
   * Map bullets match commands.json names (94/94), no extras or missing.
   * git ls-tree origin/main shows blank-desk/docs/hermes-command-map.md.
+
+================================================================================
+2026-12-16 — Functional guardrail verification and gap repair (HG-302)
+================================================================================
+WHY
+  * Independently prove the functional release claim for every new Hermes and
+    grid command, layout versions/rollback, ads approve/reject and the write
+    gaps rather than relying on registry/docs entries.
+
+CHANGED
+  * blank-desk-automation.php: destructive confirm=true gate now runs before
+    do_action('bd_ai_command') and before the handler, so a refused call writes
+    no activity row and leaves business state unchanged. Preserved the MCP
+    safe-mode error code (bd_mcp_confirm_required) for commands mapped to MCP;
+    other destructive commands return bd_confirm_required.
+  * The shared runner passes the actor ID to the helper wrapper as an
+    internal request attribute (bd_actor) so permission checks use the acting
+    user.
+  * blank-desk-grid/includes/hermes.php: all seven grid commands now register
+    through bd_hermes_register_command() with a REST adapter that sets the
+    acting current user, so permission, schema, dry_run and command:<name>
+    audit row are shared. Standalone filter fallback kept.
+  * All grid schemas and list-layout-versions schema declare dry_run boolean.
+  * blank-desk-grid/tests/live-grid.php: direct wrapper handler test sets and
+    restores the administrator current user for the permission check.
+  * Review cleanup (behavior unchanged): the runner passes the actor as an
+    internal request attribute instead of an HTTP header, grid registration
+    passes each definition directly, and the standalone fallback merges the
+    shared definitions.
+
+VERIFIED
+  * Guardrail matrix: 192 passed, 0 failed across 23 HG + 7 grid commands:
+    subscriber denied, empty-scope service denied, exact ability service
+    allowed, invalid input rejected (bd_bad_request), dry_run state checksum
+    unchanged, four destructive commands refuse without confirm=true with
+    unchanged state, and confirm=true paths exercised by feature tests.
+  * Grid actual execution: all seven grid commands execute successfully with
+    results checked and command:<name> audit rows present (rows observed after
+    execution). All 30 command audit rows present with outcome ok.
+  * Focused staging suites: newspaper 28/0, ads 55/0, seo 28/0, readers 100/0,
+    media 46/0, consent 31/0, mail 26/0, newsdesk 63/0, market 4/0, wire 4/0,
+    series 4/0, blocks 5/0, presentations 22/0, compat 30/0, backup 33/0,
+    scheduler 5/0, statdesk 33/0, grid 47/0 + 15/0 + 38/0, automation 21/0 +
+    42/0, mcp 123/0.
+  * Release dist rebuilt: 26 zips, DEC-001 OK, checksums OK, 296 entries match
+    plugin sources byte-for-byte; sale export rebuilt. Plain plugin tree matches
+    source byte-for-byte across all 26 plugins.
+  * Full check-all rerun on staging and plain after this entry; reports:
+    reports/check-all-hg-staging.txt and reports/check-all-hg-plain.txt.
+
+OPEN
+  * No push or deploy. Clean-room install and browser UI were not part of this
+    check.
+
+
+================================================================================
+2026-12-16 — Sync wordpress-plain-optimize plugin tree to the Hermes command map (GRID-007)
+================================================================================
+WHY
+  * The wordpress-plain-optimize stack had older plugin code (71 registered
+    commands, old Grid Elements and layout version code) than the GitHub repo
+    and the wordpress-plain stack (94 commands).
+
+CHANGED
+  * Synced wordpress-plain-optimize/plugins/ from the blank-desk-backoffice
+    plugin source: automation (shared Hermes command wrapper, destructive
+    confirm gate, actor header, cron handlers), Guard write scopes, MCP
+    confirm, core newspaper layout versions and Grid Elements Hermes
+    registration.
+  * Refreshed the active copies in
+    wordpress-plain-optimize/wordpress/wp-content/plugins/.
+  * commands.json now has 94 commands, same as the command map.
+
+VERIFIED
+  * optimize source == backoffice source == optimize active copy (diff clean).
+  * live-catalog 42/0 (94 commands), live-events 37/0, live-automation 21/0,
+    live-grid 47/0, live-phase1 15/0, live-phase5 38/0.
+  * Map bullets match commands.json (94/94).
+
+OPEN
+  * No push or deploy.
+
+
+================================================================================
+2026-12-16 — Grid Elements standalone safety when core, Guard and automation are absent (GRID-008)
+================================================================================
+WHY
+  * Check whether blank-desk-grid depends on core, Guard and automation APIs
+    and make it behave safely when they are missing.
+
+CHANGED
+  * includes/admin.php: the Grid Elements menu registers at admin_menu
+    priority 20. It goes under the Blank Desk menu when that menu exists,
+    else it is a top-level menu so the screen stays reachable.
+  * includes/webhook.php: the local webhook runner now restores the previous
+    current user after it runs a command.
+  * tests/live-phase5.php: Guard, Hermes registry, audit row, activity row and
+    events manifest checks skip when their plugin is absent.
+  * readme.txt: notes that the plugin needs no other Blank Desk plugin.
+  * Checked all other external calls: bd_audit, bd_activity_record,
+    bd_event_emit, bd_ad_slot_html, bd_automation_run_ai_command and
+    bd_hermes_register_command already use function_exists(); bd_hermes_commands
+    and bd_events_manifest use filters; widgets use has_action/do_action.
+
+VERIFIED
+  * PHP lint OK for plugin files.
+  * live-grid 47/0, live-phase1 15/0, live-phase5 38/0 on the optimize stack.
+  * No unguarded blank-desk API call remains in the grid runtime files.
+
+OPEN
+  * No test ran with the other plugins deactivated. No push or deploy.
+
+
+================================================================================
+2026-12-16 — MCP job read tools omit raw payloads (MCP-006)
+================================================================================
+WHY
+  * list-jobs, list-job-queue and list-social-jobs returned raw job payloads.
+    Payloads can hold customer data or message text.
+
+CHANGED
+  * includes/reads.php: list-jobs and list-social-jobs now return metadata only:
+    id, kind, status, attempts, timestamps and last_error. They no longer return
+    payload, target or external_id. list-social-jobs now selects only those
+    columns. list-job-queue returns id, kind, status, attempts, max_attempts,
+    last_error, next_run_at, created_at and updated_at. It no longer returns
+    payload, target, item_key, outcome or as_action_id.
+  * Includes/reads.php: tool descriptions say no payloads, targets or message data.
+  * tests/live-mcp.php: 3 new checks insert probe rows with sentinel customer
+    and message data. They prove the three read tools keep counts, kinds, status
+    and errors, and do not return the sentinel values or removed fields.
+  * docs/mcp-server.md: read-tool privacy note and check count updated (126).
+  * Plain and optimize plugin copies synced. Zips and sellable copy rebuilt.
+
+VERIFIED
+  * Staging (8181): live-mcp 126/0.
+  * Plain (8199): live-mcp 126/0.
+  * PHP lint OK for reads.php and live-mcp.php.
+  * 25/25 suite zips and 17/17 sellable checksums OK.
+
+OPEN
+  * No real MCP client was tested. No push or deploy.
+
+
+================================================================================
+2026-12-16 — Prove Grid Elements works with core, Guard and automation deactivated (GRID-009)
+================================================================================
+WHY
+  * Prove blank-desk-grid behaves safely when blank-desk-core, blank-desk-guard
+    and blank-desk-automation are inactive, and repair what fails.
+
+CHANGED
+  * includes/render.php: the bdg_ad_context filter now runs even when the ad
+    plugin is absent (bd_ad_slot_html stays behind function_exists), so the ad
+    placeholder path keeps the same context contract.
+  * tests/live-grid.php: added checks for the Hermes commands filter fallback
+    when automation is absent, the widget placeholder path, and the ad
+    placeholder path without bd_ad_slot_html.
+  * tests/live-phase5.php: audit and activity row checks now depend on
+    function_exists(bd_audit) and function_exists(bd_activity_record). Added
+    checks for admin menu registration without the core bd menu and with it,
+    the local webhook runner (and that it restores the current user), and the
+    Hermes commands filter fallback when automation is absent.
+
+VERIFIED
+  * Staged optimize stack with active_plugins=[blank-desk-grid]: live-grid 43/0,
+    live-phase1 15/0, live-phase5 33/0 (5 intentional SKIPs for absent plugins);
+    admin menu top-level and submenu paths, local webhook runner, Hermes filter
+    fallback, widget hook and placeholder, ad placeholder and context filter
+    all passed. No fatal, warning or notice from the grid plugin.
+  * Restored the 28 original active plugins: live-grid 49/0, live-phase1 15/0,
+    live-phase5 41/0. Front page HTTP 200.
+
+OPEN
+  * No push or deploy.
+
+
+================================================================================
+2026-12-16 — remove stale top-level command schema (HG-303)
+================================================================================
+WHY
+  * Suite-root schemas/commands.json had 14 old commands. The plugin schema has
+    94 commands and is the one the catalog, Cowboy and tests read. A second
+    copy can drift and mislead.
+
+CHANGED
+  * Removed blank-desk-backoffice/blank-desk/schemas/commands.json. The only
+    command schema is plugins/blank-desk-automation/schemas/commands.json.
+  * schemas/hermes-story.json stays in place.
+  * docs/architecture/06-hermes-api.md now says there is one schema copy.
+  * No plugin code or zip contents changed.
+
+VERIFIED
+  * Staging (8181): live-automation 21/0; live-catalog 42/0.
+  * Plain (8199): live-automation 21/0; live-catalog 42/0.
+
+OPEN
+  * No push or deploy.
+
+
+================================================================================
+2026-12-16 — Grid page template and layout check in all four themes (GRID-010)
+================================================================================
+WHY
+  * Verify the Grid page template and grid layout in ipsum, twentytwentythree,
+    twentytwentyfour and twentytwentyfive at desktop, tablet and mobile, and
+    record needed theme style fixes.
+
+CHANGED
+  * docs/blank-desk-grid.md: new theme check section with the 4 themes x 3
+    widths matrix and the style fixes needed.
+  * PLAN-GRID.md: theme check result note under Phase 2.
+  * No plugin code change in this pass.
+
+VERIFIED
+  * Published test page Grid Theme Check (bdg-page-grid template, bdg/grid
+    block key front), browser at 1280px, 768px and 390px in each theme.
+  * All 12 combinations: 17 elements, 4/2/1 columns by width, 0 overlaps,
+    0 elements off screen, no page horizontal overflow, grid 375px at 390px
+    viewport. No grid console errors.
+  * Test page deleted and theme restored to twentytwentyfive; front page 200.
+
+FIXES NEEDED (recorded, not applied)
+  * templates/page-grid.php uses get_header()/get_footer(); block themes have
+    no header.php/footer.php, so the page shows the core theme-compat header
+    and no footer. Render block theme header/footer template parts.
+  * .bdg-page has no max-width or inline padding; content touches the viewport
+    edge in all themes.
+  * Recheck theme typography after fix 1 and featured-image cards with a post
+    that has a thumbnail.
+
+OPEN
+  * Theme style fixes listed above are not implemented. No push or deploy.
+
+
+================================================================================
+2026-12-16 — Update GitHub commands map for handoff (GRID-011)
+================================================================================
+WHY
+  * Make the GitHub commands map current for handoff: repo state, Grid
+    Elements theme verification, recorded theme style fixes and GRID-010 docs.
+
+CHANGED
+  * blank-desk-backoffice/blank-desk/docs/hermes-command-map.md: added
+    Repository and handoff section (remote, branch main, CI workflow command,
+    local check commands, single command catalog path, docs list) and Grid
+    Elements theme check section (4 themes x 3 widths result, style fixes
+    needed, GRID-008/009 test counts, links to recorded docs and log).
+  * Updated the Notes command catalog path to the repo-root path.
+  * Copied the map to wordpress-plain-optimize/support/docs/ and
+    saved-wordpress-plain/support/docs/.
+
+VERIFIED
+  * Map bullets match commands.json 94/94 (no missing, no extra); count=94.
+  * CI workflow command matches .github/workflows/ci.yml; local scripts exist.
+  * All referenced repo paths exist; workspace doc paths exist; map copies match.
+  * Branch main, remote origin URL verified with git.
+
+OPEN
+  * Theme style fixes are recorded only, not applied. No push, deploy or commit.
+
+
+================================================================================
+2026-12-16 — MCP read tools for remaining plugin features (MCP-007)
+================================================================================
+WHY
+  * Seven shipped features had no read tool: core memberships, editorial headline
+    A/B, comment moderation queue and front-page placements, plus readers
+    referrals, dunning and privacy requests.
+
+CHANGED
+  * includes/reads.php: added 7 read-only tools:
+    - list-memberships: user id, login, desk, role, languages and sections.
+      Filters: edition, role, user_id, limit. No e-mail addresses.
+    - headline-ab: variants, clicks, winner and totals for one story or recent
+      stories with A/B variants. Filters: id, limit.
+    - comment-queue: held/approved/spam/all comments with author name, text,
+      status, counts and reader id. No e-mail or IP addresses.
+    - front-page-placements: desk, language, slot, story IDs, layout and
+      schedule. Filters: edition, language, limit.
+    - list-referrals: reward days, totals and top referrers. No e-mail
+      addresses, referral codes or links.
+    - dunning-status: schedule, counts, due retries and rows. No e-mail addresses.
+    - list-privacy-requests: masked e-mail, purpose, verified state and expiry.
+      No tokens or token hashes.
+  * Abilities reuse existing read scopes: desks:read, stories:read, front:read,
+    readers:read. All tools are read scope and read-only.
+  * plugins/blank-desk-automation/schemas/commands.json: added the 7 commands;
+    count is now 101. Catalog and schema match again.
+  * tests/live-mcp.php: 14 new checks (7 tool calls + 7 focused checks with
+    probe rows and privacy sentinels). Also keeps the probe story in the newest
+    20 rows before the resource check so concurrent runs do not hide it.
+  * docs/mcp-server.md, docs/hermes-command-map.md, PLUGIN-FEATURES-LIST.md and
+    plugin readme updated (101 tools, 43 read tools, 140 checks).
+  * Plain and optimize copies synced. Zips and sellable copy rebuilt.
+
+VERIFIED
+  * Staging (8181): live-mcp 140/0; live-automation 21/0; live-catalog 42/0.
+  * Plain (8199): live-mcp 140/0; live-automation 21/0; live-catalog 42/0.
+  * PHP lint OK for reads.php and live-mcp.php.
+  * 25/25 suite zips and 17/17 sellable checksums OK.
+
+OPEN
+  * No real MCP client was tested. No push or deploy.
+
+================================================================================
+2026-12-16 — MCP read tools, resources and prompts cleanup (MCP-008)
+================================================================================
+WHY
+  * Operator asked for a fresh-eyes review of the MCP read surface: simplify,
+    remove unnecessary cases, and use a better alternative where one exists.
+
+CHANGED
+  * includes/reads.php: replaced the 44-case dispatch switch with one naming
+    rule (bd_mcp_ext_<tool name>); renamed the find-duplicates handler to match.
+    Removed the thin ability/require wrappers. Read tools now default to
+    kind=read and required_scope=read once, instead of repeating both keys 43
+    times. Cached the static definitions.
+  * Added shared helpers: bd_mcp_ext_table_exists() (escapes LIKE wildcards),
+    bd_mcp_ext_json_list() (one JSON decoder), and used bd_mcp_ext_limit() for
+    the remaining direct clamps.
+  * list-jobs now selects only safe job columns, not SELECT *.
+  * includes/tools.php: abilities live in the built-in definitions; removed the
+    duplicate ability match and the per-tool ability rebuild. Removed dead
+    function_exists guards for functions loaded by this plugin.
+  * includes/resources.php: one static resource table, one JSON resource
+    wrapper, no dead self-guards. Prompts now include the newer read tools
+    (placements, comments, headline A/B, referrals, dunning, privacy requests,
+    memberships) and the social prompt no longer asks for removed target URLs.
+  * includes/server.php: small JSON-RPC result/error builders; removed dead
+    self-guards; readiness uses the shared table check.
+  * Plain and optimize copies synced. Zips and sellable copy rebuilt.
+
+VERIFIED
+  * Staging (8181): live-mcp 140/0; live-automation 21/0; live-catalog 42/0.
+  * Plain (8199): live-mcp 140/0; live-automation 21/0; live-catalog 42/0.
+  * PHP lint OK for reads.php, tools.php, resources.php and server.php.
+  * 26/26 suite zips and 18/18 sellable checksums OK; no tests/docs paths.
+
+OPEN
+  * No real MCP client was tested. No push or deploy.
+
+=== GRID-012 — Grid page template theme fixes ===
+WHY
+  GRID-010 recorded three theme fixes for the Grid page template. Apply them.
+CHANGED
+  * wordpress-plain-optimize/plugins/blank-desk-grid/templates/page-grid.php:
+    block themes now get a full document (wp_head, wp_body_open,
+    block_template_part header/footer, wp_footer); classic themes keep
+    get_header()/get_footer(). Calls bdg_enqueue() so grid.css loads.
+  * wordpress-plain-optimize/plugins/blank-desk-grid/assets/grid.css:
+    .bdg-page max-width var(--wp--style--global--wide-size, 1280px), centered,
+    padding clamp(16px, 4vw, 32px), title clamp(1.6rem, 3vw, 2.4rem).
+  * Synced page-grid.php and grid.css to optimize active copy, backoffice
+    source, and wordpress-plain active copy.
+  * docs/blank-desk-grid.md: GRID-012 applied-fixes table.
+VERIFIED
+  * PHP lint OK. Tests: live-grid 49/0, live-phase1 15/0, live-phase5 41/0.
+  * Browser (optimize, 1280px, page template with front grid): header and
+    footer render in ipsum, twentytwentythree, twentytwentyfour,
+    twentytwentyfive; padding 32px; fonts are theme fonts except
+    twentytwentythree (its global styles set system font by design); card
+    image with real thumbnail renders 16/9 cover 228x128 (213x120 in tt3).
+  * 390px: page 375px, grid 343px, 1 col, no horizontal scroll.
+  * Test page 98, attachment 99, thumbnail removed; theme back to
+    twentytwentyfive; front page HTTP 200.
+  * wordpress-plain (8199): live-grid 49/0, live-phase1 15/0, live-phase5
+    41/0; browser page template check: template class, theme header and
+    footer, padding 32px, page 1265px, grid 1201px, card image 16/9 cover
+    591x332; 390px: 1 col, page 375px, grid 343px, no overflow.
+  * blank-desk (8181): live-grid 49/0, live-phase1 15/0, live-phase5 41/0;
+    same browser check passes (twentytwentyfive); test pages and uploads
+    removed; front pages HTTP 200 on both stacks.
+  * Committed grid plugin, command map and changelog in blank-desk-backoffice
+    (commit 5894f5a) and pushed to origin/main.

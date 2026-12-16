@@ -4,12 +4,35 @@
  * the [bd_grid] shortcode) in a wide main column. Uses the active theme header
  * and footer, so theme styles still apply.
  *
+ * Block themes have no header.php or footer.php, so print the full document
+ * and render the theme header and footer block template parts. Classic themes
+ * use get_header() / get_footer().
+ *
  * @package BlankDesk\Grid
  */
 
 defined( 'ABSPATH' ) || exit;
 
-get_header();
+\BlankDesk\Grid\bdg_enqueue();
+
+$bdg_block_theme = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+
+if ( $bdg_block_theme ) {
+	?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+	<?php wp_body_open(); ?>
+	<?php block_template_part( 'header' ); ?>
+	<?php
+} else {
+	get_header();
+}
 ?>
 <main id="primary" class="site-main bdg-page">
 	<?php
@@ -29,4 +52,13 @@ get_header();
 	?>
 </main>
 <?php
-get_footer();
+if ( $bdg_block_theme ) {
+	block_template_part( 'footer' );
+	wp_footer();
+	?>
+</body>
+</html>
+	<?php
+} else {
+	get_footer();
+}

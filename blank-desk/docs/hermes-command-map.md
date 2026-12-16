@@ -22,7 +22,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
   Stories, ads, paywall, media, consent, mail, social, newsletter, front page, newspaper
   layout/versions, editions, plugins, SEO, redirects, readers, newsdesk, market, wire, series,
   blocks, presentations, compat migration, backup, jobs and StatDesk all have write commands.
-- Command count: 94 commands in the registry (87 base + 7 Grid Elements).
+- Command count: 101 commands in the registry (94 base + 7 Grid Elements).
 
 ## Map by feature
 
@@ -31,6 +31,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `desk-directory` (read) — Global desk and every local city desk: code, country, city, languages.
 - `get-editions` (read) — all editions.
 - `save-editions` (write) — save editions (country, city, roster, languages).
+- `list-memberships` (read) — list desk memberships: user, desk, role, languages and sections. No e-mail addresses.
 
 ### Stories (editorial)
 - `search-stories` (read) — search stories the caller may read.
@@ -45,6 +46,8 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `execute-plan` (destructive, builtin) — run a saved bulk approve or publish plan.
 - `find-duplicate-stories` (read) — find duplicate stories.
 - `list-revisions` (read) — list revisions of a story.
+- `headline-ab` (read) — read headline A/B variants, clicks, winner and totals for one story or recent stories.
+- `comment-queue` (read) — read comment moderation queue with author name, text, status and counts. No e-mail or IP addresses.
 
 ### Front page and newspaper layout
 - `get-global-front-page` (read, builtin) — read Global desk front-page list.
@@ -53,6 +56,7 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `save-newspaper-layout` (write, builtin) — save newspaper layout for one edition.
 - `list-layout-versions` (read) — list saved layout versions for one edition (newest first).
 - `restore-layout-version` (destructive) — restore one saved layout version; writes a new version row. Needs `confirm=true`.
+- `front-page-placements` (read) — list front-page placement slots: desk, language, slot, story IDs, layout and schedule.
 
 ### Grid Elements (blank-desk-grid)
 - `grid-list` (read, grid:read) — list grids: key, title, surface, version.
@@ -75,6 +79,9 @@ Command kinds: `read` (no change), `write` (changes data), `plan` (writes a plan
 - `propose-paywall` (write) — propose a paywall state for one story.
 - `readers-summary` (read) — reader summary.
 - `reader-set-status` (write) — set one reader status (paid, free, expired) through the entitlement path.
+- `list-referrals` (read) — referral totals and top referrers. No e-mail addresses, codes or links.
+- `dunning-status` (read) — failed-renewal dunning states, schedule, counts and due retries. No e-mail addresses.
+- `list-privacy-requests` (read) — privacy request records with masked e-mail. No tokens or token hashes.
 
 ### Media
 - `queue-youtube-upload` (write) — queue a private YouTube upload job.
@@ -209,6 +216,56 @@ All 16 feature groups now have a write command:
   Newsdesk, Market, Wire, Series, Blocks, Presentations, Compat migration, Backup, Jobs, StatDesk,
   Grid Elements (list, worksheet, plan, autoplan, apply, create, restore, webhook).
 
+## Repository and handoff
+
+- GitHub repo: `seelvupledevelop/blank-desk-backoffice`, remote `origin` = `https://github.com/seelvupledevelop/blank-desk-backoffice.git`.
+- Branch: `main`, tracks `origin/main`. Local worktree may have changes not yet committed or pushed. No push or deploy is part of this map.
+- CI workflow: `.github/workflows/ci.yml` runs on push with `bash blank-desk/scripts/ci-local.sh --report reports/check-all-ci-github.txt` from the repo root.
+- Local checks: `bash blank-desk/scripts/ci-local.sh`, `bash blank-desk/scripts/ci-test.sh`, `bash blank-desk/scripts/check-all.sh --both --install`.
+- Command catalog: `blank-desk/plugins/blank-desk-automation/schemas/commands.json` (`count: 101`, `catalog_endpoint: /blank-desk/v1/ai/catalog`). This is the only command catalog copy; there is no second catalog at the suite root.
+- Docs: `blank-desk/docs/hermes-command-map.md` (this map), `blank-desk/docs/skills.md`, `blank-desk/docs/architecture/06-hermes-api.md`, `blank-desk/docs/mcp-server.md`.
+
+## Grid Elements theme check (GRID-010, 2026-12-16)
+
+- Checked page: published page using template `bdg-page-grid`
+  (`blank-desk/plugins/blank-desk-grid/templates/page-grid.php`) with the
+  `bdg/grid` block (`key` = `front`).
+- Themes: `ipsum`, `twentytwentythree`, `twentytwentyfour`, `twentytwentyfive`
+  (bundled block themes in the plain WordPress stack).
+- Widths: desktop 1280px, tablet 768px, mobile 390px.
+- Result: all 12 combinations render 17 elements, columns 4 / 2 / 1 by width,
+  0 overlaps, 0 elements off screen, no page horizontal overflow; grid width
+  375px at 390px viewport. Template class `page-template-bdg-page-grid` is
+  present. No grid console errors.
+- Grid assets and tests: `blank-desk/plugins/blank-desk-grid/assets/grid.css`,
+  `blank-desk/plugins/blank-desk-grid/assets/grid.js`,
+  `blank-desk/plugins/blank-desk-grid/tests/live-grid.php`,
+  `blank-desk/plugins/blank-desk-grid/tests/live-phase1.php`,
+  `blank-desk/plugins/blank-desk-grid/tests/live-phase5.php`.
+- Theme style fixes applied in GRID-012 (2026-12-16):
+  1. `blank-desk/plugins/blank-desk-grid/templates/page-grid.php` now prints
+     the full document for block themes (`wp_head()`, `wp_body_open()`,
+     `block_template_part( 'header' )` / `'footer'`, `wp_footer()`) and keeps
+     `get_header()` / `get_footer()` for classic themes. The grid stylesheet
+     loads on the template through `bdg_enqueue()`.
+  2. `blank-desk/plugins/blank-desk-grid/assets/grid.css` now sets `.bdg-page`
+     max-width `var(--wp--style--global--wide-size, 1280px)`, centers it, and
+     adds padding `clamp(16px, 4vw, 32px)`.
+  3. Typography and cards rechecked in all four themes: theme fonts load
+     (twentytwentythree sets system sans in its own global styles); a post
+     with a real featured image renders a 16/9 cover crop.
+- Recorded in the plain stack workspace docs (outside this git repo):
+  `wordpress-plain-optimize/docs/blank-desk-grid.md` (sections "Theme check
+  2026-12-16 (GRID-010)" and "Theme fixes applied 2026-12-16 (GRID-012)")
+  `wordpress-plain-optimize/PLAN-GRID.md` (Phase 2 note),
+  `Mainchangelog-2026-12-16.txt` (GRID-010 and GRID-012 entries),
+  `concurrent-working/registry.md` and `concurrent-working/LOG.md`.
+- Grid standalone guards (GRID-008/GRID-009): `blank-desk-grid` boots with
+  core, Guard and automation inactive; live tests pass with only the grid
+  plugin active (`live-grid` 43/0, `live-phase1` 15/0, `live-phase5` 33/0) and
+  with all plugins active (`live-grid` 49/0, `live-phase1` 15/0,
+  `live-phase5` 41/0).
+
 ## Notes
 
 - Every command runs through `bd_automation_run_ai_command()`: permission check, schema
@@ -220,7 +277,7 @@ All 16 feature groups now have a write command:
 - Grid Elements inbound webhook: `POST /wp-json/blank-desk/v1/grid-webhook` runs any grid command (same signed-body rule); listed in the AI catalog under `webhooks.inbound.grid`.
 - Hermes command registry: `bd_hermes_command_registry()` in blank-desk-automation.
 - MCP tool catalog: `bd_mcp_tools()` merges builtins + ext reads + registry commands.
-- Command list (94): see `plugins/blank-desk-automation/schemas/commands.json`.
+- Command list (101): see `blank-desk/plugins/blank-desk-automation/schemas/commands.json`.
 - One-place write helper: `bd_hermes_register_command()` in blank-desk-automation wraps the
   handler with permission check (`bd_automation_authorize`), schema validation, `dry_run`
   preview, `confirm=true` for destructive commands and one `command:<name>` audit row.

@@ -106,6 +106,16 @@
 .bdg-widget--placeholder { border: 1px dashed currentColor; padding: 10px; font-size: .8em; opacity: .75; }
 .bdg-html img { max-width: 100%; height: auto; }
 
+/* Grid page template: content width and side padding for every theme. */
+.bdg-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--wp--style--global--wide-size, 1280px);
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 32px);
+}
+.bdg-page__title { margin: 0 0 20px; font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.15; }
+
 /* Style presets (selection bdg_theme_style). Only CSS custom properties. */
 .bdg-style-sharp { --bdg-gap: 12px; --bdg-card-radius: 0px; }
 .bdg-style-sharp .bdg-el__title,
