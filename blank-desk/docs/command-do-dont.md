@@ -7,7 +7,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) and
 - Read `docs/command-do-dont.md` before choosing or submitting a command.
 - Every command checks permission and schema. Every call writes one audit row.
 - Use `dry_run=true` to preview. Destructive commands need `confirm=true` after a human decision.
-- AI Desk roles default to 900 jobs per day per role across all desks.
+- AI Desk roles default to unlimited daily jobs (0 = no cap) across all desks.
 - Never put API keys, MCP keys, passwords, webhook secrets or private reader data in prompts, notes, logs or chat.
 
 | Command | Kind | Do | Don't |
@@ -113,7 +113,7 @@ Generated from the single command schema (`bd_hermes_command_registry()`) and
 | `retry-job` | write | Read the job error and fix the cause before retrying. Retry only the failed, refused or cancelled item. | Do not retry blindly, change the payload silently, or loop retries without a new reason. |
 | `run-migration` | destructive | Read migration-status and list-compat-runs, preview rows with dry_run=true, then confirm=true with a backup. | Do not migrate bad rows, overwrite an old_id already in stories, or run without confirm=true. |
 | `run-newsdesk` | write | Preview with dry_run=true, check the day, daily quota and publish lock before starting one run. | Do not bypass the quota or lock, run duplicate workers, or force publish held stories. |
-| `save-ai-role` | write | Read get-ai-role first. Keep least-privilege commands, 900/day limit and publish_forbidden true unless the owner approves. | Do not widen to * commands, lower the daily limit, turn off approvals or add an unapproved capability. |
+| `save-ai-role` | write | Read get-ai-role first. Keep least-privilege commands, unlimited daily default (0 = no cap) and publish_forbidden true unless the owner approves. | Do not widen to * commands, add a daily cap, turn off approvals or add an unapproved capability. |
 | `save-ai-skill` | write | Read get-ai-skill first. Bind to the correct role, keep the command list narrow and set the prompt version. | Do not bind a skill to the wrong role, widen commands, or disable the audit path. |
 | `save-blocks-settings` | write | Read blocks-status and preview with dry_run=true. Change only the requested look or block. | Do not disable a block without checking the front page or overwrite unrelated settings. |
 | `save-editions` | write | Read get-editions first, keep all active desk languages, and preview with dry_run=true. | Do not remove a desk or language used by published stories without owner approval. |

@@ -166,8 +166,8 @@ function bd_command_guidance(string $name, array $command): array {
             'Do not merge two series or change a slug that has live links without a redirect plan.',
         ],
         'save-ai-role' => [
-            'Read get-ai-role first. Keep least-privilege commands, 900/day limit and publish_forbidden true unless the owner approves.',
-            'Do not widen to * commands, lower the daily limit, turn off approvals or add an unapproved capability.',
+            'Read get-ai-role first. Keep least-privilege commands, unlimited daily default (0 = no cap) and publish_forbidden true unless the owner approves.',
+            'Do not widen to * commands, add a daily cap, turn off approvals or add an unapproved capability.',
         ],
         'save-ai-skill' => [
             'Read get-ai-skill first. Bind to the correct role, keep the command list narrow and set the prompt version.',

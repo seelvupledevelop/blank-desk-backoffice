@@ -65,7 +65,7 @@ bdai_check('caps-granted',user_can($admin,'bd_manage_ai_desk')&&user_can($admin,
 $seeded=bd_ai_role_list();
 bdai_check('roles-seeded',count($seeded)>=20,'count '.count($seeded));
 $seededData=bd_ai_role_get('data-reporter');
-bdai_check('roles-daily-default-900',is_array($seededData)&&(int)($seededData['limits']['max_stories_per_day']??0)>=900,'max='.(int)($seededData['limits']['max_stories_per_day']??0));
+bdai_check('roles-daily-default-unlimited',is_array($seededData)&&(int)($seededData['limits']['max_stories_per_day']??-1)===0,'max='.(int)($seededData['limits']['max_stories_per_day']??-1));
 $noWildcard=true;
 foreach($seeded as $seedRole){
     $cmds=(array)($seedRole['allowed_commands']??[]);

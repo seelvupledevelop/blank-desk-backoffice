@@ -228,7 +228,7 @@ function bd_ai_admin_roles(): void {
     echo '<table class="widefat striped"><thead><tr><th>Role</th><th>Label</th><th>Level</th><th>Desk</th><th>Commands</th><th>Limits</th><th>Active</th><th></th></tr></thead><tbody>';
     foreach($roles as $role){
         $limits=$role['limits'];
-        $limText='max '.$limits['max_stories_per_day'].'/day';
+        $limText=(int)$limits['max_stories_per_day']===0?'unlimited':'max '.$limits['max_stories_per_day'].'/day';
         if(!empty($limits['languages'])) $limText.=' · langs '.implode(',',$limits['languages']);
         if(!empty($limits['dry_run_only'])) $limText.=' · dry-run only';
         if(!empty($limits['publish_forbidden'])) $limText.=' · publish forbidden';
@@ -254,7 +254,7 @@ function bd_ai_admin_roles(): void {
     echo '<p><label>Desk<br><input type="text" name="desk" value="'.esc_attr((string)$form['desk']).'" placeholder="all desks"></label></p>';
     echo '<p><label>Allowed commands<br><textarea name="allowed_commands" rows="4" class="large-text">'.esc_textarea(implode(', ',(array)$form['allowed_commands'])).'</textarea></label><br>';
     echo '<span class="description">Comma or newline separated. Prefer the professional role allowlist. * allows every command and is not recommended.</span></p>';
-    echo '<p><label>Max stories per day<br><input type="number" min="0" max="10000" name="max_stories_per_day" value="'.esc_attr((string)$form['limits']['max_stories_per_day']).'"></label><br><span class="description">Default: 900 per day for every desk. Use 0 for no cap.</span></p>';
+    echo '<p><label>Max stories per day<br><input type="number" min="0" max="10000" name="max_stories_per_day" value="'.esc_attr((string)$form['limits']['max_stories_per_day']).'"></label><br><span class="description">Default: unlimited (0 = no cap). Set a positive number to cap jobs per day.</span></p>';
     echo '<p><label>Languages<br><input type="text" name="languages" value="'.esc_attr(implode(', ',(array)$form['limits']['languages'])).'" placeholder="empty means all"></label></p>';
     echo '<p><label><input type="checkbox" name="dry_run_only" value="1"'.checked(!empty($form['limits']['dry_run_only']),true,false).'> Dry-run only</label> ';
     echo '<label><input type="checkbox" name="publish_forbidden" value="1"'.checked(!empty($form['limits']['publish_forbidden']),true,false).'> Publish forbidden</label> ';

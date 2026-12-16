@@ -1,7 +1,7 @@
 ---
 name: blank-desk-ai-desk-admin
-description: Administer AI Desk roles, skills, jobs, approvals and audit records with least privilege, 900 per day limits and no self-approval.
-version: 1.0.0
+description: Administer AI Desk roles, skills, jobs, approvals and audit records with least privilege, unlimited daily default (0 = no cap) and no self-approval.
+version: 1.0.1
 author: Blank Desk
 license: MIT
 metadata:
@@ -25,7 +25,7 @@ Policy: `hermes/policy/editorial-policy.md` (`2026-12-16.3`).
 - Read before every change: `site-status`, `list-ai-roles`, `get-ai-role`,
   `list-ai-skills`, `get-ai-skill`, `list-ai-jobs`, `get-ai-job`,
   `get-ai-audit`.
-- Keep the default 900 jobs per day for every role across all desks.
+- Keep the default daily limit unlimited (0 = no cap) for every role across all desks.
 - Keep the role's command list narrow. Keep `publish_forbidden` true unless the
   site owner approves a publish role in writing.
 - Keep `byline: AI` and human approval rules intact.
@@ -37,7 +37,7 @@ Policy: `hermes/policy/editorial-policy.md` (`2026-12-16.3`).
 ## Don't
 
 - Don't widen a role to `*` commands to bypass policy.
-- Don't set the daily limit to 0 or below 900 without owner approval.
+- Don't add a daily limit cap without owner approval.
 - Don't approve your own job or mass-approve waiting jobs.
 - Don't disable the audit log, webhook signature or approval gate.
 - Don't print keys, secrets or private payloads.

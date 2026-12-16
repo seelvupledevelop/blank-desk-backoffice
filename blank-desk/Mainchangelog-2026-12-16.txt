@@ -1491,3 +1491,36 @@ TESTED
   * tests/run.php: 127 passed, 0 failed.
   * Mutation check on temp copies: unknown command, missing role allowlist and
     wildcard role each fail the matching check.
+
+================================================================================
+2026-12-16 — AI Desk daily limit is unlimited
+================================================================================
+WHY
+  * Operator asked to make the AI Desk request limit unlimited.
+
+CHANGED
+  * plugins/blank-desk-ai-desk/includes/store.php: default max_stories_per_day
+    is 0 (unlimited); bd_ai_upgrade_role_limits() sets existing finite caps to 0
+    and records bd_ai_role_limits_version='unlimited'. includes/admin.php shows
+    "unlimited" in the role table and updates the role form note.
+  * hermes/ai-desk-map.json: role_defaults.max_stories_per_day is 0. Updated
+    Hermes policy, admin skill (1.0.1), README and docs; sync script default is
+    0 and reports max_per_day=unlimited. Installer text updated.
+  * scripts/command-guidance.php and generate-command-docs.php updated; regenerated
+    docs/command-do-dont.md and synced docs/plugin copies to Eclectic repos.
+  * tests/run.php: added ai-policy-unlimited-daily and ai-map-unlimited-default;
+    tests/live-ai-desk.php checks roles-daily-default-unlimited.
+  * Rebuilt dist zips and checksums.
+
+TESTED
+  * PHP lint passed for store.php, admin.php, live-ai-desk.php, sync-hermes-ai.php,
+    command-guidance.php, generate-command-docs.php. sh -n install-hermes-ai.sh OK.
+  * tests/run.php: 129 passed, 0 failed.
+  * Plain staging live-ai-desk.php: 82 passed, 0 failed.
+  * Plain staging sync: HERMES_SYNC_OK roles=23 skills=24 policy=2026-12-16.3
+    max_per_day=unlimited; live check roles=23 not_unlimited=0.
+  * generate-command-docs.sh check: COMMAND_DOCS pass=9 fail=0.
+  * dist checksums OK; AI Desk zip has unlimited default.
+
+NOT TESTED
+  * No browser visual check of the AI Desk Roles screen.

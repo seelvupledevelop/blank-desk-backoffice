@@ -42,10 +42,10 @@ Episodes and show settings live in Blank Desk → Podcast. The MP3 plays in the 
 Spotify reads `/feed/podcast/` or `/feed/podcast/{show}/`; submit that URL in Spotify for Podcasters. No Spotify API call is made from the site.
 
 ## Hermes AI setup for any news site
-- One command: `sh install-hermes.sh` (or `sh scripts/install-hermes-ai.sh`). It starts the stack, activates AI Desk, MCP and automation, creates local keys once, syncs 23 roles (900 jobs/day per role across all desks) and 24 skills, and configures Hermes when the command exists.
+- One command: `sh install-hermes.sh` (or `sh scripts/install-hermes-ai.sh`). It starts the stack, activates AI Desk, MCP and automation, creates local keys once, syncs 23 roles (unlimited daily jobs per role, 0 = no cap) and 24 skills, and configures Hermes when the command exists.
 - Reusable package: `hermes/` has the editorial policy, article contract, role/skill map and native skills. Docs: `hermes/README.md`, `docs/newsroom-ai-skills-research.md`.
 - Command DO and DON'T rules: `docs/command-do-dont.md` covers every command. `docs/command-reference.md` and `docs/mcp-tools.md` are generated lists.
-- AI Desk docs: `docs/ai-desk-plugin.md`. Default role limit is 900 jobs per day across all desks; existing 20/day roles upgrade to 900 automatically.
+- AI Desk docs: `docs/ai-desk-plugin.md`. Default role limit is unlimited (0 = no cap) across all desks; existing finite caps upgrade to unlimited automatically.
 
 ## AI and MCP
 - Command map: `docs/hermes-command-map.md` lists every feature and every Hermes AI / MCP command.

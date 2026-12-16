@@ -16,8 +16,9 @@ WordPress keeps the rules and the record.
 - **Role registry**: role key, label, level (A, B, C), desk, allowed commands,
   limits (max stories per day, languages, dry-run only, publish forbidden),
   active flag, policy version. 23 newsroom roles are seeded on a fresh desk.
-  The default limit is 900 jobs per day per role across all desks. Existing
-  roles with a lower finite cap are upgraded to 900 automatically. Each seeded
+  The default daily limit is unlimited (0 = no cap) for every role across all
+  desks. Existing roles with a finite cap are upgraded to unlimited (0)
+  automatically. Each seeded
   role has an explicit professional command allowlist from
   `hermes/ai-desk-map.json`; no seeded role uses `*`. The sync rejects unknown
   commands and `*`, and `bd_ai_upgrade_role_commands()` replaces old `*` or

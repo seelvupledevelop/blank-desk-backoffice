@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command Hermes AI setup for Blank Desk.
 # Starts the stack, ensures AI Desk/MCP/automation, creates local keys once,
-# syncs the 23 roles (900/day each) and 24 skills, and configures Hermes when
+# syncs the 23 roles (unlimited daily jobs) and 24 skills, and configures Hermes when
 # the hermes command exists. Safe to run again. Never prints secret values.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -203,6 +203,6 @@ echo "  site:    $URL"
 echo "  admin:   $URL/wp-admin ($ADMIN_USER)"
 echo "  MCP:     $URL/wp-json/blank-desk/v1/mcp"
 echo "  catalog: $URL/wp-json/blank-desk/v1/ai/catalog"
-echo "  roles:   23 roles, 900 jobs/day per role across all desks"
+echo "  roles:   23 roles, unlimited daily jobs per role across all desks"
 echo "  skills:  24 native skills in hermes/skills"
 echo "HERMES_AI_INSTALL_OK"

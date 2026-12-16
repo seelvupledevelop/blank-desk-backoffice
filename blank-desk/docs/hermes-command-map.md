@@ -21,7 +21,7 @@ Any tool accepts `dry_run=true` to preview without changing anything.
 
 - Read `docs/command-do-dont.md` for the exact DO and DON'T rule of every command.
 - Read `docs/newsroom-ai-skills-research.md` for the professional rules behind the skills.
-- Install all Hermes roles, 900/day limits, 24 skills and MCP config with `sh install-hermes.sh`.
+- Install all Hermes roles, unlimited daily jobs (0 = no cap), 24 skills and MCP config with `sh install-hermes.sh`.
 
 ## How to call
 

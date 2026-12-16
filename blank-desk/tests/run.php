@@ -185,6 +185,8 @@ $pDry=$P::evaluate(array_merge($roleBase,['limits'=>['max_stories_per_day'=>0,'l
 check('ai-policy-dry-run-only',in_array('dry_run_only',$pDry['reasons'],true));
 $pLimit=$P::evaluate($roleBase,null,'get-story-importance',[],['today_jobs'=>5]);
 check('ai-policy-daily-limit',in_array('daily_limit',$pLimit['reasons'],true));
+$pUnlimited=$P::evaluate(array_merge($roleBase,['limits'=>array_merge($roleBase['limits'],['max_stories_per_day'=>0])]),null,'get-story-importance',[],['today_jobs'=>1000000]);
+check('ai-policy-unlimited-daily',$pUnlimited['allowed']===true);
 $pStale=$P::evaluate(array_merge($roleBase,['policy_version'=>'old']),null,'get-story-importance',[],['site_policy_version'=>'new']);
 check('ai-policy-stale',in_array('stale_policy',$pStale['reasons'],true));
 $skillOk=['skill_key'=>'s1','active'=>true,'role_key'=>'r1','allowed_commands'=>['get-story-importance'],'prompt_version'=>'2'];
@@ -226,6 +228,7 @@ foreach($aiSkills as $sk=>$ss){
 check('ai-map-known-commands',$aiRoles!==[]&&$aiKnown!==[]&&$aiUnknown===[]);
 check('ai-map-role-allowlists',$aiRoles!==[]&&$aiMissing===[]);
 check('ai-map-no-wildcard-roles',$aiRoles!==[]&&$aiWild===[]);
+check('ai-map-unlimited-default',(int)($aiMap['role_defaults']['max_stories_per_day']??-1)===0);
 
 // Breaking Popup pure model.
 $PM='\\EclecticEdition\\BlankDesk\\BreakingPopup\\Model';

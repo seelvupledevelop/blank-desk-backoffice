@@ -57,11 +57,11 @@ and global news site. They are not copies of one publisher's code.
 
 ## Default operating limits
 
-Every seeded AI Desk role uses `max_stories_per_day: 900` and desk `all`. This
-is 900 jobs per day per role across all desks. An existing role with a lower
-finite cap is upgraded to 900 by `bd_ai_upgrade_role_limits()` and by
-`ai-desk sync-roles`. A role with `0` means uncapped and is kept only when the
-site owner sets it on purpose.
+Every seeded AI Desk role uses `max_stories_per_day: 0` (unlimited) and desk
+`all`. This means no daily cap per role across all desks. An existing role
+with a finite cap is upgraded to unlimited (0) by `bd_ai_upgrade_role_limits()`
+and by `ai-desk sync-roles`. Set a positive number only when the site owner
+approves an explicit daily cap.
 
 ## Role and skill coverage
 

@@ -1,7 +1,7 @@
 {
   "policy_version": "2026-12-16.3",
   "role_defaults": {
-    "max_stories_per_day": 900
+    "max_stories_per_day": 0
   },
   "roles": {
     "editor-in-chief": {

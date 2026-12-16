@@ -10,7 +10,7 @@ WordPress side of Hermes AI workers: role registry, skill registry, task queue, 
 == Description ==
 AI Desk does not run AI. Hermes reads the story, thinks, and sends a job. WordPress keeps the rules and the record:
 
-* Role registry: role key, label, level (A, B, C), desk, explicit professional allowed commands (no * on seeded roles), limits (max stories per day, languages, dry-run only, publish forbidden), active flag, policy version.
+* Role registry: role key, label, level (A, B, C), desk, explicit professional allowed commands (no * on seeded roles), limits (max stories per day, 0 = unlimited; languages; dry-run only; publish forbidden), active flag, policy version.
 * Skill registry: skill key, name, description, role binding, allowed commands, prompt version, source (hermes or local), active flag. Hermes owns the prompt text; WordPress stores the rule side.
 * Task queue: jobs from Hermes or a command, with state queued, running, awaiting_approval, done, rejected, failed or blocked. One job per idempotency key.
 * Approval flow: level B/C jobs and dangerous commands wait for a human. The editor sees the role, skill, policy result and a before -> after diff, then Approves and runs or Rejects.

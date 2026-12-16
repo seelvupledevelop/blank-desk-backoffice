@@ -102,22 +102,21 @@ function bd_ai_webhook_secret(): string {
     return '';
 }
 
-/** Raise the old 20/day default to 900/day for roles that still use a lower finite cap. */
+/** Remove old daily caps on existing roles. 0 means unlimited. */
 function bd_ai_upgrade_role_limits(): void {
-    if((string)get_option('bd_ai_role_limits_version','')==='900') return;
+    if((string)get_option('bd_ai_role_limits_version','')==='unlimited') return;
     global $wpdb;
     $table=bd_ai_table('roles');
     $rows=$wpdb->get_results("SELECT id, limits FROM $table",ARRAY_A)?:[];
     foreach($rows as $row){
         $limits=json_decode((string)($row['limits']??'{}'),true);
         if(!is_array($limits)) $limits=[];
-        $current=(int)($limits['max_stories_per_day']??0);
-        if($current>0 && $current<900){
-            $limits['max_stories_per_day']=900;
+        if((int)($limits['max_stories_per_day']??0)>0){
+            $limits['max_stories_per_day']=0;
             $wpdb->update($table,['limits'=>wp_json_encode($limits)],['id'=>(int)$row['id']]);
         }
     }
-    update_option('bd_ai_role_limits_version','900',false);
+    update_option('bd_ai_role_limits_version','unlimited',false);
 }
 
 /** Professional command allowlist for each seeded newsroom role. No role gets '*'. */
@@ -306,7 +305,7 @@ function bd_ai_role_defaults(): array {
         'desk'=>'',
         'allowed_commands'=>['search-stories','get-editions','desk-directory','editorial-queue'],
         'limits'=>[
-            'max_stories_per_day'=>900,
+            'max_stories_per_day'=>0,
             'languages'=>[],
             'dry_run_only'=>false,
             'publish_forbidden'=>true,

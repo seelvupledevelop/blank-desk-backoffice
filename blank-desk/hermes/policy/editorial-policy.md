@@ -239,8 +239,8 @@ disagree, the code validation is the gate.
   `confirm=true` after a human decision.
 - Use stable idempotency keys for jobs. Poll the job and read the result.
 - Read `docs/command-do-dont.md` before you choose a command.
-- Keep the default limits: 900 jobs per day per role across all desks. Use 0
-  only for an explicit uncapped role approved by the site owner.
+- Keep the default daily limit unlimited (0 = no cap) for every role across
+  all desks. Add a positive cap only when the site owner approves it.
 
 **Do not**
 

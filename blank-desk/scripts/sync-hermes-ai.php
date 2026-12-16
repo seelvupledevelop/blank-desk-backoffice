@@ -51,7 +51,7 @@ function bd_hermes_frontmatter(string $text): array {
 
 $policyVersion = substr(trim((string)($map['policy_version'] ?? '')), 0, 32);
 $roleDefaults = is_array($map['role_defaults'] ?? null) ? $map['role_defaults'] : [];
-$maxDefault = isset($roleDefaults['max_stories_per_day']) ? (int)$roleDefaults['max_stories_per_day'] : 900;
+$maxDefault = isset($roleDefaults['max_stories_per_day']) ? (int)$roleDefaults['max_stories_per_day'] : 0;
 
 $registry = function_exists('bd_hermes_command_registry') ? bd_hermes_command_registry() : [];
 $roleSaved = 0;
@@ -120,4 +120,5 @@ if ($errors !== []) {
     fwrite(STDERR, "ERROR: ".implode('; ', $errors)."\n");
     exit(1);
 }
-echo "HERMES_SYNC_OK roles=$roleSaved skills=$skillSaved policy=$policyVersion max_per_day=$maxDefault\n";
+$maxLabel = $maxDefault > 0 ? (string)$maxDefault : 'unlimited';
+echo "HERMES_SYNC_OK roles=$roleSaved skills=$skillSaved policy=$policyVersion max_per_day=$maxLabel\n";
