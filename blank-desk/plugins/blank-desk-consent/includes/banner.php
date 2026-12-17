@@ -8,35 +8,40 @@
 declare(strict_types=1);
 defined('ABSPATH')||exit;
 
+add_action('wp_enqueue_scripts',function(){
+    $base=plugin_dir_url(dirname(__DIR__).'/blank-desk-consent.php');
+    wp_enqueue_style('bd-consent',$base.'assets/consent.css',[],BD_CONSENT_VERSION);
+},30);
+
 add_action('wp_footer',function(){
     if(is_admin()) return;
     if(bd_consent_read()!==[]){
         // Withdrawal link: shown when a choice exists.
-        echo '<p style="text-align:center;font-size:12px"><a href="'.esc_url(bd_consent_reopen_url()).'">Change cookie choice</a></p>';
+        echo '<p class="bd-consent-reopen"><a href="'.esc_url(bd_consent_reopen_url()).'">Change cookie choice</a></p>';
         return;
     }
     $s=bd_consent_settings();
     $boxes='';
     foreach(['statistics','ads','media'] as $cat){
         $key='text_'.$cat;
-        $boxes.='<label style="display:block;margin:4px 0"><input type="checkbox" data-cat="'.$cat.'"> '.esc_html((string)$s[$key]).'</label>';
+        $boxes.='<label class="bd-consent-banner__label"><input type="checkbox" data-cat="'.$cat.'"> '.esc_html((string)$s[$key]).'</label>';
     }
-    echo '<div id="bd-consent-banner" data-version="'.esc_attr((string)BD_CONSENT_POLICY_VERSION).'" style="position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;background:#fff;border:1px solid #ccc;padding:16px;z-index:99999;font-family:sans-serif">'
-        .'<h2 style="margin:0 0 8px;font-size:18px">'.esc_html((string)$s['banner_title']).'</h2>'
-        .'<p style="margin:0 0 8px">'.esc_html((string)$s['banner_text']).'</p>'
-        .'<div id="bd-consent-custom" style="display:none">'.$boxes.'</div>'
-        .'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    echo '<div id="bd-consent-banner" class="bd-consent-banner" role="region" aria-labelledby="bd-consent-title" aria-describedby="bd-consent-text" data-version="'.esc_attr((string)BD_CONSENT_POLICY_VERSION).'">'
+        .'<h2 id="bd-consent-title">'.esc_html((string)$s['banner_title']).'</h2>'
+        .'<p id="bd-consent-text">'.esc_html((string)$s['banner_text']).'</p>'
+        .'<div id="bd-consent-custom" hidden>'.$boxes.'</div>'
+        .'<div class="bd-consent-banner__actions">'
         .'<button type="button" data-act="all">'.esc_html((string)$s['accept_all']).'</button>'
         .'<button type="button" data-act="none">'.esc_html((string)$s['reject_all']).'</button>'
-        .'<button type="button" data-act="custom">'.esc_html((string)$s['customize']).'</button>'
-        .'<button type="button" data-act="save" style="display:none">'.esc_html((string)$s['save']).'</button>'
+        .'<button type="button" data-act="custom" aria-expanded="false" aria-controls="bd-consent-custom">'.esc_html((string)$s['customize']).'</button>'
+        .'<button type="button" data-act="save" hidden>'.esc_html((string)$s['save']).'</button>'
         .'</div></div>';
     echo '<script>(function(){'
         .'var b=document.getElementById("bd-consent-banner");if(!b)return;'
         .'var c=document.getElementById("bd-consent-custom");'
         .'function save(cats){var v=b.getAttribute("data-version");if(!v)return;var val=encodeURIComponent(JSON.stringify({version:v,categories:cats,at:new Date().toISOString()}));document.cookie="bd_consent="+val+"; path=/; max-age=31536000; SameSite=Lax";fetch("/wp-json/blank-desk/v1/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categories:cats})}).then(function(){b.remove();});}'
-        .'b.addEventListener("click",function(e){var a=e.target.getAttribute("data-act");if(!a)return;'
-        .'if(a==="custom"){c.style.display=c.style.display==="none"?"block":"none";b.querySelector("[data-act=save]").style.display="inline";return;}'
+        .'b.addEventListener("click",function(e){var btn=e.target.closest("button[data-act]");if(!btn)return;var a=btn.getAttribute("data-act");'
+        .'if(a==="custom"){c.hidden=!c.hidden;b.querySelector("[data-act=save]").hidden=c.hidden;btn.setAttribute("aria-expanded",String(!c.hidden));return;}'
         .'if(a==="save"){var cats={};c.querySelectorAll("input[type=checkbox]").forEach(function(i){cats[i.getAttribute("data-cat")]=i.checked;});save(cats);return;}'
         .'if(a==="all"){save({statistics:true,ads:true,media:true});}else{save({statistics:false,ads:false,media:false});}});'
         .'})();</script>';

@@ -2,7 +2,7 @@
 Contributors: eclecticedition
 Requires at least: 6.5
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0-or-later
 
 Cookie and consent management. Functional, statistics, ads and third-party media categories, with script gating so scripts load only after consent.

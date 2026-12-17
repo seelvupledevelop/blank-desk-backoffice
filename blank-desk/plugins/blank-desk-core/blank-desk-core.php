@@ -20,6 +20,7 @@ define('BD_SUITE_VERSION','0.4.0');
 require_once __DIR__.'/src/BlankDesk.php';
 require_once __DIR__.'/includes/migrate.php'; // version stamps, schema/option migrations
 require_once __DIR__.'/includes/stats.php'; // BD-608: server-side view counts
+require_once __DIR__.'/includes/story-image.php'; // Story Picture Rule: one bound picture per story group
 require_once __DIR__.'/includes/newspaper.php'; // HERMES-001: newspaper layout storage
 require_once __DIR__.'/includes/admin-ui.php'; // UI phase 1: shared shell, grouped menu, dashboard
 require_once __DIR__.'/includes/i18n.php'; // FU-018: translated UI labels

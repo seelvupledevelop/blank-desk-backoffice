@@ -17,8 +17,8 @@ add_action('admin_notices','bd_importance_admin_error_notice');
 
 /** Post types that show the importance box. Filterable. */
 function bd_importance_post_types(): array {
-    $types=apply_filters('bd_importance_post_types',['post']);
-    return is_array($types)?array_values(array_map('strval',$types)):['post'];
+    $types=apply_filters('bd_importance_post_types',['post','bd_story']);
+    return is_array($types)?array_values(array_map('strval',$types)):['post','bd_story'];
 }
 
 function bd_importance_add_meta_box(): void {
@@ -31,6 +31,16 @@ function bd_importance_meta_box(WP_Post $post): void {
     $rec=bd_importance_get((int)$post->ID);
     $reasons=implode("\n",$rec['reasons']);
     $evidence=implode("\n",$rec['evidence']);
+    $scope=$rec['scope'];
+    if($scope===''){
+        $edition=strtolower((string)get_post_meta((int)$post->ID,'bd_edition',true));
+        $scope=$edition==='global'?'world':'local';
+    }
+    $category=$rec['category'];
+    if($category===''){
+        $raw=(string)get_post_meta((int)$post->ID,'bd_primary_section',true);
+        $category=Model::normalizeCategory($raw) ?: 'publicLife';
+    }
     wp_nonce_field('bd_importance_save','bd_importance_nonce');
     echo '<div class="bd-imp-box">';
     echo '<p><label for="bd-imp-tier"><strong>Importance tier</strong></label><br>';
@@ -39,8 +49,23 @@ function bd_importance_meta_box(WP_Post $post): void {
         echo '<option value="'.esc_attr($key).'"'.selected($rec['tier'],$key,false).'>'.esc_html($label).'</option>';
     }
     echo '</select></p>';
-    echo '<p><label for="bd-imp-score"><strong>Score (0-100)</strong></label><br>';
-    echo '<input id="bd-imp-score" type="number" min="0" max="100" step="1" name="bd_importance_score" value="'.esc_attr((string)$rec['score']).'"></p>';
+    echo '<p><label for="bd-imp-scope"><strong>Scope</strong></label><br>';
+    echo '<select id="bd-imp-scope" name="bd_importance_scope">';
+    foreach(Model::scopes() as $key){
+        echo '<option value="'.esc_attr($key).'"'.selected($scope,$key,false).'>'.esc_html(ucfirst($key)).'</option>';
+    }
+    echo '</select></p>';
+    echo '<p><label for="bd-imp-category"><strong>Category</strong></label><br>';
+    echo '<select id="bd-imp-category" name="bd_importance_category">';
+    foreach(Model::categories() as $key=>$label){
+        echo '<option value="'.esc_attr($key).'"'.selected($category,$key,false).'>'.esc_html($label).'</option>';
+    }
+    echo '</select></p>';
+    echo '<p><label for="bd-imp-category-score"><strong>Category score (0-100)</strong></label><br>';
+    echo '<input id="bd-imp-category-score" type="number" min="0" max="100" step="1" name="bd_importance_category_score" value="'.esc_attr((string)$rec['category_score']).'"></p>';
+    echo '<p><label for="bd-imp-score"><strong>Overall score (0-100)</strong></label><br>';
+    echo '<input id="bd-imp-score" type="number" min="0" max="100" step="1" name="bd_importance_score" value="'.esc_attr((string)$rec['overall_score']).'"></p>';
+    echo '<p class="description">Source: '.esc_html((string)$rec['source']).' · Scored revision: '.esc_html((string)$rec['scored_revision']).' · Probability weight: '.esc_html((string)$rec['probability_weight']).'</p>';
     echo '<p><label for="bd-imp-reasons"><strong>Reasons</strong> (one per line)</label><br>';
     echo '<textarea id="bd-imp-reasons" name="bd_importance_reasons" rows="3" class="widefat">'.esc_textarea($reasons).'</textarea></p>';
     echo '<p><label for="bd-imp-evidence"><strong>Evidence</strong> (links or notes, one per line)</label><br>';
@@ -74,6 +99,9 @@ function bd_importance_save_meta_box(int $post_id, $post, bool $update): void {
         return;
     }
     $input=[
+        'scope'=>sanitize_text_field(wp_unslash((string)($_POST['bd_importance_scope']??''))),
+        'category'=>sanitize_text_field(wp_unslash((string)($_POST['bd_importance_category']??''))),
+        'category_score'=>sanitize_text_field(wp_unslash((string)($_POST['bd_importance_category_score']??'0'))),
         'tier'=>sanitize_text_field(wp_unslash((string)($_POST['bd_importance_tier']??''))),
         'score'=>sanitize_text_field(wp_unslash((string)($_POST['bd_importance_score']??'0'))),
         'reasons'=>wp_unslash((string)($_POST['bd_importance_reasons']??'')),

@@ -15,6 +15,25 @@ namespace BlankDesk\Grid;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * True when the theme layout lockdown blocks grid writes from AI, REST and
+ * webhook doors. The human Grid Elements admin screen keeps working.
+ */
+function bdg_layout_locked(): bool {
+	return (bool) apply_filters( 'bdg_layout_locked', (bool) get_option( 'eclectic_layout_locked', false ) );
+}
+
+/**
+ * The standard refusal while lockdown mode is on.
+ */
+function bdg_layout_locked_error(): \WP_Error {
+	return new \WP_Error(
+		'bdg_layout_locked',
+		'Layout lockdown is on: AI, REST and webhook grid changes are blocked. Unlock the layout in the Eclectic Theme Editor.',
+		array( 'status' => 423 )
+	);
+}
+
 const BDG_COLS = 4;
 const BDG_ROWS = array( 'A', 'B', 'C', 'D', 'E', 'F' );
 const BDG_MAX_ELEMENTS = 24;

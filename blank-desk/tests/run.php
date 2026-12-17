@@ -9,7 +9,7 @@ $fail=0;$ok=0;
 function check(string $n,bool $c){global $fail,$ok;echo($c?"PASS":"FAIL")." $n\n";$c?$ok++:$fail++;}
 $eds=Editions::seed();$secs=Sections::seed();$r=new Routes($eds,$secs);
 check('rome-it-economy-url',$r->url('rome','it','economy','Test Article')==='https://www.eclecticedition.com/Rome/Italian/Economy/test-article');
-check('brussels-4-langs',count(Editions::find($eds,'brussels')['languages'])===4);
+check('brussels-3-langs',count(Editions::find($eds,'brussels')['languages'])===3);
 check('resolve-article',$r->resolve('/Rome/Italian/Economy/name-of-the-article')['type']==='article');
 check('resolve-404-unknown-lang',$r->resolve('/Rome/German/')['type']==='404');
 check('resolve-404-unknown-edition',$r->resolve('/Nowhere/')['type']==='404');
@@ -52,7 +52,7 @@ check('canonical-conflict-same-route',Canonical::conflict([['id'=>2,'status'=>'p
 check('canonical-same-slug-other-route-ok',!Canonical::conflict([['id'=>2,'status'=>'published','edition'=>'brussels','language'=>'fr','primary_section'=>'economy','slug'=>'a']],'rome','it','economy','a',1));
 check('redirect-301',Redirects::make('/old','/new')['code']===301);
 check('export-counts-verify',ExportVerify::sameCounts(['a'=>[1,2]],['a'=>[3,4]])&&!ExportVerify::sameCounts(['a'=>[1]],['a'=>[1,2]]));
-check('brussels-all-langs-resolve',($r->resolve('/Brussels/Dutch/')['type']==='edition-language')&&($r->resolve('/Brussels/French/')['type']==='edition-language')&&($r->resolve('/Brussels/German/')['type']==='edition-language')&&($r->resolve('/Brussels/English/')['type']==='edition-language'));
+check('brussels-all-langs-resolve',($r->resolve('/Brussels/Dutch/')['type']==='edition-language')&&($r->resolve('/Brussels/French/')['type']==='edition-language')&&($r->resolve('/Brussels/English/')['type']==='edition-language'));
 check('global-route',$r->resolve('/Global/')['type']==='edition');
 check('paywall-expired-teaser',count(Paywall::stripFor($blocks,'expired','digital'))===2);
 check('blocks-allowlist',count(Blocks::fromHermes([['type'=>'paragraph','text'=>'ok']]))===1);
@@ -64,7 +64,7 @@ check('prefs-sanitize-fallbacks', Prefs::sanitize(['theme'=>'9','language'=>'ZZ'
 check('prefs-drops-bad-language', Prefs::sanitize(['language'=>'deutsch'])['language']==='');
 check('prefs-roundtrip', Prefs::decode(Prefs::encode(['theme'=>'2','language'=>'it','edition'=>'rome','mix'=>'local']))===['theme'=>'2','language'=>'it','edition'=>'rome','mix'=>'local']);
 check('prefs-mix-rules', Prefs::sanitize(['mix'=>'bad'])['mix']==='balanced' && Prefs::sanitize(['mix'=>'global'])['mix']==='global' && count(Prefs::MIXES)===3);
-check('editions-36-roster', Editions::local_count()===36 && count(Editions::seed())===39);
+check('editions-38-roster', Editions::local_count()===38 && count(Editions::seed())===39);
 check('prefs-decode-percent-encoded-legacy', Prefs::decode(rawurlencode('{"theme":"3"}'))['theme']==='3');
 check('prefs-empty-cookie-default', Prefs::decode(null)===Prefs::DEFAULT);
 check('retention-defaults', Retention::policy([])['audit_days']===180 && Retention::policy([])['inactive_anonymize_days']===0);

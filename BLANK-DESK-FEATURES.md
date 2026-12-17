@@ -256,6 +256,10 @@ change-editorial 0.4.5
                                         the word of a section or a page
   change_episode_fields( $episode )     the series, length, sound file,
                                         video address and cover of an episode
+  change_page_url( $url_or_parts )      page URL with #Theme-... settings hash;
+                                        array builds desk/language/section/slug
+  change_settings_hash()                the current settings hash
+  change_settings_state()               theme, mix, other locations, weather
 
 change-ads 0.4.0
 

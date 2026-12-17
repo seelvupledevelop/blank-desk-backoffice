@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Blank Desk Readers
  * Description: Reader accounts, login, dashboard, cookie preferences, newsletter, paid/free status, paywall, privacy and automatic retention.
- * Version: 0.14.1
+ * Version: 0.14.3
  * Requires at least: 6.5
  * Requires PHP: 8.2
  * Author: Eclectic Edition
@@ -24,6 +24,7 @@ require_once __DIR__.'/includes/newsletter.php';
 require_once __DIR__.'/includes/campaign.php';
 require_once __DIR__.'/includes/retention.php';
 require_once __DIR__.'/includes/account.php';
+require_once __DIR__.'/includes/reader-rest.php';
 require_once __DIR__.'/includes/admin.php';
 // Activity and login logs moved to blank-desk-activity and blank-desk-users (BD-701, BD-702):
 // one table, one owner. Login hooks and bd_activity_log() now live there.
@@ -136,6 +137,7 @@ function bd_export_reader($email,$page=1){
             ['name'=>'Plan','value'=>(string)get_user_meta($u->ID,'bd_plan',true)],
             ['name'=>'Subscription','value'=>(string)get_user_meta($u->ID,'bd_subscription_status',true)],
             ['name'=>'Preferences','value'=>wp_json_encode(bd_prefs_for_user($u->ID))],
+            ['name'=>'Sign-in providers','value'=>wp_json_encode((array)get_user_meta($u->ID,'bd_social_providers',true))],
         ];
         if(function_exists('bd_vote_export_for_user')) $rows[]=['name'=>'Votes','value'=>wp_json_encode(bd_vote_export_for_user($u->ID))];
     }
@@ -148,7 +150,7 @@ function bd_erase_reader($email,$page=1){
     $u=get_user_by('email',$email);
     // Email alone is never authorization: a verified privacy request must exist.
     if(!$u || !bd_privacy_request_verified($email)) return ['items_removed'=>false,'items_retained'=>true,'messages'=>['Deletion requires a verified request.'],'done'=>true];
-    foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login','bd_access_until','bd_email_verified','bd_email_verify_hash','bd_email_verify_expires','bd_metered_reads','bd_metered_month'] as $k) delete_user_meta($u->ID,$k);
+    foreach(['bd_plan','bd_subscription_status','bd_customer','bd_saved','bd_prefs','bd_last_login','bd_access_until','bd_email_verified','bd_email_verify_hash','bd_email_verify_expires','bd_metered_reads','bd_metered_month','bd_social_provider','bd_social_providers','bd_social_google_id','bd_social_vk_id'] as $k) delete_user_meta($u->ID,$k);
     if(function_exists('bd_vote_forget_user')) bd_vote_forget_user($u->ID);
     $anon='deleted+'.$u->ID.'@example.invalid'; $plain=strtolower($u->user_email);
     $wpdb->update("{$wpdb->prefix}bd_newsletter",['email'=>$anon,'status'=>'unsubscribed','unsubscribed_at'=>current_time('mysql')],['email'=>$plain]);

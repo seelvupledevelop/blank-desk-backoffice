@@ -26,7 +26,7 @@ function part( string $part ): string {
 			return '<b>' . esc_html( date_text() ) . '</b>';
 
 		case 'name_day':
-			$now   = new \DateTimeImmutable( 'now', wp_timezone() );
+			$now   = desk_now();
 			$names = name_day( (int) $now->format( 'n' ), (int) $now->format( 'j' ) );
 
 			if ( '' === $names ) {

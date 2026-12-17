@@ -52,6 +52,22 @@ function desk_time_city(): string {
 	return (string) apply_filters( 'change_wire_time_city', $label );
 }
 
+/**
+ * The central UTC time in seconds. A theme can replace it with a cached
+ * server time through the change_wire_now filter so the browser clock is
+ * not used.
+ */
+function now_epoch(): float {
+	return (float) apply_filters( 'change_wire_now', microtime( true ) );
+}
+
+/** The current moment in the desk timezone. */
+function desk_now(): \DateTimeImmutable {
+	$epoch = (int) floor( now_epoch() );
+
+	return ( new \DateTimeImmutable( '@' . $epoch ) )->setTimezone( desk_timezone() );
+}
+
 /** Compact UTC offset label, e.g. UTC+1, UTC-5, UTC+5:30, UTC. */
 function desk_time_zone_label( \DateTimeImmutable $now ): string {
 	$offset = $now->format( 'P' );
@@ -72,12 +88,13 @@ function desk_time_zone_label( \DateTimeImmutable $now ): string {
  */
 function time_html(): string {
 	$tz   = desk_timezone();
-	$now  = new \DateTimeImmutable( 'now', $tz );
+	$now  = desk_now();
 	$city = desk_time_city();
 	$tz_name = $tz->getName();
 
 	return '<time class="change-strip__time" data-change-wire-time data-tz="' . esc_attr( $tz_name )
 		. '" data-city="' . esc_attr( $city )
+		. '" data-now="' . esc_attr( sprintf( '%.3F', now_epoch() ) )
 		. '" datetime="' . esc_attr( $now->format( 'c' ) )
 		. '" title="' . esc_attr( $city . ' time · ' . $tz_name ) . '">'
 		. '<span class="change-strip__time-city">' . esc_html( $city ) . '</span> '

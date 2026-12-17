@@ -43,11 +43,11 @@ function bd_prefs_save(array $prefs,int $uid=0): array {
     return $p;
 }
 // Theme and language reach the page without a theme edit.
-add_filter('body_class',function($classes){ $p=bd_prefs_get(); $classes[]='bd-theme-'.(int)$p['theme']; if($p['language']!=='') $classes[]='bd-lang-'.$p['language']; return $classes; });
+// Themes that declare add_theme_support('bd-prefs-colors') keep their own body palette;
+// other themes get the fallback body colors from assets/prefs.css.
+add_filter('body_class',function($classes){ $p=bd_prefs_get(); $classes[]='bd-theme-'.(int)$p['theme']; if($p['language']!=='') $classes[]='bd-lang-'.$p['language']; if(!current_theme_supports('bd-prefs-colors')) $classes[]='bd-prefs-fallback'; return $classes; });
 add_filter('language_attributes',function($out){ $p=bd_prefs_get(); if($p['language']!=='') return preg_replace('/lang="[^"]*"/','lang="'.esc_attr($p['language']).'"',$out) ?: $out; return $out; });
-add_action('wp_head',function(){ $p=bd_prefs_get(); $colors=['1'=>['bg'=>'#fbf7ef','fg'=>'#1d1d1b','accent'=>'#8a1c1c'],'2'=>['bg'=>'#ffffff','fg'=>'#191919','accent'=>'#0b5cad'],'3'=>['bg'=>'#121212','fg'=>'#ececec','accent'=>'#f0c040']];
- $c=$colors[$p['theme']]??$colors['1'];
- echo '<style id="bd-prefs">body.bd-theme-1,body.bd-theme-2,body.bd-theme-3{--bd-bg:'.esc_attr($c['bg']).';--bd-fg:'.esc_attr($c['fg']).';--bd-accent:'.esc_attr($c['accent']).'}body.bd-theme-1,body.bd-theme-2,body.bd-theme-3{background:var(--bd-bg);color:var(--bd-fg)}.bd-prefs-note{font-size:.85em;opacity:.75}</style>'."\n"; },30);
+add_action('wp_enqueue_scripts',function(){ $base=plugin_dir_url(dirname(__DIR__).'/blank-desk-readers.php'); wp_enqueue_style('bd-prefs',$base.'assets/prefs.css',[],'1.0.0'); },30);
 // Preference form handler (dashboard).
 function bd_handle_prefs(): void {
     check_admin_referer('bd_prefs');

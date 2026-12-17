@@ -58,7 +58,7 @@ function paper(): string {
  * The date of the visit as the paper prints it.
  */
 function date_text(): string {
-	$now = new \DateTimeImmutable( 'now', wp_timezone() );
+	$now = desk_now();
 
 	return is_english() ? english_date( $now ) : hu_date( $now );
 }

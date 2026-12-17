@@ -145,7 +145,7 @@ function bd_hermes_command_registry(): array {
             'ability'=>'stories:read','kind'=>'read','maps_to'=>'search','handler'=>'bd_rest_search',
             'schema'=>['type'=>'object','properties'=>[
                 'edition'=>['type'=>'string'],'language'=>['type'=>'string'],'primary_section'=>['type'=>'string'],
-                'status'=>['type'=>'string'],'story_group'=>['type'=>'string'],'keywords'=>['type'=>'string'],
+                'status'=>['type'=>'string'],'story_group'=>['type'=>'string'],'keywords'=>['type'=>'string'],'tag'=>['type'=>'string'],
                 'limit'=>['type'=>'integer','minimum'=>1,'maximum'=>200],'cursor'=>['type'=>'integer','minimum'=>0],
             ]],
         ],
@@ -155,7 +155,7 @@ function bd_hermes_command_registry(): array {
             'schema'=>['type'=>'object','required'=>['edition','language','primary_section'],'properties'=>[
                 'edition'=>['type'=>'string'],'language'=>['type'=>'string'],'primary_section'=>['type'=>'string'],
                 'title'=>['type'=>'string'],'slug'=>['type'=>'string'],'lead'=>['type'=>'string'],
-                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],'local_desks'=>['type'=>'array'],
+                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],'tags'=>['type'=>'array'],'local_desks'=>['type'=>'array'],
                 'translation_of'=>['type'=>'integer'],'idempotency_key'=>['type'=>'string'],
             ]],
         ],
@@ -165,7 +165,7 @@ function bd_hermes_command_registry(): array {
             'schema'=>['type'=>'object','required'=>['id'],'properties'=>[
                 'id'=>['type'=>'integer'],'expected_revision'=>['type'=>'integer'],
                 'title'=>['type'=>'string'],'slug'=>['type'=>'string'],'lead'=>['type'=>'string'],
-                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],
+                'blocks'=>['type'=>'array'],'sources'=>['type'=>'array'],'tags'=>['type'=>'array'],
                 'edition'=>['type'=>'string'],'language'=>['type'=>'string'],
                 'primary_section'=>['type'=>'string'],'story_group'=>['type'=>'string'],
             ]],
@@ -379,10 +379,24 @@ add_action('rest_api_init',function(){
     register_rest_route('blank-desk/v1','/media/youtube-upload',['methods'=>'POST','callback'=>'bd_rest_queue_youtube','permission_callback'=>'bd_rest_can_write']);
 });
 
+/** Controlled story tags: desk, lang, section. Unknown or invented tags are dropped. */
+function bd_story_tags_sanitize($raw): array {
+    if(is_string($raw)){ $raw=preg_split('/[\s,]+/',$raw); }
+    if(!is_array($raw)) return [];
+    $out=[];
+    foreach($raw as $t){
+        if(!is_scalar($t)) continue;
+        $t=strtolower(trim((string)$t));
+        if(!preg_match('/^(desk|lang|section):[a-z0-9-]{1,40}$/',$t)) continue;
+        $out[$t]=true;
+    }
+    return array_slice(array_keys($out),0,12);
+}
 function bd_story_row(int $id): array {
     return ['id'=>$id,'title'=>get_the_title($id),'slug'=>get_post_field('post_name',$id),
         'lead'=>(string)get_post_meta($id,'bd_lead',true),'edition'=>(string)get_post_meta($id,'bd_edition',true),
         'language'=>(string)get_post_meta($id,'bd_language',true),'primary_section'=>(string)get_post_meta($id,'bd_primary_section',true),
+        'tags'=>bd_story_tags_sanitize(get_post_meta($id,'bd_tags',true)),
         'story_group'=>(string)get_post_meta($id,'bd_story_group',true),'status'=>get_post_status($id),
         'updated_at'=>strtotime(get_post_field('post_modified',$id))?:0,'url'=>bd_story_url($id),
         'local_desks'=>function_exists('bd_story_local_desks')?bd_story_local_desks($id):[],
@@ -420,6 +434,14 @@ function bd_rest_search(WP_REST_Request $r): array {
         $where[]="(p.post_title LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm_kw WHERE pm_kw.post_id=p.ID AND pm_kw.meta_key='bd_lead' AND pm_kw.meta_value LIKE %s))";
         $args[]=$like; $args[]=$like;
     }
+    $tag_raw=$r->get_param('tag');
+    if($tag_raw!==null && trim((string)$tag_raw)!==''){
+        $tag=bd_story_tags_sanitize([(string)$tag_raw]);
+        if($tag){
+            $where[]="EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm_tag WHERE pm_tag.post_id=p.ID AND pm_tag.meta_key='bd_tags' AND pm_tag.meta_value LIKE %s)";
+            $args[]='%'.$wpdb->esc_like('"'.$tag[0].'"').'%';
+        }
+    }
     if($cursor>0){ $where[]='p.post_modified < %s'; $args[]=date('Y-m-d H:i:s',$cursor); }
     $base="SELECT p.ID FROM {$wpdb->posts} p WHERE ".implode(' AND ',$where)." ORDER BY p.post_modified DESC, p.ID DESC";
     $uid=bd_rest_actor();
@@ -451,6 +473,7 @@ function bd_apply_payload(int $id,array $d): void {
     if(isset($d['lead'])) update_post_meta($id,'bd_lead',sanitize_textarea_field((string)$d['lead']));
     if(isset($d['blocks'])) update_post_meta($id,'bd_blocks',Blocks::fromHermes((array)$d['blocks']));
     if(isset($d['sources'])) update_post_meta($id,'bd_sources',$d['sources']);
+    if(isset($d['tags'])) update_post_meta($id,'bd_tags',bd_story_tags_sanitize($d['tags']));
     if(isset($d['local_desks']) && is_array($d['local_desks']) && function_exists('bd_story_set_local_desks')) bd_story_set_local_desks($id,array_map('strval',$d['local_desks']));
     if(isset($d['translation_of']) && function_exists('bd_story_link_translation')) bd_story_link_translation($id,(int)$d['translation_of']);
 }
@@ -467,6 +490,7 @@ function bd_rest_create(WP_REST_Request $r): array|WP_Error {
     $id=wp_insert_post(['post_type'=>'bd_story','post_title'=>sanitize_text_field((string)($d['title']??'Untitled')),'post_name'=>sanitize_title((string)($d['slug']??($d['title']??'untitled'))),'post_status'=>'draft','post_content'=>'']);
     if(is_wp_error($id)) return $id;
     bd_apply_payload($id,$d);
+    if(function_exists('bd_importance_after_rewrite')) bd_importance_after_rewrite((int)$id,['source'=>'automatic','trigger'=>'create_draft']);
     if($key!=='') bd_idem_put($key,$digest,(int)$id);
     bd_audit($uid,"story:$id",'create','ok');
     if(function_exists('bd_event_emit')) bd_event_emit('story.created',['story_id'=>(int)$id,'edition'=>(string)($d['edition']??''),'language'=>(string)($d['language']??''),'section'=>(string)($d['primary_section']??''),'status'=>'draft']);
@@ -479,6 +503,7 @@ function bd_rest_revise(WP_REST_Request $r): array|WP_Error {
     if($expected!==null && (int)$expected!==(int)get_post_meta($id,'bd_revision',true)) return new WP_Error('bd_conflict','Stale revision',['status'=>409]);
     bd_apply_payload($id,$d); delete_post_meta($id,'bd_approval');
     $rev=wp_save_post_revision($id); if($rev) update_post_meta($id,'bd_approved_revision',(int)$rev);
+    if(function_exists('bd_importance_after_rewrite')) bd_importance_after_rewrite((int)$id,['source'=>'automatic','trigger'=>'propose_revision']);
     if(function_exists('bd_event_emit')) bd_event_emit('story.revised',['story_id'=>$id,'revision'=>(int)get_post_meta($id,'bd_revision',true),'edition'=>(string)get_post_meta($id,'bd_edition',true),'language'=>(string)get_post_meta($id,'bd_language',true)]);
     return ['id'=>$id,'revision'=>(int)get_post_meta($id,'bd_revision',true),'hash'=>bd_story_hash($id)];
 }

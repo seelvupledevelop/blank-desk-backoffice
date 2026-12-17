@@ -44,6 +44,12 @@ Join the command registry when Blank Desk Automation is active:
 * set-story-importance (write)
 * list-important-stories (read)
 * clear-story-importance (destructive, needs confirm=true)
+* list-story-pins, set-story-pin, clear-story-pin (front page, section optional)
+* list-section-pins, set-section-pin, clear-section-pin (seven main topic pages)
+* pinpoint-section-stories, curate-section-pages (hourly section pin ranking)
+* curate-front-pages, refresh-reading-mix, translation-gaps
+
+Section pins use the section keys world, public-life, economy, culture, opinion, science and sport. The hourly WP-Cron event bd_section_curate_hourly runs curate-section-pages. Hermes runs the same job through its eclectic-highlight-sections cron job.
 
 == Tables ==
 bd_story_importance: one row per story. Unique key story_id. Uninstall drops the table, the options and the post meta cache.

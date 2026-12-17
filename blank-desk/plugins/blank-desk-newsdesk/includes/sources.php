@@ -22,13 +22,13 @@ function bd_news_desk_config(string $desk): ?array {
     return null;
 }
 
-/** The 36-city local roster, in registry order. */
+/** The 38-city local roster, in registry order. */
 function bd_news_roster_desks(): array {
     $out=[];
     foreach (bd_news_editions() as $e) {
         if ((string)($e['roster']??'')==='local' && (string)($e['code']??'')!=='') $out[]=(string)$e['code'];
     }
-    if (count($out)===36) return $out;
+    if (count($out)===38) return $out;
     if (class_exists('\\EclecticEdition\\BlankDesk\\Editions')) {
         return array_map(fn($r)=>(string)$r[0], \EclecticEdition\BlankDesk\Editions::local_cities());
     }
@@ -186,42 +186,42 @@ function bd_news_default_feeds(): array {
     $feeds=[
         'global'=>['https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en'],
         'sydney'=>['https://news.google.com/rss/search?q=Sydney+news+when:1d&hl=en-AU&gl=AU&ceid=AU:en'],
-        'melbourne'=>['https://news.google.com/rss/search?q=Melbourne+news+when:1d&hl=en-AU&gl=AU&ceid=AU:en'],
+        'nice'=>['https://news.google.com/rss/search?q=Nice+news+when:1d&hl=fr&gl=FR&ceid=FR:fr'],
         'london'=>['https://news.google.com/rss/search?q=London+news+when:1d&hl=en-GB&gl=GB&ceid=GB:en'],
-        'manchester'=>['https://news.google.com/rss/search?q=Manchester+news+when:1d&hl=en-GB&gl=GB&ceid=GB:en'],
+        'kyiv'=>['https://news.google.com/rss/search?q=Kyiv+news+when:1d&hl=uk&gl=UA&ceid=UA:uk'],
         'newyork'=>['https://news.google.com/rss/search?q=New+York+news+when:1d&hl=en-US&gl=US&ceid=US:en'],
-        'losangeles'=>['https://news.google.com/rss/search?q=Los+Angeles+news+when:1d&hl=en-US&gl=US&ceid=US:en'],
-        'chicago'=>['https://news.google.com/rss/search?q=Chicago+news+when:1d&hl=en-US&gl=US&ceid=US:en'],
-        'toronto'=>['https://news.google.com/rss/search?q=Toronto+news+when:1d&hl=en-CA&gl=CA&ceid=CA:en'],
+        'jerusalem'=>['https://news.google.com/rss/search?q=Jerusalem+news+when:1d&hl=en-US&gl=IL&ceid=IL:en'],
+        'tel-aviv'=>['https://news.google.com/rss/search?q=Tel+Aviv+news+when:1d&hl=he&gl=IL&ceid=IL:he'],
+        'canada'=>['https://news.google.com/rss/search?q=Canada+news+when:1d&hl=en-CA&gl=CA&ceid=CA:en'],
         'paris'=>['https://news.google.com/rss/search?q=Paris+news+when:1d&hl=fr&gl=FR&ceid=FR:fr'],
-        'marseille'=>['https://news.google.com/rss/search?q=Marseille+news+when:1d&hl=fr&gl=FR&ceid=FR:fr'],
+        'tehran'=>['https://news.google.com/rss/search?q=Tehran+news+when:1d&hl=fa&gl=IR&ceid=IR:fa'],
         'berlin'=>['https://news.google.com/rss/search?q=Berlin+news+when:1d&hl=de&gl=DE&ceid=DE:de'],
-        'munich'=>['https://news.google.com/rss/search?q=Munich+news+when:1d&hl=de&gl=DE&ceid=DE:de'],
-        'madrid'=>['https://news.google.com/rss/search?q=Madrid+noticias+when:1d&hl=es&gl=ES&ceid=ES:es'],
-        'barcelona'=>['https://news.google.com/rss/search?q=Barcelona+noticias+when:1d&hl=es&gl=ES&ceid=ES:es'],
+        'geneva'=>['https://news.google.com/rss/search?q=Geneva+news+when:1d&hl=fr&gl=CH&ceid=CH:fr'],
+        'rio'=>['https://news.google.com/rss/search?q=Rio+noticias+when:1d&hl=pt-BR&gl=BR&ceid=BR:pt-419'],
+        'spain'=>['https://news.google.com/rss/search?q=Spain+news+when:1d&hl=es&gl=ES&ceid=ES:es'],
         'rome'=>['https://news.google.com/rss/search?q=Roma+notizie+when:1d&hl=it&gl=IT&ceid=IT:it'],
         'milan'=>['https://news.google.com/rss/search?q=Milano+notizie+when:1d&hl=it&gl=IT&ceid=IT:it'],
         'lisbon'=>['https://news.google.com/rss/search?q=Lisbon+news+when:1d&hl=pt-PT&gl=PT&ceid=PT:pt'],
         'amsterdam'=>['https://news.google.com/rss/search?q=Amsterdam+nieuws+when:1d&hl=nl&gl=NL&ceid=NL:nl'],
         'brussels'=>['https://news.google.com/rss/search?q=Brussel+nieuws+when:1d&hl=nl&gl=BE&ceid=BE:nl'],
-        'vienna'=>['https://news.google.com/rss/search?q=Wien+news+when:1d&hl=de&gl=AT&ceid=AT:de'],
-        'zurich'=>['https://news.google.com/rss/search?q=Zurich+news+when:1d&hl=de&gl=CH&ceid=CH:de'],
+        'ankara'=>['https://news.google.com/rss/search?q=Ankara+haber+when:1d&hl=tr&gl=TR&ceid=TR:tr'],
+        'bucharest'=>['https://news.google.com/rss/search?q=Bucharest+news+when:1d&hl=ro&gl=RO&ceid=RO:ro'],
         'stockholm'=>['https://news.google.com/rss/search?q=Stockholm+nyheter+when:1d&hl=sv&gl=SE&ceid=SE:sv'],
         'oslo'=>['https://news.google.com/rss/search?q=Oslo+nyheter+when:1d&hl=no&gl=NO&ceid=NO:no'],
         'copenhagen'=>['https://news.google.com/rss/search?q=Copenhagen+news+when:1d&hl=en-US&gl=US&ceid=US:en'],
-        'helsinki'=>['https://news.google.com/rss/search?q=Helsinki+uutiset+when:1d&hl=fi&gl=FI&ceid=FI:fi'],
-        'warsaw'=>['https://news.google.com/rss/search?q=Warsaw+news+when:1d&hl=pl&gl=PL&ceid=PL:pl'],
+        'argentina'=>['https://news.google.com/rss/search?q=Argentina+noticias+when:1d&hl=es-419&gl=AR&ceid=AR:es-419'],
+        'cairo'=>['https://news.google.com/rss/search?q=Cairo+news+when:1d&hl=ar&gl=EG&ceid=EG:ar'],
         'prague'=>['https://news.google.com/rss/search?q=Prague+news+when:1d&hl=cs&gl=CZ&ceid=CZ:cs'],
         'budapest'=>['https://news.google.com/rss/search?q=Budapest+news+when:1d&hl=hu&gl=HU&ceid=HU:hu'],
         'athens'=>['https://news.google.com/rss/search?q=Athens+news+when:1d&hl=el&gl=GR&ceid=GR:el'],
-        'istanbul'=>['https://news.google.com/rss/search?q=Istanbul+haber+when:1d&hl=tr&gl=TR&ceid=TR:tr'],
+        'libya'=>['https://news.google.com/rss/search?q=Libya+news+when:1d&hl=ar&gl=LY&ceid=LY:ar'],
         'moscow'=>['https://news.google.com/rss/search?q=Moscow+news+when:1d&hl=ru&gl=RU&ceid=RU:ru'],
         'tokyo'=>['https://news.google.com/rss/search?q=Tokyo+news+when:1d&hl=ja&gl=JP&ceid=JP:ja'],
         'seoul'=>['https://news.google.com/rss/search?q=Seoul+news+when:1d&hl=ko&gl=KR&ceid=KR:ko'],
         'beijing'=>['https://news.google.com/rss/search?q=Beijing+news+when:1d&hl=zh-CN&gl=CN&ceid=CN:zh-Hans'],
         'dubai'=>['https://news.google.com/rss/search?q=Dubai+news+when:1d&hl=ar&gl=AE&ceid=AE:ar'],
-        'singapore'=>['https://news.google.com/rss/search?q=Singapore+news+when:1d&hl=en-SG&gl=SG&ceid=SG:en'],
-        'italy'=>['https://news.google.com/rss/search?q=Italia+notizie+when:1d&hl=it&gl=IT&ceid=IT:it'],
+        'riyadh'=>['https://news.google.com/rss/search?q=Riyadh+news+when:1d&hl=ar&gl=SA&ceid=SA:ar'],
+        'liechtenstein'=>['https://news.google.com/rss/search?q=Liechtenstein+news+when:1d&hl=de&gl=LI&ceid=LI:de'],
         'monaco'=>['https://news.google.com/rss/search?q=Monaco+news+when:1d&hl=fr&gl=FR&ceid=FR:fr'],
     ];
     $filtered=apply_filters('bd_news_default_feeds',$feeds);

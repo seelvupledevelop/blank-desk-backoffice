@@ -219,7 +219,7 @@ function bd_migrate_v4(): array {
 }
 
 /**
- * v5: add every local desk from the 36-city roster that the desk option lacks and fill country/city
+ * v5: add every local desk from the official 38-city roster that the desk option lacks and fill country/city
  * on desks that predate those fields. Existing desk values and languages are kept.
  */
 function bd_migrate_v5(): array {

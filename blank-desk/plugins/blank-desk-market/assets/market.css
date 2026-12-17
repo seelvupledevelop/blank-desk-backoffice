@@ -75,8 +75,11 @@
 	will-change: transform;
 }
 
-.change-ticker:hover .change-ticker__track,
-.change-ticker:focus-within .change-ticker__track {
+.change-ticker:hover .change-ticker__track {
+	animation-play-state: paused;
+}
+
+.change-ticker:has(.change-ticker__item:focus-visible) .change-ticker__track {
 	animation-play-state: paused;
 }
 

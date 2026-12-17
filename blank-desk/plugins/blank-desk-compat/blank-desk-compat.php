@@ -293,3 +293,25 @@ add_action('plugins_loaded', function (): void {
         },
     ]);
 }, 20);
+if(!function_exists('change_settings_state')){ function change_settings_state(): array {
+    $allowed=['bw','paper','gradient','newsprint','white']; $st=['theme'=>'bw','mix'=>'','loc'=>'','wx'=>''];
+    $raw=isset($_COOKIE['eclectic_settings_v1'])?json_decode((string)wp_unslash($_COOKIE['eclectic_settings_v1']),true):null;
+    if(is_array($raw)){ if(!empty($raw['theme'])&&in_array((string)$raw['theme'],$allowed,true)) $st['theme']=(string)$raw['theme']; if(!empty($raw['wx'])&&is_array($raw['wx'])) $st['wx']=(string)reset($raw['wx']); }
+    if(isset($_GET['theme'])){ $q=sanitize_key(wp_unslash($_GET['theme'])); if(in_array($q,$allowed,true)) $st['theme']=$q; }
+    foreach(['mix','loc','wx'] as $k){ if(isset($_GET[$k])) $st[$k]=sanitize_text_field(wp_unslash($_GET[$k])); }
+    return $st;
+} }
+if(!function_exists('change_settings_hash')){ function change_settings_hash(): string {
+    $s=change_settings_state(); $h='#Theme-'.rawurlencode($s['theme']);
+    foreach(['mix','loc','wx'] as $k){ if(''!==$s[$k]) $h.='&'.$k.'='.rawurlencode($s[$k]); }
+    return $h;
+} }
+if(!function_exists('change_page_url')){ function change_page_url($target=[]): string {
+    $hash=change_settings_hash();
+    if(is_string($target)){ $u=trim($target); if(''===$u) return ''; return strpos($u,'#')===false?$u.$hash:$u; }
+    $a=is_array($target)?$target:[]; $ed=(string)($a['edition']??$a['desk']??''); if(''===$ed) return home_url('/').$hash;
+    $lang=(string)($a['language']??$a['lang']??''); $sec=(string)($a['section']??''); $slug=(string)($a['slug']??'');
+    if(function_exists('bd_routes')){ $code=$ed; foreach((array)get_option('bd_editions',[]) as $e){ if(is_array($e)&&(strcasecmp((string)($e['segment']??''),$ed)===0||strcasecmp((string)($e['code']??''),$ed)===0)){ $code=(string)$e['code']; break; } } try{ return bd_routes()->url($code,''!==$lang?$lang:null,''!==$sec?$sec:null,''!==$slug?$slug:null).$hash; }catch(\InvalidArgumentException $e){} }
+    $path='/'.rawurlencode($ed).'/'.(''!==$lang?rawurlencode($lang).'/':'').(''!==$sec?rawurlencode($sec).'/':'').(''!==$slug?rawurlencode($slug):'');
+    return home_url($path).$hash;
+} }

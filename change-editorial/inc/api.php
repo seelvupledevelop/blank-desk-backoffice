@@ -346,3 +346,115 @@ if ( ! function_exists( 'change_story_fields' ) ) {
 		);
 	}
 }
+
+if ( ! function_exists( 'change_settings_state' ) ) {
+	/**
+	 * Reader display settings from the request (query and cookie).
+	 *
+	 * @return array{theme: string, mix: string, loc: string, wx: string}
+	 */
+	function change_settings_state(): array {
+		$allowed = array( 'bw', 'paper', 'gradient', 'newsprint', 'white' );
+		$state   = array( 'theme' => 'bw', 'mix' => '', 'loc' => '', 'wx' => '' );
+		$cookie  = isset( $_COOKIE['eclectic_settings_v1'] ) ? json_decode( (string) wp_unslash( $_COOKIE['eclectic_settings_v1'] ), true ) : null;
+		if ( is_array( $cookie ) ) {
+			if ( ! empty( $cookie['theme'] ) && in_array( (string) $cookie['theme'], $allowed, true ) ) {
+				$state['theme'] = (string) $cookie['theme'];
+			}
+			if ( ! empty( $cookie['wx'] ) && is_array( $cookie['wx'] ) ) {
+				$state['wx'] = (string) reset( $cookie['wx'] );
+			}
+		}
+		if ( isset( $_GET['theme'] ) ) {
+			$q = sanitize_key( wp_unslash( $_GET['theme'] ) );
+			if ( in_array( $q, $allowed, true ) ) {
+				$state['theme'] = $q;
+			}
+		}
+		foreach ( array( 'mix', 'loc', 'wx' ) as $k ) {
+			if ( isset( $_GET[ $k ] ) ) {
+				$state[ $k ] = sanitize_text_field( wp_unslash( $_GET[ $k ] ) );
+			}
+		}
+		return $state;
+	}
+}
+
+if ( ! function_exists( 'change_settings_hash' ) ) {
+	/**
+	 * Settings hash for page links: #Theme-gradient&mix=70-30&loc=paris,london&wx=1
+	 */
+	function change_settings_hash(): string {
+		$s = change_settings_state();
+		$h = '#Theme-' . rawurlencode( $s['theme'] );
+		if ( '' !== $s['mix'] ) {
+			$h .= '&mix=' . rawurlencode( $s['mix'] );
+		}
+		if ( '' !== $s['loc'] ) {
+			$h .= '&loc=' . rawurlencode( $s['loc'] );
+		}
+		if ( '' !== $s['wx'] ) {
+			$h .= '&wx=' . rawurlencode( $s['wx'] );
+		}
+		return $h;
+	}
+}
+
+if ( ! function_exists( 'change_page_url' ) ) {
+	/**
+	 * Canonical page URL with the current settings hash.
+	 *
+	 * A string URL is returned with the hash appended. An array builds a route:
+	 * array( 'edition' => 'paris', 'language' => 'en', 'section' => 'world', 'slug' => '...' ).
+	 *
+	 * @param string|array $target URL or route parts.
+	 * @return string
+	 */
+	function change_page_url( $target = array() ): string {
+		$hash = change_settings_hash();
+		if ( is_string( $target ) ) {
+			$url = trim( $target );
+			if ( '' === $url ) {
+				return '';
+			}
+			if ( strpos( $url, '#' ) !== false ) {
+				return $url;
+			}
+			return $url . $hash;
+		}
+		$args    = is_array( $target ) ? $target : array();
+		$edition = (string) ( $args['edition'] ?? $args['desk'] ?? '' );
+		if ( '' === $edition ) {
+			return home_url( '/' ) . $hash;
+		}
+		$language = (string) ( $args['language'] ?? $args['lang'] ?? '' );
+		$section  = (string) ( $args['section'] ?? '' );
+		$slug     = (string) ( $args['slug'] ?? '' );
+		if ( function_exists( 'bd_routes' ) ) {
+			$code = $edition;
+			$eds  = (array) get_option( 'bd_editions', array() );
+			foreach ( $eds as $e ) {
+				if ( is_array( $e ) && ( strcasecmp( (string) ( $e['segment'] ?? '' ), $edition ) === 0 || strcasecmp( (string) ( $e['code'] ?? '' ), $edition ) === 0 ) ) {
+					$code = (string) $e['code'];
+					break;
+				}
+			}
+			try {
+				return bd_routes()->url( $code, '' !== $language ? $language : null, '' !== $section ? $section : null, '' !== $slug ? $slug : null ) . $hash;
+			} catch ( \InvalidArgumentException $e ) {
+				// Fall through to the simple path builder.
+			}
+		}
+		$path = '/' . rawurlencode( $edition ) . '/';
+		if ( '' !== $language ) {
+			$path .= rawurlencode( $language ) . '/';
+		}
+		if ( '' !== $section ) {
+			$path .= rawurlencode( $section ) . '/';
+		}
+		if ( '' !== $slug ) {
+			$path .= rawurlencode( $slug );
+		}
+		return home_url( $path ) . $hash;
+	}
+}

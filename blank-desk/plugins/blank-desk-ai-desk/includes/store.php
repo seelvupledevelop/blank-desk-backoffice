@@ -132,11 +132,11 @@ function bd_ai_role_command_map(): array {
         'editor-in-chief'=>['approve-ai-job','audit-tail','cancel-job','consent-purge','consent-settings-save','consent-status','get-ai-audit','get-ai-job','get-ai-role','get-ai-skill','list-ai-jobs','list-ai-roles','list-ai-skills','list-backups','list-compat-runs','list-failed-deliveries','list-job-queue','list-memberships','list-plugins','list-privacy-requests','list-webhooks','mail-status','migration-status','reject-ai-job','replay-delivery','retry-job','run-migration','save-ai-role','save-ai-skill','save-editions','save-popup-settings','save-series','security-status','set-plugin-state','site-status','submit-ai-job','sync-ai-skills','trigger-backup'],
         'fact-checker'=>['editorial-queue','find-duplicate-stories','get-ai-audit','get-story-importance','list-corrections','list-revisions','preview-popup','search-stories'],
         'headline-editor'=>['find-duplicate-stories','headline-ab','list-editorial-templates','list-revisions','propose-revision','search-stories'],
-        'layout-assistant'=>['blocks-status','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-autoplan','grid-list','grid-plan','grid-worksheet','list-editorial-templates','list-important-stories','list-layout-versions','plan-front-page','search-stories'],
+        'layout-assistant'=>['blocks-status','eclectic-layout-read','eclectic-layout-restore','eclectic-layout-save','eclectic-layout-stories','eclectic-layout-undo','eclectic-layout-versions','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-autoplan','grid-list','grid-plan','grid-worksheet','list-editorial-templates','list-important-stories','list-layout-versions','plan-front-page','search-stories'],
         'moderation-worker'=>['activity-tail','comment-queue','list-flags','search-stories'],
         'newsletter-editor'=>['draft-newsletter','list-jobs','list-social-jobs','newsletter-status','queue-morning-mail','queue-newsletter','search-stories'],
         'opinion-editor'=>['create-draft','editorial-queue','list-editorial-templates','list-revisions','propose-revision','search-stories'],
-        'page-editor'=>['blocks-status','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-apply','grid-autoplan','grid-create','grid-list','grid-plan','grid-restore','grid-worksheet','list-important-stories','list-layout-versions','plan-front-page','restore-layout-version','save-blocks-settings','save-global-front-page','save-newspaper-layout','save-presentation','search-stories'],
+        'page-editor'=>['blocks-status','eclectic-layout-read','eclectic-layout-restore','eclectic-layout-save','eclectic-layout-stories','eclectic-layout-undo','eclectic-layout-versions','front-page-placements','get-global-front-page','get-newspaper-layout','get-presentations','get-story-importance','grid-apply','grid-autoplan','grid-create','grid-list','grid-plan','grid-restore','grid-worksheet','list-important-stories','list-layout-versions','plan-front-page','restore-layout-version','save-blocks-settings','save-global-front-page','save-newspaper-layout','save-presentation','search-stories'],
         'photo-editor'=>['get-ai-job','list-job-queue','list-jobs','list-revisions','media-rights-set','media-status','queue-media-upload','search-stories'],
         'podcast-producer'=>['get-ai-job','list-job-queue','list-jobs','list-revisions','media-status','queue-media-upload','queue-youtube-upload','search-stories'],
         'reporter'=>['create-draft','find-duplicate-stories','get-editions','list-editorial-templates','list-revisions','propose-revision','search-stories'],
@@ -148,9 +148,10 @@ function bd_ai_role_command_map(): array {
     ];
 }
 
-/** Replace the old '*' or empty allowlist on seeded roles with the professional role commands. */
+/** Replace old '*' or empty allowlists, and add new theme layout commands to layout roles. */
 function bd_ai_upgrade_role_commands(): void {
-    if((string)get_option('bd_ai_role_commands_version','')==='2026-12-16') return;
+    $version='2026-12-17';
+    if((string)get_option('bd_ai_role_commands_version','')===$version) return;
     global $wpdb;
     $table=bd_ai_table('roles');
     foreach(bd_ai_role_command_map() as $role_key=>$commands){
@@ -159,9 +160,15 @@ function bd_ai_upgrade_role_commands(): void {
         $current=Policy::normalizeCommands(json_decode((string)($row['allowed_commands']??'[]'),true));
         if($current===['*']||$current===[]){
             $wpdb->update($table,['allowed_commands'=>wp_json_encode($commands),'updated_at'=>bd_ai_now()],['id'=>(int)$row['id']]);
+        } elseif(in_array($role_key,['layout-assistant','page-editor'],true)){
+            $themeCommands=array_values(array_filter($commands,fn($c)=>str_starts_with($c,'eclectic-layout-')));
+            $merged=array_values(array_unique(array_merge($current,$themeCommands)));
+            if($merged!==$current){
+                $wpdb->update($table,['allowed_commands'=>wp_json_encode($merged),'updated_at'=>bd_ai_now()],['id'=>(int)$row['id']]);
+            }
         }
     }
-    update_option('bd_ai_role_commands_version','2026-12-16',false);
+    update_option('bd_ai_role_commands_version',$version,false);
 }
 
 /** Install or update the four AI Desk tables, caps, seed roles and retention cron. */

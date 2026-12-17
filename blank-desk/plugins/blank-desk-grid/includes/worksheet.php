@@ -184,6 +184,7 @@ function bdg_worksheet( string $key ): array {
 		),
 		'shape'            => bdg_shape(),
 		'style'            => bdg_style(),
+		'locked'           => bdg_layout_locked(),
 		'cell_names'       => bdg_cell_names(),
 		'cells'            => bdg_worksheet_cells( $elements ),
 		'elements'         => $views,

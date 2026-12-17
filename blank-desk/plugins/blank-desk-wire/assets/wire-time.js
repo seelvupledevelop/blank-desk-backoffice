@@ -33,12 +33,17 @@
     return { time: time, zone: zone };
   }
 
+  var PERF = !!(window.performance && typeof window.performance.now === 'function');
+  var START = PERF ? window.performance.now() : Date.now();
   function tick() {
     var nodes = document.querySelectorAll('[data-change-wire-time]');
     if (!nodes.length) return;
-    var now = new Date();
+    var elapsed = PERF ? (window.performance.now() - START) : (Date.now() - START);
+    if (elapsed < 0) elapsed = 0;
     Array.prototype.forEach.call(nodes, function (el) {
       var tz = el.getAttribute('data-tz') || 'UTC';
+      var base = parseFloat(el.getAttribute('data-now'));
+      var now = (isFinite(base) && base > 0) ? new Date(base * 1000 + elapsed) : new Date();
       var c = parts(tz, now);
       var t = el.querySelector('.change-strip__time-clock'); if (t) t.textContent = c.time;
       var z = el.querySelector('.change-strip__time-zone'); if (z && c.zone) z.textContent = c.zone;

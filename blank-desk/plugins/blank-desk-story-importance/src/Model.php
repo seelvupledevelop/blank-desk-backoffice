@@ -10,19 +10,128 @@ final class Model {
         'important' => 'Important',
         'breaking' => 'Breaking',
     ];
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.1.0';
     public const MAX_REASONS = 20;
     public const MAX_EVIDENCE = 20;
     public const MAX_ITEM_LENGTH = 300;
     public const MAX_EXPIRES_LENGTH = 19;
+
+    /** Allowed story scope tags. */
+    public const SCOPES = ['local', 'world'];
+
+    /** Allowed normalized categories. Keys are stored values; values are labels. */
+    public const CATEGORIES = [
+        'world' => 'World',
+        'publicLife' => 'Public life',
+        'economy' => 'Economy',
+        'culture' => 'Culture',
+        'opinion' => 'Opinion',
+        'science' => 'Science',
+        'sport' => 'Sport',
+    ];
+
+    /** Allowed importance sources. */
+    public const SOURCES = [
+        'automatic' => 'Automatic',
+        'ai' => 'AI suggestion',
+        'editor' => 'Editor',
+    ];
+
+    /** Existing pin reasons used by the deterministic score engine. */
+    public const PIN_REASONS = [
+        'major_development',
+        'public_safety',
+        'local_impact',
+        'official_decision',
+        'ongoing_live',
+        'correction',
+    ];
 
     /** @return array<string,string> */
     public static function tiers(): array {
         return self::TIERS;
     }
 
+    /** @return list<string> */
+    public static function scopes(): array {
+        return self::SCOPES;
+    }
+
+    /** @return array<string,string> */
+    public static function categories(): array {
+        return self::CATEGORIES;
+    }
+
+    /** @return array<string,string> */
+    public static function sources(): array {
+        return self::SOURCES;
+    }
+
+    /** @return list<string> */
+    public static function pinReasons(): array {
+        return self::PIN_REASONS;
+    }
+
     public static function validTier(string $tier): bool {
         return isset(self::TIERS[$tier]);
+    }
+
+    public static function validScope(string $scope): bool {
+        return in_array(strtolower(trim($scope)), self::SCOPES, true);
+    }
+
+    public static function validCategory(string $category): bool {
+        return isset(self::CATEGORIES[$category]);
+    }
+
+    public static function validSource(string $source): bool {
+        return isset(self::SOURCES[strtolower(trim($source))]);
+    }
+
+    /** Map a section name or alias to one of the seven stored category keys. */
+    public static function normalizeCategory($value): ?string {
+        if (!is_string($value) && !is_numeric($value)) return null;
+        $raw = strtolower(trim((string)$value));
+        if ($raw === '') return null;
+        $key = preg_replace('/[^a-z0-9]+/', '', $raw);
+        if (!is_string($key) || $key === '') return null;
+        $map = [
+            'world' => 'world', 'worldnews' => 'world', 'global' => 'world',
+            'globalpolitics' => 'world', 'foreignpolicy' => 'world', 'politics' => 'world',
+            'international' => 'world', 'geopolitics' => 'world',
+            'publiclife' => 'publicLife', 'public' => 'publicLife', 'local' => 'publicLife',
+            'city' => 'publicLife', 'society' => 'publicLife', 'metro' => 'publicLife',
+            'economy' => 'economy', 'business' => 'economy', 'markets' => 'economy',
+            'market' => 'economy', 'stocks' => 'economy', 'crypto' => 'economy', 'finance' => 'economy',
+            'culture' => 'culture', 'arts' => 'culture', 'interviews' => 'culture', 'interview' => 'culture',
+            'opinion' => 'opinion', 'editorial' => 'opinion', 'columns' => 'opinion',
+            'science' => 'science', 'tech' => 'science', 'technology' => 'science', 'health' => 'science',
+            'sport' => 'sport', 'sports' => 'sport', 'football' => 'sport',
+        ];
+        return $map[$key] ?? null;
+    }
+
+    /** Normalize caller source aliases to automatic, ai or editor. */
+    public static function normalizeSource($source, int $actor = 0): ?string {
+        $raw = strtolower(trim((string)$source));
+        if ($raw === '') return $actor > 0 ? 'editor' : 'automatic';
+        if ($raw === 'ai' || $raw === 'ai_suggestion' || $raw === 'model') return 'ai';
+        if (in_array($raw, ['automatic', 'auto', 'curate', 'rewrite', 'hook', 'system'], true)) return 'automatic';
+        if (in_array($raw, ['editor', 'admin', 'command', 'manual', 'test'], true)) return 'editor';
+        return null;
+    }
+
+    /** True when an editor lock protects the record from automatic or AI writes. */
+    public static function isEditorLocked(array $record): bool {
+        return !empty($record['manual']) || strtolower((string)($record['source'] ?? '')) === 'editor';
+    }
+
+    /** True when a write with this source is allowed on the current record. */
+    public static function allowsSource(array $record, string $source): bool {
+        $source = strtolower(trim($source));
+        if (!isset(self::SOURCES[$source])) return false;
+        if (in_array($source, ['automatic', 'ai'], true) && self::isEditorLocked($record)) return false;
+        return true;
     }
 
     /** Default record shape for a story that has no saved importance yet. */
@@ -41,6 +150,13 @@ final class Model {
             'popup_priority' => 0,
             'popup_expires_at' => '',
             'homepage_weight' => 0,
+            'scope' => '',
+            'category' => '',
+            'category_score' => 0,
+            'overall_score' => 0,
+            'probability_weight' => 0.0,
+            'scored_revision' => 0,
+            'source' => 'automatic',
             'manual' => false,
             'importance_version' => '0',
             'updated_by' => 0,
@@ -63,6 +179,43 @@ final class Model {
         if ($n < $min) return $min;
         if ($n > $max) return $max;
         return $n;
+    }
+
+    /** Strict 0-100 integer validation. Returns null for bad or out-of-range values. */
+    public static function strictScore($value): ?int {
+        if (is_int($value)) {
+            $n = $value;
+        } elseif (is_float($value) && floor($value) === $value) {
+            $n = (int)$value;
+        } elseif (is_string($value) && preg_match('/^\d+$/', trim($value)) === 1) {
+            $n = (int)trim($value);
+        } else {
+            return null;
+        }
+        return ($n >= 0 && $n <= 100) ? $n : null;
+    }
+
+    /** Strict non-negative integer validation for revision counters. */
+    public static function strictRevision($value): ?int {
+        if (is_int($value)) {
+            $n = $value;
+        } elseif (is_float($value) && floor($value) === $value) {
+            $n = (int)$value;
+        } elseif (is_string($value) && preg_match('/^\d+$/', trim($value)) === 1) {
+            $n = (int)trim($value);
+        } else {
+            return null;
+        }
+        return ($n >= 0 && $n <= 1000000000) ? $n : null;
+    }
+
+    /** Non-negative weighted value, rounded to two decimals. Null means invalid. */
+    public static function strictProbabilityWeight($value): ?float {
+        if (is_string($value)) $value = trim($value);
+        if (is_bool($value) || !is_numeric($value)) return null;
+        $n = (float)$value;
+        if (!is_finite($n) || $n < 0 || $n > 1000) return null;
+        return round($n, 2);
     }
 
     /**
@@ -103,17 +256,75 @@ final class Model {
         $rec = array_merge(self::defaultRecord((int)($base['story_id'] ?? 0)), $base);
         $rec['story_id'] = max(0, (int)$rec['story_id']);
 
+        $incomingSource = array_key_exists('source', $input) ? strtolower(trim((string)$input['source'])) : '';
+        if (in_array($incomingSource, ['automatic', 'ai'], true) && self::isEditorLocked($base)) {
+            return ['_error' => 'editor_locked'];
+        }
+        // Keep score and overall_score equal even when a legacy base is partial.
+        $baseOverall = isset($rec['overall_score']) && is_numeric($rec['overall_score']) ? (int)$rec['overall_score'] : 0;
+        $baseScore = isset($rec['score']) && is_numeric($rec['score']) ? (int)$rec['score'] : 0;
+        if ($baseOverall <= 0 && $baseScore > 0) $baseOverall = $baseScore;
+        $rec['overall_score'] = max(0, min(100, $baseOverall));
+        $rec['score'] = $rec['overall_score'];
+
         if (array_key_exists('tier', $input)) {
             $tier = strtolower(trim((string)$input['tier']));
             if (!self::validTier($tier)) return ['_error' => 'invalid_tier'];
             $rec['tier'] = $tier;
         }
-        if (array_key_exists('score', $input)) {
-            if (!is_numeric($input['score'])) return ['_error' => 'invalid_score'];
-            $rec['score'] = self::clampInt($input['score'], 0, 100, 0);
-            if (!array_key_exists('tier', $input)) {
-                $rec['tier'] = self::tierForScore((int)$rec['score']);
+
+        $hasScore = array_key_exists('score', $input);
+        $hasOverall = array_key_exists('overall_score', $input);
+        if ($hasScore || $hasOverall) {
+            $newOverall = null;
+            if ($hasOverall) {
+                $v = self::strictScore($input['overall_score']);
+                if ($v === null) return ['_error' => 'invalid_overall_score'];
+                $newOverall = $v;
             }
+            if ($hasScore) {
+                $v = self::strictScore($input['score']);
+                if ($v === null) return ['_error' => 'invalid_score'];
+                if ($newOverall !== null && $newOverall !== $v) return ['_error' => 'invalid_score_mismatch'];
+                $newOverall = $v;
+            }
+            $rec['overall_score'] = $newOverall;
+            $rec['score'] = $newOverall;
+            if (!array_key_exists('tier', $input)) {
+                $rec['tier'] = self::tierForScore((int)$newOverall);
+            }
+        }
+
+        if (array_key_exists('scope', $input)) {
+            $scope = strtolower(trim((string)$input['scope']));
+            if (!self::validScope($scope)) return ['_error' => 'invalid_scope'];
+            $rec['scope'] = $scope;
+        }
+        if (array_key_exists('category', $input)) {
+            $category = self::normalizeCategory($input['category']);
+            if ($category === null) return ['_error' => 'invalid_category'];
+            $rec['category'] = $category;
+        }
+        if (array_key_exists('category_score', $input)) {
+            $v = self::strictScore($input['category_score']);
+            if ($v === null) return ['_error' => 'invalid_category_score'];
+            $rec['category_score'] = $v;
+        }
+        if (array_key_exists('probability_weight', $input)) {
+            $v = self::strictProbabilityWeight($input['probability_weight']);
+            if ($v === null) return ['_error' => 'invalid_probability_weight'];
+            $rec['probability_weight'] = $v;
+        }
+        if (array_key_exists('scored_revision', $input)) {
+            $v = self::strictRevision($input['scored_revision']);
+            if ($v === null) return ['_error' => 'invalid_scored_revision'];
+            $rec['scored_revision'] = $v;
+        }
+        if (array_key_exists('source', $input)) {
+            $source = strtolower(trim((string)$input['source']));
+            if (!isset(self::SOURCES[$source])) return ['_error' => 'invalid_source'];
+            $rec['source'] = $source;
+            if ($source === 'editor') $rec['manual'] = true;
         }
         if (array_key_exists('reasons', $input)) {
             $rec['reasons'] = self::cleanList($input['reasons'], self::MAX_REASONS);
@@ -144,6 +355,9 @@ final class Model {
         }
         if (array_key_exists('manual', $input)) {
             $rec['manual'] = self::toBool($input['manual']);
+        }
+        if (!empty($rec['manual'])) {
+            $rec['source'] = 'editor';
         }
         return $rec;
     }

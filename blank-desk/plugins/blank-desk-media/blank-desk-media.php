@@ -129,6 +129,25 @@ add_action('plugins_loaded', function (): void {
             return ['ok' => true, 'job_id' => $jobId, 'media_id' => $mediaId, 'queued' => true];
         },
     ]);
+    bd_hermes_register_command('bind-story-image', [
+        'description' => 'Bind one picture to a story. Every language and desk variant in the story group then loads the same attachment.',
+        'ability' => 'media:write', 'kind' => 'write', 'maps_to' => 'media',
+        'schema' => ['type' => 'object', 'required' => ['story_id', 'attachment_id'], 'properties' => [
+            'story_id' => ['type' => 'integer', 'minimum' => 1],
+            'attachment_id' => ['type' => 'integer', 'minimum' => 1],
+            'name' => ['type' => 'string'],
+            'dry_run' => ['type' => 'boolean'],
+        ]],
+        'handler' => function (array $args, int $uid): array|WP_Error {
+            $storyId = (int)($args['story_id'] ?? 0);
+            $attachmentId = (int)($args['attachment_id'] ?? 0);
+            if (!function_exists('bd_story_image_bind')) return new WP_Error('bd_core_missing', 'Story picture binding is not active', ['status' => 501]);
+            if (!empty($args['dry_run'])) return ['ok' => true, 'dry_run' => true, 'story_id' => $storyId, 'attachment_id' => $attachmentId, 'story_group' => function_exists('bd_story_image_group') ? bd_story_image_group($storyId) : ''];
+            $out = bd_story_image_bind($storyId, $attachmentId, $uid, sanitize_key((string)($args['name'] ?? '')));
+            if (isset($out['error'])) return new WP_Error('bd_story_image_' . $out['error'], (string)$out['error'], ['status' => 400]);
+            return $out;
+        },
+    ]);
     bd_hermes_register_command('media-rights-set', [
         'description' => 'Set the rights state (and optional licence) of one media attachment.',
         'ability' => 'media:write', 'kind' => 'write', 'maps_to' => 'media',

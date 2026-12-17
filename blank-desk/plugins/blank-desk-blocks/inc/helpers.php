@@ -13,6 +13,14 @@ namespace ChangeBlocks;
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * True when the theme layout lockdown blocks block writes from AI and command
+ * doors (HTTP, signed hook, Hermes). The human admin screen keeps working.
+ */
+function blocks_layout_locked(): bool {
+	return (bool) apply_filters( 'change_blocks_layout_locked', (bool) get_option( 'eclectic_layout_locked', false ) );
+}
+
+/**
  * Is this paper printed with English words?
  */
 function is_english(): bool {

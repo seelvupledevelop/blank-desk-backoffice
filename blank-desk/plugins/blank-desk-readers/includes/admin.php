@@ -273,7 +273,19 @@ function bd_admin_config_states(): void {
     if(!bd_stripe_configured()) echo 'not configured. Set BD_STRIPE_SECRET_KEY and BD_STRIPE_WEBHOOK_SECRET in wp-config.php or the environment, or in the Stripe settings form below. Until then the webhook route answers 503 and the fake adapter serves tests only.';
     else echo 'configured ('.esc_html((string)($st['mode']??'test')).' mode). Webhook: <code>'.esc_html(rest_url('blank-desk/v1/webhooks/stripe')).'</code>. Keys are never shown. Prices: '.esc_html((string)count($st['prices']??[])).'.';
     if($last) echo ' Last event: '.esc_html((string)($last['outcome']??'')).' ('.esc_html(gmdate('Y-m-d H:i:s',(int)($last['at']??0))).' UTC).';
-    echo '</td></tr></tbody></table><p class="description">Credentials live in wp-config.php or the environment, or in the database through the Stripe settings form below. Keys are never displayed and never go in the repository. wp-config constants and environment variables win over the form. See the runbook.</p>';
+    echo '</td></tr>';
+    if(function_exists('bd_social_login_providers')){
+        foreach(bd_social_login_providers() as $p){
+            $label=bd_social_provider_label($p); $mode=bd_social_login_mode($p);
+            $envId=$p==='vk'?'BD_VK_CLIENT_ID':'BD_GOOGLE_CLIENT_ID'; $envSec=$p==='vk'?'BD_VK_CLIENT_SECRET':'BD_GOOGLE_CLIENT_SECRET';
+            echo '<tr><th>'.esc_html($label.' reader sign-in').'</th><td>';
+            if($mode==='live') echo 'configured (live OAuth 2.0). Redirect URI: <code>'.esc_html(bd_social_redirect_uri()).'</code>. Secrets are never shown.';
+            elseif($mode==='mock') echo 'local test mode: no credentials set, so the local site shows a test profile screen. Set <code>'.esc_html($envId).'</code> and <code>'.esc_html($envSec).'</code> for live sign-in. Redirect URI: <code>'.esc_html(bd_social_redirect_uri()).'</code>.';
+            else echo 'not configured. Set <code>'.esc_html($envId).'</code> and <code>'.esc_html($envSec).'</code>. Redirect URI: <code>'.esc_html(bd_social_redirect_uri()).'</code>.';
+            echo '</td></tr>';
+        }
+    }
+    echo '</tbody></table><p class="description">Credentials live in wp-config.php or the environment, or in the database through the Stripe settings form below. Keys are never displayed and never go in the repository. wp-config constants and environment variables win over the form. See the runbook.</p>';
     bd_admin_stripe_settings_form();
 }
 

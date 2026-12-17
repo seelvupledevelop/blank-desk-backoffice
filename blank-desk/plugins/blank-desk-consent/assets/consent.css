@@ -1,0 +1,47 @@
+/* Blank Desk Consent banner.
+   Themes can set --bd-consent-* variables; the fallbacks keep a neutral look. */
+#bd-consent-banner{
+  position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;z-index:99999;
+  box-sizing:border-box;padding:var(--bd-consent-padding,1rem 1.1rem);
+  background:var(--bd-consent-bg,#fff);color:var(--bd-consent-fg,#1d1d1b);
+  border:1px solid var(--bd-consent-border,#ccc);
+  border-radius:var(--bd-consent-radius,12px);
+  box-shadow:var(--bd-consent-shadow,0 24px 60px -24px rgba(0,0,0,.45));
+  font-family:var(--bd-consent-font-ui,system-ui,sans-serif);
+  max-height:calc(100vh - 24px);overflow:auto;
+}
+#bd-consent-banner [hidden]{display:none!important}
+#bd-consent-banner h2{
+  font-family:var(--bd-consent-font-display,Georgia,serif);font-weight:600;
+  font-size:1.25rem;line-height:1.15;color:var(--bd-consent-fg,#1d1d1b);margin:0 0 .45rem;
+}
+#bd-consent-banner p{
+  font-family:var(--bd-consent-font-body,Georgia,serif);font-size:.9rem;line-height:1.5;
+  color:var(--bd-consent-fg-2,#333);margin:0 0 .7rem;
+}
+#bd-consent-banner label{
+  display:block;margin:.35rem 0;font-family:var(--bd-consent-font-ui,system-ui,sans-serif);
+  font-size:.82rem;color:var(--bd-consent-fg-2,#333);
+}
+#bd-consent-banner input[type="checkbox"]{accent-color:var(--bd-consent-accent-bg,#111);margin-inline-end:.35rem}
+#bd-consent-custom{margin:.4rem 0 .7rem}
+#bd-consent-banner .bd-consent-banner__actions{display:flex;gap:8px;flex-wrap:wrap}
+#bd-consent-banner button{
+  appearance:none;min-height:40px;padding:.55rem .9rem;
+  border:1px solid var(--bd-consent-button-border,#ccc);
+  border-radius:var(--bd-consent-button-radius,999px);
+  background:transparent;color:var(--bd-consent-fg,#1d1d1b);
+  font:700 .72rem/1 var(--bd-consent-font-ui,system-ui,sans-serif);
+  letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+}
+#bd-consent-banner button:hover{background:var(--bd-consent-hover,#f3f3f3)}
+#bd-consent-banner button[data-act="all"]{
+  background:var(--bd-consent-accent-bg,#111);border-color:var(--bd-consent-accent-bg,#111);
+  color:var(--bd-consent-accent-fg,#fff);
+}
+#bd-consent-banner button[data-act="all"]:hover{
+  background:var(--bd-consent-accent-hover,#333);border-color:var(--bd-consent-accent-hover,#333);
+}
+#bd-consent-banner button:focus-visible{outline:2px solid var(--bd-consent-accent-bg,#111);outline-offset:2px}
+.bd-consent-reopen{text-align:center;font-size:12px;margin:0}
+.bd-consent-reopen a{color:inherit}

@@ -1524,3 +1524,29 @@ TESTED
 
 NOT TESTED
   * No browser visual check of the AI Desk Roles screen.
+
+================================================================================
+2026-12-16 — Wire strip clock and date use a central time source
+================================================================================
+WHY
+  * The Eclectic Edition strip date and desk clock must show the real date and
+    time for each desk, from one central time API, not the browser clock.
+
+CHANGED
+  * plugins/blank-desk-wire/inc/time.php: added now_epoch() and desk_now();
+    time_html() renders the clock from desk_now() and adds data-now (UTC
+    epoch seconds). New change_wire_now filter lets a theme supply its cached
+    central time.
+  * plugins/blank-desk-wire/inc/helpers.php: date_text() uses desk_now().
+  * plugins/blank-desk-wire/inc/strip.php: name_day uses desk_now().
+  * plugins/blank-desk-wire/assets/wire-time.js: ticks from data-now instead
+    of the browser clock, with new Date() only as a fallback.
+  * plugins/blank-desk-wire/blank-desk-wire.php: version 0.1.1.
+  * Rebuilt dist zips and checksums. Mirrored to Eclectic Edition and
+    EclecticEdition-Hermes-Setup.
+
+TESTED
+  * PHP lint passed for changed plugin files; node --check on wire-time.js.
+  * Eclectic local /sample-page/ renders data-now and the correct Paris time
+    with the browser Date mocked to 2020.
+  * dist checksums OK.

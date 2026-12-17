@@ -9,7 +9,7 @@ defined('ABSPATH')||exit;
 
 use EclecticEdition\BlankDesk\Prefs;
 
-function bd_account_url(string $page=''): string { return home_url('/account/'.($page!==''?$page.'/':'')); }
+function bd_account_url(string $page=''): string { if($page==='lost') $page='lost-password'; return home_url('/account/'.($page!==''?$page.'/':'')); }
 function bd_account_messages(): array {
     return [
         'login_required'=>'Please log in to open your dashboard.',
@@ -21,6 +21,11 @@ function bd_account_messages(): array {
         'weak_password'=>'Use at least 8 characters for the password.',
         'no_consent'=>'Please accept the account terms.',
         'bad_login'=>'Email or password is not correct.',
+        'social_not_configured'=>'This sign-in option is not set up yet.',
+        'social_cancelled'=>'Sign-in was cancelled.',
+        'social_bad_state'=>'That sign-in request is not valid or has expired. Try again.',
+        'social_failed'=>'We could not complete sign-in. Try again.',
+        'social_no_email'=>'This provider did not share an email address. Allow email access or log in with your email.',
         'prefs_saved'=>'Your preferences are saved in this browser.',
         'saved_added'=>'Article saved to your list.',
         'saved_removed'=>'Article removed from your saved list.',
@@ -142,7 +147,7 @@ function bd_account_render(string $page): string {
     if(is_user_logged_in()){
         return $wrap('<h1>'.esc_html('Your account').'</h1><p>'.esc_html('You are logged in as '.wp_get_current_user()->display_name.'.').'</p><p><a class="bd-btn" href="'.esc_url(bd_account_url('dashboard')).'">'.esc_html('Open your dashboard').'</a></p>'.$note);
     }
-    return $wrap('<h1>'.esc_html('Log in').'</h1>'.$note.bd_account_login_form().'<h2>'.esc_html('Create a reader account').'</h2>'.bd_account_register_form());
+    return $wrap('<h1>'.esc_html('Log in').'</h1>'.$note.(function_exists('bd_account_social_login_html')?bd_account_social_login_html():'').bd_account_login_form().'<h2>'.esc_html('Create a reader account').'</h2>'.bd_account_register_form());
 }
 
 function bd_account_privacy_html(): string {
@@ -330,7 +335,13 @@ function bd_login_reader(string $login,string $password): array {
         if(function_exists('bd_audit')) bd_audit(0,'login:'.substr(sanitize_text_field($login),0,100),'login_failed','denied');
         return ['error'=>'bad_login'];
     }
-    wp_set_current_user($user->ID); wp_set_auth_cookie($user->ID,true);
+    wp_set_current_user($user->ID);
+    $expiration=time()+apply_filters('auth_cookie_expiration',14*DAY_IN_SECONDS,$user->ID,true);
+    $token=WP_Session_Tokens::get_instance($user->ID)->create($expiration);
+    wp_set_auth_cookie($user->ID,true,'',$token);
+    // Make the new session token visible in this request so REST nonces
+    // returned by the login response match the auth cookie.
+    $_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie($user->ID,$expiration,'logged_in',$token);
     update_user_meta($user->ID,'bd_last_login',current_time('mysql'));
     if(!isset($_COOKIE[Prefs::COOKIE])){ $saved=get_user_meta($user->ID,'bd_prefs',true); if(is_array($saved)&&$saved) bd_prefs_cookie($saved); }
     bd_audit($user->ID,"reader:{$user->ID}",'login','ok');

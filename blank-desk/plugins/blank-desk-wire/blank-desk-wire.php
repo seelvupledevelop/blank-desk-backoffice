@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Blank Desk Wire
  * Description:       The wire of the paper: the strip line (date, name day, issue, weather, exchange rates) and the editions, with one call for any theme. Works with any theme and runs no design of its own.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.6
  * Requires PHP:      8.0
  * Author:            change
@@ -19,7 +19,7 @@ namespace ChangeWire;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CHANGE_WIRE_VERSION', '0.1.0' );
+define( 'CHANGE_WIRE_VERSION', '0.1.1' );
 define( 'CHANGE_WIRE_DIR', __DIR__ );
 define( 'CHANGE_WIRE_URL', plugin_dir_url( __FILE__ ) );
 

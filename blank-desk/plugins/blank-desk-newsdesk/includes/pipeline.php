@@ -330,6 +330,8 @@ function bd_news_stage_publish(array $job, array $opts=[]): array {
             update_post_meta($pid,'bd_language',$lang);
             update_post_meta($pid,'bd_primary_section',$section);
             update_post_meta($pid,'bd_story_group',$group);
+            $imageId=(int)($d['image_id']??$d['media_id']??0);
+            if($imageId>0 && function_exists('bd_story_image_bind')) bd_story_image_bind($pid,$imageId,0,'');
             update_post_meta($pid,'bd_lead',(string)$d['lead']);
             update_post_meta($pid,'bd_blocks',$blocks);
             update_post_meta($pid,'bd_news_source_key',$key);
@@ -338,6 +340,7 @@ function bd_news_stage_publish(array $job, array $opts=[]): array {
             if ($cleanQuotes!==[]) update_post_meta($pid,'bd_news_quotes',$cleanQuotes);
             if ($tags!==[]) update_post_meta($pid,'bd_news_tags',$tags);
             if (function_exists('bd_record_route')) bd_record_route($pid);
+            if (function_exists('bd_importance_after_rewrite')) bd_importance_after_rewrite($pid,['source'=>'automatic','trigger'=>'newsdesk_publish']);
             $wpdb->query($wpdb->prepare("UPDATE ".bd_news_table('drafts')." SET wp_post_id=%d, published_at=NOW(), updated_at=NOW() WHERE id=%d",$pid,(int)$d['id']));
             $postIds[$lang]=$pid; $created++;
         }

@@ -1,0 +1,13 @@
+/* Reader preference palette variables.
+   Themes that support bd-prefs-colors use their own body palette.
+   Other themes get the fallback body colors from bd-prefs-fallback. */
+body.bd-theme-1{--bd-bg:#fbf7ef;--bd-fg:#1d1d1b;--bd-accent:#8a1c1c}
+body.bd-theme-2{--bd-bg:#ffffff;--bd-fg:#191919;--bd-accent:#0b5cad}
+body.bd-theme-3{--bd-bg:#121212;--bd-fg:#ececec;--bd-accent:#f0c040}
+body.bd-prefs-fallback{background:var(--bd-bg);color:var(--bd-fg)}
+.bd-prefs-note{font-size:.85em;opacity:.75}
+.bd-social-login{margin:0 0 1.4rem;padding:1rem;border:1px solid currentColor;border-radius:8px;opacity:.95}
+.bd-social-login .bd-social-title{font-weight:600;margin:0 0 .6rem}
+.bd-social-login .bd-social-buttons{display:flex;flex-wrap:wrap;gap:.6rem;margin:0 0 .6rem}
+.bd-social-login .bd-social-btn{display:inline-block}
+

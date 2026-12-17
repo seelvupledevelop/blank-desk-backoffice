@@ -14,6 +14,7 @@ function bd_atn_should_show(): bool {
     if(function_exists('is_feed')&&is_feed()) return false;
     if(function_exists('is_preview')&&is_preview()) return false;
     if(function_exists('is_404')&&is_404()) return false;
+    if(function_exists('bd_consent_allows')&&!bd_consent_allows('ads')) return false;
     $status=bd_atn_status();
     return !empty($status['warn']);
 }

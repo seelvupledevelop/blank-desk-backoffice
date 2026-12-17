@@ -21,6 +21,9 @@ function bd_importance_meta_keys(): array {
         'bd_importance_evidence','bd_popup_allowed','bd_popup_priority',
         'bd_popup_expires_at','bd_homepage_weight','bd_importance_version',
         'bd_importance_updated_at','bd_importance_revision',
+        'bd_importance_scope','bd_importance_category','bd_importance_category_score',
+        'bd_importance_overall_score','bd_importance_probability_weight',
+        'bd_importance_scored_revision','bd_importance_source','bd_importance_manual',
     ];
 }
 
@@ -54,6 +57,13 @@ function bd_importance_install(): void {
  popup_priority SMALLINT UNSIGNED NOT NULL DEFAULT 0,
  popup_expires_at DATETIME NULL,
  homepage_weight SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ scope VARCHAR(12) NOT NULL DEFAULT '',
+ category VARCHAR(32) NOT NULL DEFAULT '',
+ category_score SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ overall_score SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ probability_weight DECIMAL(7,2) NOT NULL DEFAULT 0.00,
+ scored_revision INT UNSIGNED NOT NULL DEFAULT 0,
+ source VARCHAR(12) NOT NULL DEFAULT 'automatic',
  manual TINYINT(1) NOT NULL DEFAULT 0,
  importance_version VARCHAR(20) NOT NULL DEFAULT '0',
  updated_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -64,8 +74,23 @@ function bd_importance_install(): void {
  KEY desk_tier (desk,tier),
  KEY score_updated (score,updated_at)
 ) $charset;");
+    // Guarantee columns exist when upgrading an older table.
+    $add = [
+        'scope' => "VARCHAR(12) NOT NULL DEFAULT '' AFTER homepage_weight",
+        'category' => "VARCHAR(32) NOT NULL DEFAULT '' AFTER scope",
+        'category_score' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER category",
+        'overall_score' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER category_score",
+        'probability_weight' => "DECIMAL(7,2) NOT NULL DEFAULT 0.00 AFTER overall_score",
+        'scored_revision' => "INT UNSIGNED NOT NULL DEFAULT 0 AFTER probability_weight",
+        'source' => "VARCHAR(12) NOT NULL DEFAULT 'automatic' AFTER scored_revision",
+    ];
+    foreach($add as $col=>$definition){
+        $has = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM $table LIKE %s",$col));
+        if(!$has) $wpdb->query("ALTER TABLE $table ADD COLUMN $col $definition");
+    }
     update_option('bd_importance_schema',$schema,false);
     $done=true;
+    if(function_exists('bd_importance_backfill')) bd_importance_backfill();
 }
 
 /** Local UTC stamp used in the table and the meta cache. */
@@ -116,7 +141,22 @@ function bd_importance_row_to_record(array $row): array {
     $out['popup_priority']=(int)($row['popup_priority']??0);
     $out['popup_expires_at']=(string)($row['popup_expires_at']??'');
     $out['homepage_weight']=(int)($row['homepage_weight']??0);
-    $out['manual']=(int)($row['manual']??0)===1;
+    $scope=strtolower(trim((string)($row['scope']??'')));
+    $out['scope']=Model::validScope($scope)?$scope:'';
+    $category=(string)($row['category']??'');
+    $out['category']=Model::validCategory($category)?$category:'';
+    $out['category_score']=max(0,min(100,(int)($row['category_score']??0)));
+    $overall=array_key_exists('overall_score',$row)?(int)$row['overall_score']:0;
+    if($overall<=0 && (int)($row['score']??0)>0) $overall=(int)$row['score'];
+    $overall=max(0,min(100,$overall));
+    $out['overall_score']=$overall;
+    $out['score']=$overall;
+    $out['probability_weight']=max(0.0,min(1000.0,(float)($row['probability_weight']??0)));
+    $out['scored_revision']=max(0,(int)($row['scored_revision']??0));
+    $source=strtolower(trim((string)($row['source']??'')));
+    if(!Model::validSource($source)) $source=((int)($row['manual']??0)===1)?'editor':'automatic';
+    $out['source']=$source;
+    $out['manual']=((int)($row['manual']??0)===1)||$source==='editor';
     $out['importance_version']=(string)($row['importance_version']??'0');
     $out['updated_by']=(int)($row['updated_by']??0);
     $out['updated_at']=(string)($row['updated_at']??'');
@@ -150,6 +190,20 @@ function bd_importance_get(int $story_id): array {
         $rec['popup_priority']=max(0,min(100,(int)get_post_meta($story_id,'bd_popup_priority',true)));
         $rec['popup_expires_at']=(string)get_post_meta($story_id,'bd_popup_expires_at',true);
         $rec['homepage_weight']=max(0,min(100,(int)get_post_meta($story_id,'bd_homepage_weight',true)));
+        $scope=strtolower(trim((string)get_post_meta($story_id,'bd_importance_scope',true)));
+        $rec['scope']=Model::validScope($scope)?$scope:'';
+        $category=(string)get_post_meta($story_id,'bd_importance_category',true);
+        $rec['category']=Model::validCategory($category)?$category:'';
+        $rec['category_score']=max(0,min(100,(int)get_post_meta($story_id,'bd_importance_category_score',true)));
+        $overall=(int)get_post_meta($story_id,'bd_importance_overall_score',true);
+        if($overall<=0 && (int)$rec['score']>0) $overall=(int)$rec['score'];
+        $rec['overall_score']=max(0,min(100,$overall));
+        $rec['score']=$rec['overall_score'];
+        $rec['probability_weight']=max(0.0,min(1000.0,(float)get_post_meta($story_id,'bd_importance_probability_weight',true)));
+        $rec['scored_revision']=max(0,(int)get_post_meta($story_id,'bd_importance_scored_revision',true));
+        $source=strtolower(trim((string)get_post_meta($story_id,'bd_importance_source',true)));
+        $rec['source']=Model::validSource($source)?$source:'automatic';
+        $rec['manual']=(string)get_post_meta($story_id,'bd_importance_manual',true)==='1'||$rec['source']==='editor';
         $rec['importance_version']=(string)get_post_meta($story_id,'bd_importance_version',true);
         $rec['revision']=(int)get_post_meta($story_id,'bd_importance_revision',true);
         $rec['updated_at']=$stamp;
@@ -169,6 +223,14 @@ function bd_importance_write_meta(array $rec): void {
     update_post_meta($id,'bd_popup_priority',(int)$rec['popup_priority']);
     update_post_meta($id,'bd_popup_expires_at',(string)$rec['popup_expires_at']);
     update_post_meta($id,'bd_homepage_weight',(int)$rec['homepage_weight']);
+    update_post_meta($id,'bd_importance_scope',(string)$rec['scope']);
+    update_post_meta($id,'bd_importance_category',(string)$rec['category']);
+    update_post_meta($id,'bd_importance_category_score',(int)$rec['category_score']);
+    update_post_meta($id,'bd_importance_overall_score',(int)$rec['overall_score']);
+    update_post_meta($id,'bd_importance_probability_weight',(float)$rec['probability_weight']);
+    update_post_meta($id,'bd_importance_scored_revision',(int)$rec['scored_revision']);
+    update_post_meta($id,'bd_importance_source',(string)$rec['source']);
+    update_post_meta($id,'bd_importance_manual',!empty($rec['manual'])?'1':'0');
     update_post_meta($id,'bd_importance_version',(string)$rec['importance_version']);
     update_post_meta($id,'bd_importance_updated_at',(string)$rec['updated_at']);
     update_post_meta($id,'bd_importance_revision',(int)$rec['revision']);
@@ -190,12 +252,28 @@ function bd_importance_set(int $story_id, array $input, int $actor=0, string $so
     if($story_id<1||!get_post($story_id)){
         return new WP_Error('bd_importance_no_story','Story not found',['status'=>404]);
     }
+    $normalizedSource=Model::normalizeSource($source,$actor);
+    if($normalizedSource===null){
+        return new WP_Error('bd_importance_invalid_source','source must be automatic, ai or editor',['status'=>400]);
+    }
+    if(array_key_exists('source',$input)){
+        $inputSource=Model::normalizeSource($input['source'],$actor);
+        if($inputSource===null){
+            return new WP_Error('bd_importance_invalid_source','source must be automatic, ai or editor',['status'=>400]);
+        }
+        $normalizedSource=$inputSource;
+    }
     if(array_key_exists('popup_expires_at',$input)){
         $parsed=bd_importance_parse_datetime($input['popup_expires_at']);
         if($parsed===false) return new WP_Error('bd_importance_invalid_expires_at','popup_expires_at must be a date and time',['status'=>400]);
         $input['popup_expires_at']=$parsed;
     }
     $previous=bd_importance_get($story_id);
+    if(!Model::allowsSource($previous,$normalizedSource)){
+        return new WP_Error('bd_importance_locked','Story importance is locked by an editor',['status'=>409]);
+    }
+    $input['source']=$normalizedSource;
+    if($normalizedSource==='editor') $input['manual']=true;
     $base=$previous;
     $base['desk']=bd_importance_tag(get_post_meta($story_id,'bd_edition',true));
     $base['language']=bd_importance_tag(get_post_meta($story_id,'bd_language',true));
@@ -212,7 +290,9 @@ function bd_importance_set(int $story_id, array $input, int $actor=0, string $so
     $next['revision']=(int)$next['importance_version'];
     $next['updated_by']=$actor>0?$actor:get_current_user_id();
     $next['updated_at']=$now;
-    if($actor>0) $next['manual']=true;
+    $next['source']=$normalizedSource;
+    $next['manual']=($normalizedSource==='editor')||!empty($next['manual']);
+    if($next['source']==='editor') $next['manual']=true;
 
     global $wpdb;
     $table=bd_importance_table();
@@ -229,6 +309,13 @@ function bd_importance_set(int $story_id, array $input, int $actor=0, string $so
         'popup_priority'=>(int)$next['popup_priority'],
         'popup_expires_at'=>$next['popup_expires_at']!==''?$next['popup_expires_at']:null,
         'homepage_weight'=>(int)$next['homepage_weight'],
+        'scope'=>(string)$next['scope'],
+        'category'=>(string)$next['category'],
+        'category_score'=>(int)$next['category_score'],
+        'overall_score'=>(int)$next['overall_score'],
+        'probability_weight'=>(float)$next['probability_weight'],
+        'scored_revision'=>(int)$next['scored_revision'],
+        'source'=>(string)$next['source'],
         'manual'=>!empty($next['manual'])?1:0,
         'importance_version'=>(string)$next['importance_version'],
         'updated_by'=>(int)$next['updated_by'],
@@ -242,18 +329,22 @@ function bd_importance_set(int $story_id, array $input, int $actor=0, string $so
     }
     bd_importance_write_meta($next);
 
-    do_action('bd_importance_changed',$story_id,$next,$previous,$source);
+    do_action('bd_importance_changed',$story_id,$next,$previous,$normalizedSource);
     if(function_exists('bd_event_emit')){
         bd_event_emit('story.importance_changed',[
             'story_id'=>$story_id,
             'tier'=>(string)$next['tier'],
             'score'=>(int)$next['score'],
+            'overall_score'=>(int)$next['overall_score'],
+            'category_score'=>(int)$next['category_score'],
+            'scope'=>(string)$next['scope'],
+            'category'=>(string)$next['category'],
             'reasons'=>array_values($next['reasons']),
             'popup_allowed'=>!empty($next['popup_allowed']),
             'homepage_weight'=>(int)$next['homepage_weight'],
             'desk'=>(string)$next['desk'],
             'language'=>(string)$next['language'],
-            'source'=>$source,
+            'source'=>$normalizedSource,
             'revision'=>(int)$next['revision'],
         ]);
     }

@@ -75,6 +75,9 @@ add_action( 'plugins_loaded', static function (): void {
 			),
 		),
 		'handler' => static function ( array $args, int $uid ) {
+			if ( \ChangeBlocks\blocks_layout_locked() ) {
+				return new \WP_Error( 'bd_blocks_layout_locked', 'Layout lockdown is on: AI cannot change the block layout settings. Unlock the layout in the Eclectic Theme Editor.', array( 'status' => 423 ) );
+			}
 			$out = array( 'ok' => true );
 			if ( array_key_exists( 'look', $args ) ) {
 				$look = strtolower( trim( (string) $args['look'] ) );

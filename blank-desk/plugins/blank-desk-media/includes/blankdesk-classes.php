@@ -21,71 +21,87 @@ final class Slug {
 }
 
 final class Editions {
-    // One Global desk, the 36-city production roster, plus the Italy and Monaco desks kept for the dev seeds.
-    // Each local desk carries its country and city so the directory can group them without another table.
+    // The official Eclectic Edition roster from languages.md: one Global desk and 38 local desks.
+    // Each local desk carries its country, city and primary language.
     public static function local_cities(): array {
         return [
-            ['sydney','Sydney','Australia','en'],
-            ['melbourne','Melbourne','Australia','en'],
-            ['london','London','United Kingdom','en'],
-            ['manchester','Manchester','United Kingdom','en'],
-            ['newyork','New York','United States','en'],
-            ['losangeles','Los Angeles','United States','en'],
-            ['chicago','Chicago','United States','en'],
-            ['toronto','Toronto','Canada','en'],
+            ['moscow','Moscow','Russia','ru'],
+            ['monaco','Monaco','Monaco','fr'],
+            ['nice','Nice','France','fr'],
+            ['kyiv','Kyiv','Ukraine','uk'],
+            ['jerusalem','Jerusalem','Israel · Palestine','he'],
+            ['tel-aviv','Tel Aviv','Israel','he'],
+            ['dubai','Dubai','United Arab Emirates','ar'],
+            ['canada','Canada','Canada','en'],
             ['paris','Paris','France','fr'],
-            ['marseille','Marseille','France','fr'],
+            ['london','London','United Kingdom','en'],
+            ['brussels','Brussels','Belgium','fr'],
+            ['amsterdam','Amsterdam','Netherlands','nl'],
+            ['tehran','Tehran','Iran','fa'],
+            ['beijing','Beijing','China','zh-Hans'],
+            ['tokyo','Tokyo','Japan','ja'],
+            ['budapest','Budapest','Hungary','hu'],
             ['berlin','Berlin','Germany','de'],
-            ['munich','Munich','Germany','de'],
-            ['madrid','Madrid','Spain','es'],
-            ['barcelona','Barcelona','Spain','es'],
+            ['geneva','Geneva','Switzerland','fr'],
             ['rome','Rome','Italy','it'],
             ['milan','Milan','Italy','it'],
-            ['lisbon','Lisbon','Portugal','pt'],
-            ['amsterdam','Amsterdam','Netherlands','nl'],
-            ['brussels','Brussels','Belgium','fr'],
-            ['vienna','Vienna','Austria','de'],
-            ['zurich','Zurich','Switzerland','de'],
+            ['newyork','New York','United States','en'],
+            ['rio','Rio','Brazil','pt'],
+            ['spain','Spain','Spain','es'],
+            ['ankara','Ankara','Türkiye','tr'],
+            ['athens','Athens','Greece','el'],
+            ['copenhagen','Copenhagen','Denmark','da'],
             ['stockholm','Stockholm','Sweden','sv'],
             ['oslo','Oslo','Norway','no'],
-            ['copenhagen','Copenhagen','Denmark','da'],
-            ['helsinki','Helsinki','Finland','fi'],
-            ['warsaw','Warsaw','Poland','pl'],
-            ['prague','Prague','Czech Republic','cs'],
-            ['budapest','Budapest','Hungary','hu'],
-            ['athens','Athens','Greece','el'],
-            ['istanbul','Istanbul','Turkey','tr'],
-            ['moscow','Moscow','Russia','ru'],
-            ['tokyo','Tokyo','Japan','ja'],
+            ['prague','Prague','Czechia','cs'],
+            ['bucharest','Bucharest','Romania','ro'],
+            ['sydney','Sydney','Australia','en'],
+            ['argentina','Buenos Aires','Argentina','es'],
+            ['lisbon','Lisbon','Portugal','pt'],
             ['seoul','Seoul','South Korea','ko'],
-            ['beijing','Beijing','China','zh'],
-            ['dubai','Dubai','United Arab Emirates','ar'],
-            ['singapore','Singapore','Singapore','en'],
+            ['cairo','Cairo','Egypt','ar'],
+            ['libya','Libya','Libya','ar'],
+            ['riyadh','Riyadh','Saudi Arabia','ar'],
+            ['liechtenstein','Lichtenstein','Liechtenstein','de'],
         ];
     }
     public static function local_count(): int { return count(self::local_cities()); }
+    /** Official language codes per desk, in languages.md order. */
+    public static function language_codes(string $code): array {
+        $map = [
+            'moscow'=>['en','ru'], 'monaco'=>['en','fr'], 'nice'=>['en','fr'],
+            'kyiv'=>['en','uk'], 'jerusalem'=>['en','he','ar'], 'tel-aviv'=>['en','he'],
+            'dubai'=>['en','ar'], 'canada'=>['en','fr'], 'paris'=>['en','fr'],
+            'london'=>['en'], 'brussels'=>['en','nl','fr'], 'amsterdam'=>['en','nl'],
+            'tehran'=>['en','fa'], 'beijing'=>['en','zh-Hans','zh-Hant'], 'tokyo'=>['en','ja'],
+            'budapest'=>['en','hu'], 'berlin'=>['en','de'],
+            'geneva'=>['en','fr','de','it'], 'rome'=>['en','it'], 'milan'=>['en','it'],
+            'newyork'=>['en'], 'rio'=>['en','pt'], 'spain'=>['en','es'],
+            'ankara'=>['en','tr'], 'athens'=>['en','el'], 'copenhagen'=>['en','da'],
+            'stockholm'=>['en','sv'], 'oslo'=>['en','no'], 'prague'=>['en','cs'],
+            'bucharest'=>['en','ro','hu'], 'sydney'=>['en'], 'argentina'=>['en','es'],
+            'lisbon'=>['en','pt'], 'seoul'=>['en','ko'], 'cairo'=>['en','ar'],
+            'libya'=>['en','ar'], 'riyadh'=>['en','ar'], 'liechtenstein'=>['en','de'],
+        ];
+        return $map[$code] ?? ['en'];
+    }
     private static function lang(string $code): array {
-        static $names=['en'=>'English','it'=>'Italian','fr'=>'French','de'=>'German','nl'=>'Dutch','es'=>'Spanish','pt'=>'Portuguese','sv'=>'Swedish','no'=>'Norwegian','da'=>'Danish','fi'=>'Finnish','pl'=>'Polish','cs'=>'Czech','hu'=>'Hungarian','el'=>'Greek','tr'=>'Turkish','ru'=>'Russian','ja'=>'Japanese','ko'=>'Korean','zh'=>'Chinese','ar'=>'Arabic'];
+        static $names=['en'=>'English','fr'=>'French','de'=>'German','es'=>'Spanish','it'=>'Italian','pt'=>'Portuguese','nl'=>'Dutch','ru'=>'Russian','uk'=>'Ukrainian','he'=>'Hebrew','ar'=>'Arabic','fa'=>'Persian','ja'=>'Japanese','zh-Hans'=>'Chinese (Simplified)','zh-Hant'=>'Chinese (Traditional)','ko'=>'Korean','el'=>'Greek','tr'=>'Turkish','da'=>'Danish','sv'=>'Swedish','no'=>'Norwegian','cs'=>'Czech','hu'=>'Hungarian','ro'=>'Romanian'];
         return ['code'=>$code,'segment'=>$names[$code]??strtoupper($code),'dir'=>in_array($code,['ar','he','fa','ur'],true)?'rtl':'ltr'];
     }
     public static function seed(): array {
         $out=[];
         $out[]=['code'=>'global','segment'=>'Global','labels'=>['en'=>'Global'],'languages'=>['en'=>self::lang('en')],'country'=>'','city'=>'','roster'=>'global'];
-        foreach(self::local_cities() as [$code,$city,$country,$lang]){
-            $languages=[$lang=>self::lang($lang)];
-            $labels=[$lang=>$city];
-            if($lang!=='en'){ $languages['en']=self::lang('en'); $labels['en']=$city; }
-            $e=['code'=>$code,'segment'=>$city,'labels'=>$labels,'languages'=>$languages,'country'=>$country,'city'=>$city,'roster'=>'local'];
-            // The multi-language desks keep their operator-facing labels and allowed languages.
-            if($code==='rome'){ $e['labels']=['it'=>'Roma','en'=>'Rome']; $e['languages']=['it'=>self::lang('it'),'en'=>self::lang('en')]; }
-            if($code==='brussels'){ $e['labels']=['nl'=>'Brussel','fr'=>'Bruxelles','de'=>'Brüssel','en'=>'Brussels']; $e['languages']=['nl'=>self::lang('nl'),'fr'=>self::lang('fr'),'de'=>self::lang('de'),'en'=>self::lang('en')]; }
-            if($code==='paris'){ $e['labels']=['fr'=>'Paris']; $e['languages']=['fr'=>self::lang('fr'),'en'=>self::lang('en')]; }
-            if($code==='amsterdam'){ $e['labels']=['nl'=>'Amsterdam']; $e['languages']=['nl'=>self::lang('nl'),'en'=>self::lang('en')]; }
-            $out[]=$e;
+        foreach(self::local_cities() as [$code,$city,$country,$primary]){
+            $languages=[]; $labels=[];
+            foreach(self::language_codes($code) as $lc){
+                $languages[$lc]=self::lang($lc);
+                $labels[$lc]=$city;
+            }
+            if($code==='rome'){ $labels['it']='Roma'; $labels['en']='Rome'; }
+            if($code==='brussels'){ $labels['nl']='Brussel'; $labels['fr']='Bruxelles'; $labels['de']='Brüssel'; $labels['en']='Brussels'; }
+            $out[]=['code'=>$code,'segment'=>$city,'labels'=>$labels,'languages'=>$languages,'country'=>$country,'city'=>$city,'roster'=>'local'];
         }
-        // BD-606: Italy desk. `/Italy/English/` and `/Italy/Italian/` are desk pages, one per language.
-        $out[]=['code'=>'italy','segment'=>'Italy','labels'=>['it'=>'Italia','en'=>'Italy'],'primary_language'=>'it','languages'=>['it'=>self::lang('it'),'en'=>self::lang('en')],'country'=>'Italy','city'=>'','roster'=>'dev'];
-        $out[]=['code'=>'monaco','segment'=>'Monaco','labels'=>['fr'=>'Monaco'],'languages'=>['fr'=>self::lang('fr'),'en'=>self::lang('en')],'country'=>'Monaco','city'=>'Monaco','roster'=>'dev'];
         return $out;
     }
     public static function find(array $eds, string $code): ?array {

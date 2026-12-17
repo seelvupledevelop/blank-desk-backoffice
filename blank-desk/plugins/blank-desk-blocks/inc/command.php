@@ -217,6 +217,18 @@ function command_run( string $line, array $options = array() ): array {
 
 	$dry = isset( $flags['dry'] ) && shortcode_flag( (string) $flags['dry'] );
 
+	if ( blocks_layout_locked() && in_array( $verb, command_writes(), true ) && ! $dry ) {
+		$answer = command_deny(
+			$verb,
+			'layout_locked',
+			desk_t( 'Az elrendezés zárolva van. Oldd fel az Eclectic Theme Editorban.', 'The layout is locked. Unlock it in the Eclectic Theme Editor.' ),
+			array( 'theme editor' )
+		);
+		command_log_add( $line, $answer, $source, isset( $args[0] ) && is_numeric( $args[0] ) ? (int) $args[0] : 0 );
+
+		return $answer;
+	}
+
 	$refused = command_rights( $verb, $args, $source );
 
 	if ( '' !== $refused ) {

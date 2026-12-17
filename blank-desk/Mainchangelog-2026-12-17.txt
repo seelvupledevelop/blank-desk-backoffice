@@ -1,0 +1,40 @@
+================================================================================
+2026-12-17 19:03 — Global Plain sync for the next Eclectic Edition theme
+================================================================================
+WHY
+  * The next Eclectic Edition theme needs the Global Plain desk plugins and the
+    Blank Desk themes to use the same city roster, routes, URL settings helpers,
+    story importance rules and theme compatibility code.
+
+CHANGED
+  * blank-desk/plugins/: synced the shared plugins from Eclectic Edition:
+    blank-desk-ads, blank-desk-ad-tracker-notice, blank-desk-ai-desk,
+    blank-desk-automation, blank-desk-blocks, blank-desk-compat,
+    blank-desk-consent, blank-desk-core, blank-desk-distribution,
+    blank-desk-editorial, blank-desk-grid, blank-desk-market,
+    blank-desk-media, blank-desk-newsdesk, blank-desk-readers,
+    blank-desk-seo, blank-desk-story-importance and blank-desk-wire.
+    This adds the official 38-city roster, Story Picture Rule, plain-call URL
+    helpers, story importance 1.1.0 scoring/pins/slots, layout lockdown,
+    reader preferences and the central wire clock. Plugin tests stay in place.
+  * themes/ in Wordpress-Plain-Global: synced blank-desk-news and
+    blank-desk-broadsheet with the shared URL/settings state helpers and the
+    current templates; rebuilt Blank-Desk-News.zip, Blank-Desk-Broadsheet.zip
+    and exports/checksums.txt.
+  * blank-desk/dist/: rebuilt all plugin zips and checksums.txt with
+    scripts/build-zips.sh (31 zips; tests and docs excluded).
+  * blank-desk/tests/run.php: updated the Brussels and roster checks to the
+    official roster (38 local desks, 3 Brussels languages).
+  * Copied this log to Wordpress-Plain-Global/Mainchangelog-2026-12-17.txt.
+
+TESTED
+  * sh blank-desk/scripts/build-zips.sh — 31 zips built, DEC-001 OK.
+  * docker run wordpress:php8.3-apache php tests/run.php — 129 passed, 0 failed.
+  * sh blank-desk/scripts/check-all.sh --no-live — package/version/checksum
+    checks passed; unit suite 129 passed, 0 failed; zip build 31/31 OK.
+  * Wordpress-Plain-Global/exports/checksums.txt — sha256sum -c passed.
+  * Eclectic Edition story-importance tests/run.php — 45 passed, 0 failed.
+
+NOT TESTED
+  * No live Global Plain docker/browser check; the plain stack is not running.
+  * Wordpress-Plain-Backend-Hermes.zip (43 MB export) was not rebuilt.

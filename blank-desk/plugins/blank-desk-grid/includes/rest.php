@@ -145,6 +145,9 @@ function bdg_rest_list( \WP_REST_Request $request ): array {
  * @param \WP_REST_Request $request Request.
  */
 function bdg_rest_create( \WP_REST_Request $request ) {
+	if ( bdg_layout_locked() ) {
+		return bdg_layout_locked_error();
+	}
 	$key = (string) $request->get_param( 'key' );
 	$res = bdg_create_grid(
 		$key,
@@ -239,6 +242,9 @@ function bdg_rest_apply( \WP_REST_Request $request ) {
 		// Dry run: plan only, write nothing.
 		return bdg_rest_plan( $request );
 	}
+	if ( bdg_layout_locked() ) {
+		return bdg_layout_locked_error();
+	}
 	if ( '' === $note ) {
 		return new \WP_Error( 'bdg_note_required', 'a note is required to apply a grid change', array( 'status' => 400 ) );
 	}
@@ -303,6 +309,9 @@ function bdg_rest_autoplan( \WP_REST_Request $request ) {
  * @param \WP_REST_Request $request Request.
  */
 function bdg_rest_restore( \WP_REST_Request $request ) {
+	if ( bdg_layout_locked() ) {
+		return bdg_layout_locked_error();
+	}
 	$key     = bdg_clean_key( (string) $request['key'] );
 	$version = absint( $request->get_param( 'version' ) ?? 0 );
 	$saved   = bdg_restore_version( $key, $version, get_current_user_id(), (string) ( $request->get_param( 'note' ) ?? '' ) );
