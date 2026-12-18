@@ -578,6 +578,137 @@ function more_block( \WP_Post $post, string $paper, array $words ): string {
 		. '</section>';
 }
 
+/** Latin-script equivalents for localized writer names. */
+function writer_latin_aliases() {
+    return array(
+        'Ελένη Παπαδάκη' => 'Eleni Papadakis',
+        'Ιωάννα Ράλλη' => 'Ioanna Rallis',
+        'Νίκος Βλάχος' => 'Nikos Vlahos',
+        'Ірина Волкова' => 'Irina Volkova',
+        'Дарья Соколова' => 'Daria Sokolova',
+        'Дарія Соколова' => 'Daria Sokolova',
+        'Ирина Волкова' => 'Irina Volkova',
+        'Олег Марченко' => 'Oleg Marchenko',
+        'איתן מור' => 'Eitan Mor',
+        'נועה בן-עמי' => 'Noa Ben-Ami',
+        'שירה קלדרון' => 'Shira Kalderon',
+        'رضا کریمی' => 'Reza Karimi',
+        'سارا احمدی' => 'Sara Ahmadi',
+        'سلمى عزيز' => 'Salma Aziz',
+        'عمر ناصر' => 'Omar Nasser',
+        'ليلى حداد' => 'Layla Haddad',
+        'مریم فراهانی' => 'Maryam Farahani',
+        'パク・ジウ' => 'Ji-woo Park',
+        'メイリン' => 'Mei Lin',
+        '佐藤春人' => 'Haruto Sato',
+        '佐藤晴人' => 'Haruto Sato',
+        '朴智宇' => 'Ji-woo Park',
+        '梅琳' => 'Mei Lin',
+        '메이린' => 'Mei Lin',
+        '박지우' => 'Ji-woo Park',
+        '사토 하루토' => 'Haruto Sato',
+    );
+}
+
+/** Character map for Greek, Cyrillic, Hebrew, Arabic and Persian names. */
+function writer_latin_chars() {
+    return array(
+        /* Greek */
+        'α' => 'a', 'β' => 'v', 'γ' => 'g', 'δ' => 'd', 'ε' => 'e', 'ζ' => 'z', 'η' => 'i',
+        'θ' => 'th', 'ι' => 'i', 'κ' => 'k', 'λ' => 'l', 'μ' => 'm', 'ν' => 'n', 'ξ' => 'x',
+        'ο' => 'o', 'π' => 'p', 'ρ' => 'r', 'σ' => 's', 'ς' => 's', 'τ' => 't', 'υ' => 'y',
+        'φ' => 'f', 'χ' => 'ch', 'ψ' => 'ps', 'ω' => 'o', 'ά' => 'a', 'έ' => 'e', 'ή' => 'i',
+        'ί' => 'i', 'ό' => 'o', 'ύ' => 'y', 'ώ' => 'o', 'ϊ' => 'i', 'ϋ' => 'y', 'ΐ' => 'i', 'ΰ' => 'y',
+        /* Cyrillic */
+        'а' => 'a', 'б' => 'b', 'в' => 'v', 'г' => 'g', 'д' => 'd', 'е' => 'e', 'ё' => 'yo',
+        'ж' => 'zh', 'з' => 'z', 'и' => 'i', 'й' => 'y', 'к' => 'k', 'л' => 'l', 'м' => 'm',
+        'н' => 'n', 'о' => 'o', 'п' => 'p', 'р' => 'r', 'с' => 's', 'т' => 't', 'у' => 'u',
+        'ф' => 'f', 'х' => 'kh', 'ц' => 'ts', 'ч' => 'ch', 'ш' => 'sh', 'щ' => 'shch', 'ъ' => '',
+        'ы' => 'y', 'ь' => '', 'э' => 'e', 'ю' => 'yu', 'я' => 'ya', 'і' => 'i', 'ї' => 'yi',
+        'є' => 'ye', 'ґ' => 'g', 'ў' => 'u',
+        /* Hebrew */
+        'א' => 'a', 'ב' => 'b', 'ג' => 'g', 'ד' => 'd', 'ה' => 'h', 'ו' => 'v', 'ז' => 'z',
+        'ח' => 'ch', 'ט' => 't', 'י' => 'y', 'כ' => 'k', 'ך' => 'k', 'ל' => 'l', 'מ' => 'm',
+        'ם' => 'm', 'נ' => 'n', 'ן' => 'n', 'ס' => 's', 'ע' => 'a', 'פ' => 'p', 'ף' => 'f',
+        'צ' => 'ts', 'ץ' => 'ts', 'ק' => 'k', 'ר' => 'r', 'ש' => 'sh', 'ת' => 't',
+        /* Arabic and Persian */
+        'ا' => 'a', 'أ' => 'a', 'إ' => 'a', 'آ' => 'a', 'ٱ' => 'a', 'ب' => 'b', 'پ' => 'p',
+        'ت' => 't', 'ث' => 'th', 'ج' => 'j', 'چ' => 'ch', 'ح' => 'h', 'خ' => 'kh', 'د' => 'd',
+        'ذ' => 'dh', 'ر' => 'r', 'ز' => 'z', 'ژ' => 'zh', 'س' => 's', 'ش' => 'sh', 'ص' => 's',
+        'ض' => 'd', 'ط' => 't', 'ظ' => 'z', 'ع' => 'a', 'غ' => 'gh', 'ف' => 'f', 'ق' => 'q',
+        'ک' => 'k', 'ك' => 'k', 'گ' => 'g', 'ل' => 'l', 'م' => 'm', 'ن' => 'n', 'و' => 'w',
+        'ه' => 'h', 'ة' => 'h', 'ی' => 'y', 'ي' => 'y', 'ى' => 'a', 'ئ' => 'y', 'ء' => '',
+        'ؤ' => 'w', 'ۀ' => 'h', 'ہ' => 'h', 'ٹ' => 't', 'ڈ' => 'd', 'ڑ' => 'r', 'ں' => 'n',
+        'ے' => 'y',
+    );
+}
+
+/** Convert a writer name to Latin script so its monogram is always A-Z. */
+function writer_latin_name($name) {
+    $name = trim(html_entity_decode((string) $name, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if ($name === '') { return ''; }
+    $name = preg_replace('/\p{Mn}+/u', '', $name);
+    $name = preg_replace('/\s+/u', ' ', (string) $name);
+    $aliases = writer_latin_aliases();
+    if (isset($aliases[$name])) { return $aliases[$name]; }
+    $map = writer_latin_chars();
+    $lower = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+    $chars = preg_split('//u', $lower, -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($chars)) { return ''; }
+    $out = '';
+    foreach ($chars as $ch) {
+        if (isset($map[$ch])) { $out .= $map[$ch]; continue; }
+        if (preg_match('/[a-z0-9]/i', $ch)) { $out .= $ch; continue; }
+        if ($ch === '-' || $ch === '.' || $ch === "'") { $out .= $ch; continue; }
+        if (preg_match('/[\s・·]/u', $ch)) { $out .= ' '; continue; }
+        if (function_exists('iconv')) {
+            $fold = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $ch);
+            if (is_string($fold)) { $out .= preg_replace('/[^a-z0-9\-]/i', '', $fold); }
+        }
+    }
+    $out = preg_replace('/\s+/u', ' ', $out);
+    return trim((string) $out);
+}
+
+/** First Latin letter of a writer-name word. */
+function monogram_first($word) {
+    $word = trim((string) $word, " \t\n\r\0\x0B.,;:!?\"'“”‘’()[]{}");
+    if ($word === '') { return ''; }
+    $char = function_exists('mb_substr') ? mb_substr($word, 0, 1, 'UTF-8') : substr($word, 0, 1);
+    if (function_exists('iconv')) {
+        $fold = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $char);
+        if (is_string($fold) && $fold !== '') { $char = $fold; }
+    }
+    $char = preg_replace('/[^A-Z]/', '', strtoupper($char));
+    return substr((string) $char, 0, 1);
+}
+
+/** Turn a writer name into a one- or two-letter Latin monogram. */
+function writer_monogram($name) {
+    $raw = trim(html_entity_decode((string) $name, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if ($raw === '') { return ''; }
+    if (preg_match('/^[A-Z]{2,3}$/', $raw)) { return $raw; }
+    $latin = writer_latin_name($raw);
+    if ($latin === '') { return 'W'; }
+    $parts = preg_split('/[\s\x{00A0}]+/u', $latin, -1, PREG_SPLIT_NO_EMPTY);
+    if (!$parts) { return 'W'; }
+    $first = monogram_first($parts[0]);
+    if (count($parts) === 1) {
+        return $first !== '' ? $first : 'W';
+    }
+    $mono = $first . monogram_first($parts[count($parts) - 1]);
+    $mono = preg_replace('/[^A-Z]/', '', $mono);
+    return ($mono !== '' ? $mono : 'W');
+}
+
+/** Monogram badge plus hidden full name for accessible writer attribution. */
+function writer_mono_html($name) {
+    $name = trim((string) $name);
+    if ($name === '') { return ''; }
+    $mono = writer_monogram($name);
+    return '<span class="writer-mono" title="' . esc_attr($name) . '" aria-hidden="true">' . esc_html($mono) . '</span><span class="screen-reader-text">' . esc_html($name) . '</span>';
+}
+
 /**
  * The other stories of the same author, under the story.
  *
@@ -618,9 +749,10 @@ function author_more( \WP_Post $post, string $paper, array $words, array $skip =
 
 	$name = trim( (string) get_the_author_meta( 'display_name', $author ) );
 	$name = '' === $name ? paper_name( $paper ) : $name;
+	$mono = writer_mono_html( $name );
 
 	return '<section class="post-more post-more--author">'
-		. '<h2 class="post-more__head">' . esc_html( $name . ' ' . $words['authorMore'] ) . '</h2>'
+		. '<h2 class="post-more__head">' . $mono . ' ' . esc_html( $words['authorMore'] ) . '</h2>'
 		. '<ul class="rows post-more__list">' . more_rows( $posts, $words ) . '</ul>'
 		. '</section>';
 }
