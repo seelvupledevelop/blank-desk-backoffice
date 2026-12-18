@@ -31,6 +31,7 @@ plugin page before you install.
   paywall, plans, reader         yes, one hard wall           readers
     account, saved stories
   story picture with credit      yes                          editorial
+  social media collector         phase 1, fixture dry-run     newsroom (Python; Global feature 003)
 
 
 2. SEO — free and GPL tools

@@ -786,3 +786,31 @@ the desk for the issue line. Do not write a second language table.
 
 A theme reads the picture with change_story_image() and the section word
 with change_starter_word(). No theme calls a name with a backslash in it.
+
+
+14. Global features — social media collector
+--------------------------------------------
+
+Global feature 003. It comes with the newsroom worker, not a theme call.
+Every desk and language can use it. It is not a WordPress plugin: the
+collector is Python and WordPress holds the source registry, approvals
+and review queue.
+
+  feature              social media collector
+  status               phase 1 built; fixture dry-run only
+  code                 newsroom/social.py, newsroom/leads.py
+  Hermes skill         hermes/skills/eclectic-social-desk/SKILL.md
+  command              ./scripts/newsroom collect-social --desk <desk> --dry-run --stage --json
+  methods              facebook_page, instagram_business, instagram_hashtag,
+                       x_recent_search (official APIs only; TikTok later)
+  source rows          122 in config/sources.local.json; all disabled,
+                       unapproved and reuse.text = not_approved
+  feature record       ECLECTIC EDITION/FEATURES/FEATURE-003-social-media-collector.md
+
+Rules:
+- Official APIs only. Do not scrape Facebook, Instagram, X or TikTok pages.
+- No private profiles, groups or messages.
+- Credentials stay in .env.newsroom, never in WordPress.
+- One post is never enough. A second source is required.
+- No auto-publish. A human approves every social lead.
+- No theme prints a social call in phase 1.
