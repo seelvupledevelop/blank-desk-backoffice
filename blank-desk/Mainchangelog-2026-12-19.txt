@@ -1,0 +1,21 @@
+================================================================================
+2026-12-19 03:32 — Deterministic story pins; curate lock wait; media rights constant guard
+================================================================================
+WHY
+  * The Global Plain plugin copies needed the same crash fixes as Eclectic Edition
+    so story pin selection does not depend on the dead Hermes model and the curate
+    lock no longer fails when two jobs start together.
+
+CHANGED
+  * blank-desk/plugins/blank-desk-story-importance/includes/pins.php: curate lock
+    waits up to 20 s; front-page and section pin selection uses deterministic
+    scores without the model-ready gate.
+  * blank-desk/plugins/blank-desk-media/includes/rights.php: guard BD_MEDIA_RIGHTS
+    with defined() to stop a duplicate constant warning.
+
+TESTED
+  * php -l passed for both files (checked with the WordPress PHP 8.3 container from
+    the Eclectic Edition project).
+
+NOT TESTED
+  * No live WordPress site was started from this backoffice copy.

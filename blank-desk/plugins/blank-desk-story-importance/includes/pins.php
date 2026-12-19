@@ -369,7 +369,7 @@ function bd_curate_tier(int $score): string {
     return 'routine';
 }
 
-/** Model readiness for curate runs. The newsroom worker writes these options. */
+/** Hermes model readiness (translation queue). Pinning is deterministic and does not depend on it. */
 function bd_curate_model_ready(): array {
     $filtered = apply_filters('bd_curate_model_ready', null);
     if (is_array($filtered)) {
@@ -528,7 +528,6 @@ function bd_section_pinpoint(string $desk, string $language, string $section, ar
     }
     $limit = max(1, min(BD_PIN_MAX_PER_SECTION, (int) ($opts['limit'] ?? BD_PIN_MAX_PER_SECTION)));
     $minScore = max(0, min(100, (int) ($opts['min_score'] ?? 45)));
-    $model = bd_curate_model_ready();
     $ids = get_posts([
         'post_type' => 'bd_story', 'post_status' => 'publish', 'numberposts' => 300,
         'orderby' => 'date', 'order' => 'DESC', 'fields' => 'ids',
@@ -568,13 +567,6 @@ function bd_section_pinpoint(string $desk, string $language, string $section, ar
         ];
     }
     if (!empty($out['dry_run'])) {
-        if (empty($model['ready'])) { $out['degraded'] = true; $out['model_detail'] = (string) ($model['detail'] ?? ''); }
-        return $out;
-    }
-    if (empty($model['ready']) && empty($opts['force'])) {
-        $out['degraded'] = true;
-        $out['skipped'] = 'model_not_ready';
-        $out['model_detail'] = (string) ($model['detail'] ?? '');
         return $out;
     }
     $out['pins_dropped'] = bd_pin_cleanup();
@@ -634,32 +626,33 @@ function bd_section_pinpoint_all(array $ids, array $scores, array $model): array
         }
     }
     $pins = [];
-    $degraded = empty($model['ready']);
-    if (!$degraded) {
-        foreach ($scopes as $scope) {
-            $res = bd_section_pinpoint($scope['desk'], $scope['language'], $scope['section'], [
-                'scores' => $scores, 'force' => !empty($model['force']),
-            ]);
-            if (!empty($res['pins_set'])) {
-                $pins = array_merge($pins, $res['pins_set']);
-            }
+    foreach ($scopes as $scope) {
+        $res = bd_section_pinpoint($scope['desk'], $scope['language'], $scope['section'], [
+            'scores' => $scores, 'force' => !empty($model['force']),
+        ]);
+        if (!empty($res['pins_set'])) {
+            $pins = array_merge($pins, $res['pins_set']);
         }
     }
-    return ['scopes' => count($scopes), 'pins_set' => $pins, 'degraded' => $degraded];
+    return ['scopes' => count($scopes), 'pins_set' => $pins, 'degraded' => false];
 }
 
 /** Run one curate pass. $mode is 'hourly', 'daily' or 'sections'. */
 function bd_curate_run(string $mode = 'hourly'): array {
     bd_pin_install();
     $lock = 'bd_curate_lock';
-    if (get_transient($lock)) {
-        return ['ok' => false, 'skipped' => 'locked', 'mode' => $mode];
+    $wait_until = microtime(true) + 20.0;
+    while (get_transient($lock)) {
+        if (microtime(true) >= $wait_until) {
+            return ['ok' => false, 'skipped' => 'locked', 'mode' => $mode];
+        }
+        usleep(250000);
     }
     set_transient($lock, time(), 300);
     $started = microtime(true);
     $model = bd_curate_model_ready();
     $summary = [
-        'ok' => true, 'mode' => $mode, 'at' => gmdate('c'), 'degraded' => empty($model['ready']),
+        'ok' => true, 'mode' => $mode, 'at' => gmdate('c'), 'degraded' => false,
         'model' => $model, 'scopes' => 0, 'pins_set' => [], 'pins_dropped' => 0, 'gaps' => [],
         'scored_stories' => 0, 'ai_calls' => 0, 'ai_mode' => ($mode === 'hourly' ? 'global_story_pass' : 'none'),
         'section_scopes' => 0, 'section_pins_set' => [],
@@ -699,9 +692,7 @@ function bd_curate_run(string $mode = 'hourly'): array {
                     if (isset($globalScores[$sid])) { $scores[$sid] = $globalScores[$sid]; }
                 }
                 arsort($scores);
-                // Model down: deterministic scoring still runs, but Hermes does
-                // not invent new pins. The run is marked degraded.
-                if (empty($model['ready'])) { continue; }
+                // Pins use the deterministic score only; no model call is needed.
                 $existing = bd_pin_list(['desk' => $scope['desk'], 'language' => $scope['language']]);
                 $taken = [];
                 foreach ($existing as $p) { $taken[(int) $p['story_id']] = true; }
@@ -726,7 +717,6 @@ function bd_curate_run(string $mode = 'hourly'): array {
                 }
             }
             $summary['translation_drain'] = bd_translation_queue_drain(3);
-            if (!empty($summary['translation_drain']['blocked_by_model_key'])) { $summary['degraded'] = true; }
         } else {
             // Daily: mix summary per scope and language gap list.
             $mix = [];

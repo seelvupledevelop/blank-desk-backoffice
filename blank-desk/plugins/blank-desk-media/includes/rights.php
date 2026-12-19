@@ -3,7 +3,9 @@
 declare(strict_types=1);
 defined('ABSPATH') || exit;
 
-const BD_MEDIA_RIGHTS=['unknown','owned','licensed','creative_commons','public_domain','press_agency'];
+if (!defined('BD_MEDIA_RIGHTS')) {
+    define('BD_MEDIA_RIGHTS', ['unknown','owned','licensed','creative_commons','public_domain','press_agency']);
+}
 
 function bd_media_rights(int $attachmentId): string {
     $v=(string)get_post_meta($attachmentId,'bd_media_rights',true);
