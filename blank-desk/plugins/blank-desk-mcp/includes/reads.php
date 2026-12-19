@@ -145,11 +145,13 @@ function bd_mcp_ext_defs(): array {
             ]],
         ],
         'find-duplicate-stories'=>[
-            'description'=>'Find stories that look like a duplicate of a title.',
+            'description'=>'Find stories in history that look like a duplicate of a title. create-draft blocks similar stories.',
             'ability'=>'stories:read',
             'inputSchema'=>['type'=>'object','required'=>['title'],'properties'=>[
                 'title'=>['type'=>'string','description'=>'Title to check.'],
                 'exclude_id'=>['type'=>'integer','description'=>'Story id to leave out.'],
+                'language'=>['type'=>'string','description'=>'Language of the new title. Same-group translations are not reported.'],
+                'story_group'=>['type'=>'string','description'=>'Story group of the new title.'],
             ]],
         ],
         'list-flags'=>[
@@ -667,7 +669,9 @@ function bd_mcp_ext_find_duplicate_stories(array $args): array|WP_Error {
     $title=trim((string)($args['title']??''));
     if($title==='') return new WP_Error('bd_mcp_bad_request','title is required',['status'=>400]);
     $exclude=(int)($args['exclude_id']??0);
-    $rows=bd_duplicate_candidates($title,$exclude);
+    $language=trim((string)($args['language']??''));
+    $storyGroup=trim((string)($args['story_group']??''));
+    $rows=bd_duplicate_candidates($title,$exclude,$language,$storyGroup);
     return ['title'=>$title,'count'=>count($rows),'candidates'=>$rows];
 }
 

@@ -487,7 +487,17 @@ function bd_rest_create(WP_REST_Request $r): array|WP_Error {
     $key=(string)($r->get_header('idempotency-key')?:($d['idempotency_key']??''));
     $digest=hash('sha256',wp_json_encode($d));
     if($key!==''){ $hit=bd_idem_get($key,$digest); if($hit['status']==='conflict') return new WP_Error('bd_idempotency_conflict','Key reused with different payload',['status'=>409]); if($hit['status']==='reused'){ $row=bd_story_row($hit['id']); $row['reused']=true; return $row; } }
-    $id=wp_insert_post(['post_type'=>'bd_story','post_title'=>sanitize_text_field((string)($d['title']??'Untitled')),'post_name'=>sanitize_title((string)($d['slug']??($d['title']??'untitled'))),'post_status'=>'draft','post_content'=>'']);
+    $draftTitle=sanitize_text_field((string)($d['title']??''));
+    if($draftTitle!=='' && function_exists('bd_duplicate_candidates')){
+        $dups=bd_duplicate_candidates($draftTitle,0,(string)($d['language']??''),(string)($d['story_group']??''));
+        if($dups){
+            $top=array_slice($dups,0,5);
+            if(function_exists('bd_audit')) bd_audit($uid,'story:0','create:blocked_duplicate','candidates='.implode(',',array_map(fn($x)=>(int)$x['id'],$top)));
+            $first=$top[0];
+            return new WP_Error('bd_duplicate_story','Similar story already exists: #'.(int)$first['id'].' '.$first['title'],['status'=>409,'candidates'=>$top]);
+        }
+    }
+    $id=wp_insert_post(['post_type'=>'bd_story','post_title'=>($draftTitle!==''?$draftTitle:'Untitled'),'post_name'=>sanitize_title((string)($d['slug']??($d['title']??'untitled'))),'post_status'=>'draft','post_content'=>'']);
     if(is_wp_error($id)) return $id;
     bd_apply_payload($id,$d);
     if(function_exists('bd_importance_after_rewrite')) bd_importance_after_rewrite((int)$id,['source'=>'automatic','trigger'=>'create_draft']);
